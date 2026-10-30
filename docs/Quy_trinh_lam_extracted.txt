@@ -1,0 +1,271 @@
+﻿Tôi đang phát triển dự án UniAssets – Phần mềm quản lý cơ sở vật chất của một trường đại học.
+Thư mục dự án:
+D:\Ky_1_nam_4\Project1\BTL_Môn_Này\Website-qu-n-l-csvc-v-thi-t-b-c-a-1-tr-ng-i-h-c
+Hãy chuyển hệ thống tài khoản và phân quyền hiện tại từ mô phỏng trên trình duyệt sang hệ thống hoạt động thực tế, có cơ sở dữ liệu, xác thực và kiểm tra quyền tại backend.
+Mục tiêu bắt buộc:
+1. Cơ sở dữ liệu lưu tài khoản, vai trò, quyền hạn và phạm vi đơn vị.
+2. Frontend chỉ hiển thị chức năng tài khoản được phép sử dụng.
+3. Backend kiểm tra quyền độc lập khi gọi API, kể cả khi người dùng bỏ qua giao diện hoặc sửa dữ liệu trên trình duyệt.
+Hãy triển khai trực tiếp trong dự án hiện tại. Không chỉ viết kế hoạch hoặc tạo giao diện giả lập.
+1. KIỂM TRA DỰ ÁN TRƯỚC KHI THỰC HIỆN
+- Đọc cấu trúc thư mục, mã nguồn, package.json, tài liệu nghiệp vụ, cấu hình máy chủ, API và cơ sở dữ liệu nếu có.
+- Xác định chính xác công nghệ hiện tại, phần nào đang hoạt động thật và phần nào chỉ dùng dữ liệu mẫu hoặc localStorage.
+- Giữ công nghệ, giao diện, bố cục, màu sắc, tên chức năng và đường dẫn hiện có khi có thể.
+- Không tạo dự án khác hoặc thay framework nếu không cần thiết.
+- Nếu chưa có backend nghiệp vụ hoặc cơ sở dữ liệu, lựa chọn phương án phù hợp với dự án, giải thích ngắn gọn rồi triển khai.
+- Không coi máy chủ chỉ phục vụ tệp tĩnh là backend đã có xác thực.
+- Trước khi sửa, nêu ngắn gọn các file dự kiến tạo hoặc thay đổi.
+- Không xóa dữ liệu hiện có hay chạy thao tác đặt lại cơ sở dữ liệu ngoài yêu cầu.
+2. GIỮ ĐÚNG MÔ HÌNH NGHIỆP VỤ
+Hệ thống có các đơn vị:
+- Trường đại học.
+- Khoa.
+- Bộ môn.
+- Trung tâm trực thuộc trường hoặc khoa.
+- Phòng ban.
+- Tổ hoặc đơn vị con khi có.
+Một đơn vị có tối đa một đơn vị cha. Không cho phép quan hệ vòng lặp.
+Phải phân biệt:
+- Đơn vị tổ chức: khoa, bộ môn, trung tâm, phòng ban.
+- Phòng vật lý: phòng học, phòng máy, phòng thí nghiệm, phòng thực hành, văn phòng.
+Quan hệ dữ liệu:
+- Một đơn vị quản lý nhiều thiết bị.
+- Mỗi thiết bị có một đơn vị quản lý chính.
+- Mỗi phòng có một đơn vị phụ trách chính.
+- Mỗi thiết bị ở tối đa một phòng hiện tại; có thể chưa bố trí phòng.
+- Đơn vị quản lý thiết bị được lưu độc lập với đơn vị phụ trách phòng.
+Quy tắc quan trọng:
+- Trưởng khoa xem toàn bộ tài sản của khoa và các đơn vị trực thuộc, kể cả thiết bị chưa bố trí phòng.
+- Cán bộ bộ môn chỉ quản lý tài sản trong phạm vi đơn vị được giao.
+- Thiết bị đặt chung phòng không làm phát sinh quyền xem hoặc chỉnh sửa.
+- Phải giới hạn dữ liệu theo quyền trước, sau đó mới áp dụng bộ lọc theo phòng, đơn vị và trạng thái.
+3. THIẾT KẾ CƠ SỞ DỮ LIỆU PHÂN QUYỀN
+Thiết kế tối thiểu các bảng hoặc cấu trúc tương đương:
+Users:
+- id.
+- full_name.
+- email, có ràng buộc duy nhất và quy tắc chuẩn hóa nhất quán.
+- password_hash.
+- status: active hoặc disabled.
+- created_at, updated_at.
+Roles:
+- id.
+- code duy nhất.
+- name.
+- description.
+Permissions:
+- id.
+- code duy nhất.
+- name.
+- description.
+RolePermissions:
+- role_id.
+- permission_id.
+- Ràng buộc không trùng cặp vai trò và quyền.
+UserRoleAssignments:
+- user_id.
+- role_id.
+- unit_id nếu được cấp quyền theo đơn vị.
+- scope_type: toàn trường, đơn vị hiện tại hoặc cây đơn vị.
+- Các trường theo dõi thay đổi nếu cần.
+Units:
+- id.
+- name.
+- type.
+- parent_id.
+Sessions hoặc cấu trúc quản lý phiên tương đương:
+- Tham chiếu tài khoản.
+- Thông tin định danh phiên được bảo vệ phù hợp.
+- Thời hạn.
+- Trạng thái hoặc thời điểm thu hồi.
+AuditLogs:
+- Người thực hiện.
+- Hành động.
+- Đối tượng bị tác động.
+- Thời điểm.
+- Kết quả và thông tin thay đổi phù hợp.
+- Không ghi mật khẩu, token hoặc bí mật vào log.
+Yêu cầu:
+- Có khóa ngoại, ràng buộc duy nhất và chỉ mục phù hợp.
+- Một vai trò có nhiều quyền.
+- Có thể mở rộng một tài khoản có nhiều vai trò.
+- Phạm vi đơn vị phải gắn với lần cấp vai trò tương ứng.
+Không được gộp tất cả vai trò và tất cả phạm vi thành hai tập độc lập rồi kết hợp tùy ý, vì có thể làm quyền của vai trò này áp dụng nhầm vào đơn vị của vai trò khác.
+Tạo migration và dữ liệu khởi tạo quyền có thể chạy lại an toàn.
+Không tự động nhập dữ liệu localStorage không đáng tin cậy thành tài khoản hoặc quyền quản trị thật. Nếu cần nhập dữ liệu demo, tạo quy trình riêng có kiểm tra và chỉ người có quyền được thực hiện.
+4. XÂY DỰNG DANH MỤC QUYỀN
+Quyền phải tách theo tài nguyên và hành động, không chỉ kiểm tra tên vai trò.
+Ví dụ:
+- assets.read, assets.create, assets.update, assets.delete.
+- assets.update_status.
+- units.read, units.create, units.update, units.delete.
+- rooms.read, rooms.create, rooms.update, rooms.delete.
+- transfers.read, transfers.create, transfers.update.
+- transfers.delete, transfers.confirm, transfers.cancel.
+- tickets.read, tickets.create, tickets.update, tickets.delete.
+- repairs.assign, repairs.update, repairs.confirm.
+- inventories.read, inventories.create, inventories.update.
+- inventories.delete, inventories.record, inventories.finalize.
+- reports.read, reports.export.
+- users.read, users.create, users.update, users.disable, users.delete.
+- users.assign_role.
+- roles.manage, permissions.manage.
+Đối chiếu với chức năng thực tế để hoàn thiện danh mục. Không tạo quyền nhưng không sử dụng hoặc chỉ kiểm tra quyền ở frontend.
+Áp dụng nguyên tắc:
+- Chỉ được phép khi có quyền được cấp rõ ràng.
+- Không có quyền thì mặc định từ chối.
+- Có quyền thực hiện hành động chưa đủ; còn phải đúng phạm vi dữ liệu và trạng thái nghiệp vụ.
+5. PHÂN QUYỀN CÁC VAI TRÒ
+Giữ đủ các vai trò đang có trong dự án:
+Quản trị viên:
+- Quản lý tài khoản, cấp vai trò, cấu hình quyền.
+- Sử dụng các chức năng quản trị đã được quy định.
+- Không dùng cơ chế bỏ qua mọi kiểm tra quyền và điều kiện nghiệp vụ một cách ngầm định.
+Cán bộ quản lý toàn trường:
+- Quản lý thiết bị, đơn vị, phòng, bàn giao, sửa chữa, kiểm kê và báo cáo toàn trường.
+- Giữ chức năng quản lý tài khoản cơ bản đang có trong demo nếu phù hợp.
+- Tách quyền quản lý tài khoản khỏi quyền cấp vai trò quản trị hoặc sửa cấu hình phân quyền.
+- Không được tự cấp thêm quyền hoặc tạo tài khoản có quyền cao hơn phạm vi được giao.
+Trưởng khoa:
+- Xem toàn bộ tài sản của khoa và cây đơn vị trực thuộc.
+- Lọc theo bộ môn, trung tâm, phòng và trạng thái.
+- Xem, xuất báo cáo được cấp quyền.
+- Không tự có quyền thêm, sửa, xóa chỉ vì được xem toàn khoa.
+Cán bộ bộ môn hoặc đơn vị:
+- Quản lý tài sản trong cây đơn vị được giao.
+- Không quản lý tài sản đơn vị khác dù đặt chung phòng.
+Người kiểm kê khoa:
+- Xem tài sản cần kiểm kê trong phạm vi khoa.
+- Tạo đợt, ghi nhận và chốt theo quyền được cấp.
+- Không sửa hồ sơ thiết bị để làm số liệu tự khớp.
+- Chặn chốt khi chưa kiểm đủ hoặc còn chênh lệch chưa xử lý.
+- Giữ lịch sử ghi nhận và khóa kết quả đã chốt.
+Giảng viên:
+- Xem thông tin được cấp quyền.
+- Gửi và theo dõi báo hỏng của mình.
+- Lập phiếu bàn giao trong đơn vị được giao.
+- Không tự xác nhận phiếu hoặc trực tiếp sửa hồ sơ tài sản.
+Nhân viên kỹ thuật:
+- Xem và cập nhật công việc sửa chữa được phân công.
+- Không cập nhật công việc của người khác nếu không được cấp quyền.
+- Không tự có quyền quản lý danh mục thiết bị hoặc tài khoản.
+Lập bảng vai trò × quyền × phạm vi và sử dụng bảng đó làm cơ sở triển khai, kiểm thử. Nếu tài liệu và mã nguồn có điểm khác nhau, nêu rõ và ưu tiên các quy tắc nghiệp vụ ở trên.
+6. ĐĂNG NHẬP VÀ QUẢN LÝ PHIÊN
+- Đăng nhập bằng email và mật khẩu.
+- Backend kiểm tra mật khẩu đã băm bằng thuật toán phù hợp.
+- Không lưu mật khẩu thuần hoặc tự viết thuật toán băm mật khẩu.
+- Có đăng xuất và API lấy thông tin tài khoản hiện tại.
+- Sử dụng phiên hoặc token phù hợp với kiến trúc dự án.
+- Có hết hạn và thu hồi phiên.
+- Đăng xuất phải làm phiên cũ mất hiệu lực.
+- Tài khoản bị khóa không được tiếp tục sử dụng phiên cũ.
+- Khi thu hồi hoặc thay đổi quyền, các yêu cầu tiếp theo phải áp dụng quyền mới.
+Có thể dùng các endpoint tương đương:
+- POST /api/auth/login.
+- POST /api/auth/logout.
+- GET /api/auth/me.
+API /me trả về thông tin tài khoản, quyền và các phạm vi gắn với quyền cần cho giao diện. Không trả password_hash hoặc bí mật phiên.
+Nếu dùng cookie, cấu hình HttpOnly, SameSite, Secure trong môi trường HTTPS và bảo vệ CSRF phù hợp. Có giới hạn thử đăng nhập và thông báo lỗi không tiết lộ tài khoản có tồn tại hay không.
+7. KIỂM TRA QUYỀN TẠI BACKEND
+Xây dựng middleware hoặc service dùng chung để:
+- Xác thực phiên.
+- Kiểm tra tài khoản còn hoạt động.
+- Kiểm tra quyền hành động.
+- Xác định phạm vi đơn vị.
+- Kiểm tra quyền trên bản ghi cụ thể.
+- Kiểm tra điều kiện nghiệp vụ trước khi cập nhật.
+Không tin tưởng:
+- role, permissions, scope do frontend gửi.
+- user_id hoặc unit_id được gửi như bằng chứng người dùng có quyền.
+- ID bản ghi trong URL hoặc request body.
+- Giá trị đã bị chỉnh sửa trong localStorage.
+Danh tính phải lấy từ phiên đã xác thực. Unit ID và bộ lọc do người dùng gửi chỉ là dữ liệu yêu cầu, phải kiểm tra với phạm vi do backend xác định.
+Bảo vệ cả:
+- API danh sách.
+- API chi tiết.
+- API tạo, sửa, xóa.
+- API xác nhận, phân công, cập nhật trạng thái.
+- API thống kê, đếm số lượng và xuất báo cáo.
+Không lấy toàn bộ dữ liệu rồi lọc quyền tại frontend.
+Ví dụ:
+- Trưởng khoa CNTT không lấy được tài sản khoa Kinh tế bằng cách thay asset_id.
+- Không mở rộng quyền bằng cách gửi unit_id của khoa khác.
+- Không xuất CSV chứa dữ liệu ngoài phạm vi.
+- Không cập nhật người phụ trách, đơn vị quản lý hoặc vai trò qua trường dữ liệu không được phép sửa.
+- Bàn giao, kiểm kê và xóa tài sản vẫn phải tuân theo điều kiện nghiệp vụ hiện tại.
+Trả mã HTTP nhất quán:
+- 401: chưa đăng nhập hoặc phiên không còn hợp lệ.
+- 403: đã đăng nhập nhưng không có quyền hành động.
+- 404: không tìm thấy tài nguyên; có thể dùng nhất quán cho tài nguyên ngoài phạm vi để tránh lộ thông tin.
+- 409: xung đột dữ liệu hoặc trạng thái nghiệp vụ.
+8. KẾT NỐI FRONTEND
+- Giữ giao diện UniAssets hiện tại.
+- Bổ sung trang hoặc hộp đăng nhập và thao tác đăng xuất.
+- Sau đăng nhập, lấy tài khoản và quyền từ backend.
+- Chỉ hiển thị menu, trang, nút thao tác được cấp quyền.
+- Kiểm tra đường dẫn trực tiếp đến trang.
+- Các nút Thêm, Sửa, Xóa, Cập nhật trạng thái, Xác nhận, Xuất báo cáo phải kiểm tra quyền riêng.
+- Tài khoản có quyền xem nhưng không có quyền sửa chỉ thấy thao tác xem.
+- Phân biệt lỗi không có quyền với trường hợp không có dữ liệu.
+- Khi API trả 401, xử lý phiên hết hạn và yêu cầu đăng nhập lại.
+- Khi API trả 403, thông báo không đủ quyền; không tự chuyển vai trò.
+Loại bỏ khỏi luồng sử dụng thực tế:
+- Bộ chọn vai trò cho người dùng tự chuyển quyền.
+- Bộ chọn đơn vị dùng để giả lập tài khoản.
+- Nút tự chuyển sang quản trị viên hoặc cán bộ quản lý.
+- localStorage làm nguồn xác thực hoặc phân quyền.
+Bộ lọc đơn vị vẫn được giữ nhưng chỉ hiển thị đơn vị nằm trong phạm vi được cấp quyền.
+Trang quản lý tài khoản phải gọi API thật để thêm, sửa, khóa, cấp vai trò và xóa theo điều kiện. Tải lại trang phải đọc được dữ liệu đã lưu trong cơ sở dữ liệu.
+9. BẢO VỆ DỮ LIỆU VÀ QUYỀN QUẢN TRỊ
+- Kiểm tra dữ liệu đầu vào ở backend.
+- Chỉ nhận các trường được phép cập nhật.
+- Không cho người dùng tự nâng quyền bằng cách thêm trường role hoặc permissions vào request.
+- Ngăn xóa, khóa hoặc thu hồi vai trò của quản trị viên hoạt động cuối cùng.
+- Kiểm tra điều kiện này trong giao dịch phù hợp để tránh hai yêu cầu đồng thời làm mất toàn bộ quản trị viên.
+- Không trả mật khẩu băm trong API danh sách hoặc chi tiết.
+- Không đưa khóa ký, mật khẩu cơ sở dữ liệu hoặc bí mật vào frontend.
+- Không phục vụ công khai file cơ sở dữ liệu, cấu hình môi trường hoặc bản sao lưu.
+- Có file cấu hình mẫu không chứa bí mật.
+- Khởi tạo quản trị viên bằng lệnh hoặc quy trình riêng, không dùng mật khẩu mặc định công khai.
+- Ghi nhật ký các thay đổi tài khoản, vai trò, phạm vi và hành động quan trọng.
+10. KIỂM THỬ BẮT BUỘC
+Tạo và chạy kiểm thử phù hợp cho:
+Xác thực:
+- Đăng nhập đúng và sai.
+- Tài khoản bị khóa.
+- Phiên hết hạn.
+- Đăng xuất làm phiên cũ mất hiệu lực.
+- Khóa tài khoản làm các yêu cầu tiếp theo bị từ chối.
+Phân quyền:
+- Chưa đăng nhập gọi API được bảo vệ nhận 401.
+- Có đăng nhập nhưng thiếu quyền nhận 403.
+- Gọi trực tiếp API vẫn bị chặn khi nút đã bị ẩn.
+- Sửa localStorage hoặc request không làm tăng quyền.
+- Thu hồi quyền có hiệu lực trên yêu cầu tiếp theo.
+- Người dùng không tự cấp vai trò quản trị.
+Phạm vi dữ liệu:
+- Trưởng khoa xem đủ tài sản của khoa, bộ môn và trung tâm trực thuộc.
+- Không thấy tài sản khoa khác đặt chung phòng.
+- Lọc phòng không mở rộng phạm vi.
+- Thiết bị chưa bố trí phòng vẫn thuộc phạm vi đơn vị quản lý.
+- Cán bộ bộ môn không sửa tài sản bộ môn khác.
+- Kỹ thuật viên không sửa công việc không được giao.
+- Báo cáo, số đếm và tệp xuất không lộ dữ liệu ngoài quyền.
+- Tài khoản có nhiều vai trò không bị áp dụng chéo phạm vi.
+Nghiệp vụ:
+- Thêm, sửa, khóa tài khoản lưu thật vào cơ sở dữ liệu.
+- Phiếu chưa xác nhận không thay đổi hồ sơ tài sản.
+- Không xóa tài sản đã có liên kết trái quy tắc.
+- Không chốt kiểm kê còn chênh lệch.
+- Không làm mất quản trị viên hoạt động cuối cùng.
+11. KẾT QUẢ BÀN GIAO
+Sau khi hoàn thành, cung cấp:
+- Các file đã tạo hoặc thay đổi.
+- Sơ đồ bảng dữ liệu và quan hệ.
+- Bảng vai trò, quyền và phạm vi.
+- Danh sách API và quyền tương ứng.
+- Hướng dẫn cấu hình, migration, khởi tạo quản trị viên và chạy dự án.
+- Các kiểm thử đã chạy và kết quả.
+- Những giới hạn hoặc phần chưa thực hiện.
+Không tuyên bố hoàn thành nếu mới chỉ ẩn nút, tạo mã nguồn hoặc dùng dữ liệu giả mà chưa kết nối, kiểm tra backend và cơ sở dữ liệu.
+Nếu chưa thể chạy một bước vì thiếu cấu hình hoặc môi trường, nêu rõ bước đó và lý do; không mô tả như đã kiểm thử thành công.

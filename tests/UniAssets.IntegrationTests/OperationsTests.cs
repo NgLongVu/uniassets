@@ -1,0 +1,153 @@
+using System.IO.Compression;
+using System.Net;
+using System.Net.Http.Json;
+using System.Xml.Linq;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using UniAssets.Application;
+using UniAssets.Application.Operations;
+using UniAssets.Domain.Authorization;
+using UniAssets.Domain.Operations;
+using UniAssets.Infrastructure.Persistence;
+
+namespace UniAssets.IntegrationTests;
+
+public sealed partial class AuthenticationTests
+{
+    private static async Task<T> Created<T>(HttpClient client, string path, object input)
+    { var response = await client.PostAsJsonAsync("/api/v1/" + path, input); Assert.Equal(HttpStatusCode.Created, response.StatusCode); return (await response.Content.ReadFromJsonAsync<T>())!; }
+    private static async Task<T> Posted<T>(HttpClient client, string path, object input)
+    { var response = await client.PostAsJsonAsync("/api/v1/" + path, input); Assert.Equal(HttpStatusCode.OK, response.StatusCode); return (await response.Content.ReadFromJsonAsync<T>())!; }
+    private static async Task<(Unit Unit, Room Room, Asset Asset)> SetupAssets(HttpClient admin)
+    {
+        var code = "U" + Guid.NewGuid().ToString("N");
+        var unit = await Created<Unit>(admin, "units", new UnitInput(code, "Đơn vị kiểm thử", "faculty", "TRUONG", Guid.Empty));
+        var room = await Created<Room>(admin, "rooms", new RoomInput("P" + code, "Phòng kiểm thử", unit.Id, Guid.Empty));
+        var asset = await Created<Asset>(admin, "assets", new AssetInput("A" + code, "Máy tính", "Thiết bị", unit.Id, null, 12000000, new DateOnly(2025, 1, 1), null, "", Guid.Empty));
+        return (unit, room, asset);
+    }
+    private static async Task<Asset> Place(HttpClient admin, Asset asset, Room room)
+    {
+        var transfer = await Created<Transfer>(admin, "transfers", new TransferInput(asset.Id, room.UnitId, room.Id, "Người nhận", "Bố trí phòng", Guid.Empty));
+        await Posted<Transfer>(admin, $"transfers/{transfer.Id}/confirm", new VersionInput(transfer.Version));
+        return (await admin.GetFromJsonAsync<PageResult<Asset>>($"/api/v1/assets?search={asset.Code}"))!.Items.Single();
+    }
+    [Fact]
+    public async Task StructureRejectsCyclesAndLinkedDeletesAndAssetScopeIsIndependentOfRoom()
+    {
+        using var admin = await LoginAs(); var (unit, room, asset) = await SetupAssets(admin);
+        var child = await Created<Unit>(admin, "units", new UnitInput("C" + Guid.NewGuid().ToString("N"), "Bộ môn", "department", unit.Id, Guid.Empty));
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync("/api/v1/units/" + unit.Id, new UnitInput(unit.Id, unit.Name, unit.Type, child.Id, unit.Version))).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"/api/v1/units/{unit.Id}?version={unit.Version}")).StatusCode);
+        var faculty = await fixture.CreateUserAsync("faculty", child.Id, ScopeType.Self); using var scoped = fixture.Client(); var tokens = await fixture.LoginAsync(scoped, faculty.Email, faculty.Password); OidcFixture.Bearer(scoped, tokens.GetProperty("access_token").GetString()!);
+        Assert.Empty((await scoped.GetFromJsonAsync<PageResult<Asset>>($"/api/v1/assets?search={asset.Code}"))!.Items);
+        Assert.Equal(HttpStatusCode.Forbidden, (await scoped.PostAsJsonAsync($"/api/v1/assets/{asset.Id}/status", new StatusInput("broken", "Báo hỏng", asset.Version))).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync($"/api/v1/assets/{asset.Id}", new AssetInput(asset.Code, asset.Name, asset.Category, asset.UnitId, room.Id, asset.Price, null, null, "", asset.Version))).StatusCode);
+    }
+    [Fact]
+    public async Task ConcurrentConfirmAndCancelTransferHaveOneWinnerAndConsistentAsset()
+    {
+        using var admin = await LoginAs(); var (_, room, asset) = await SetupAssets(admin);
+        var transfer = await Created<Transfer>(admin, "transfers", new TransferInput(asset.Id, room.UnitId, room.Id, "Người nhận", "Bố trí phòng", Guid.Empty));
+        var responses = await Task.WhenAll(admin.PostAsJsonAsync($"/api/v1/transfers/{transfer.Id}/confirm", new VersionInput(transfer.Version)), admin.PostAsJsonAsync($"/api/v1/transfers/{transfer.Id}/cancel", new VersionInput(transfer.Version)));
+        Assert.Single(responses, x => x.StatusCode == HttpStatusCode.OK); Assert.Single(responses, x => x.StatusCode == HttpStatusCode.Conflict);
+        var stored = (await admin.GetFromJsonAsync<PageResult<Transfer>>("/api/v1/transfers?pageSize=100"))!.Items.Single(x => x.Id == transfer.Id);
+        var current = (await admin.GetFromJsonAsync<PageResult<Asset>>($"/api/v1/assets?search={asset.Code}"))!.Items.Single();
+        Assert.Equal(stored.Status == "confirmed" ? room.Id : null, current.RoomId);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/api/v1/transfers/{transfer.Id}/confirm", new VersionInput(stored.Version))).StatusCode);
+    }
+    [Fact]
+    public async Task OnlyDestinationCanReceiveAndDuplicatePendingTransferIsRejected()
+    {
+        using var admin = await LoginAs(); var (unit, _, asset) = await SetupAssets(admin); var target = await SetupAssets(admin);
+        var sender = await fixture.CreateUserAsync("department", unit.Id, ScopeType.Self); using var client = fixture.Client(); var tokens = await fixture.LoginAsync(client, sender.Email, sender.Password); OidcFixture.Bearer(client, tokens.GetProperty("access_token").GetString()!);
+        var transfer = await Created<Transfer>(client, "transfers", new TransferInput(asset.Id, target.Unit.Id, target.Room.Id, "Người nhận", "Chuyển đơn vị", Guid.Empty));
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"/api/v1/transfers/{transfer.Id}/confirm", new VersionInput(transfer.Version))).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/v1/transfers", new TransferInput(asset.Id, target.Unit.Id, target.Room.Id, "Người nhận", "Chuyển lần hai", Guid.Empty))).StatusCode);
+    }
+    [Fact]
+    public async Task RepairOwnershipAssignmentAndFinalStatesAreEnforced()
+    {
+        using var admin = await LoginAs(); var (unit, room, asset) = await SetupAssets(admin); asset = await Place(admin, asset, room);
+        var reporter = await fixture.CreateUserAsync("lecturer", unit.Id, ScopeType.Self); using var client = fixture.Client(); var tokens = await fixture.LoginAsync(client, reporter.Email, reporter.Password); OidcFixture.Bearer(client, tokens.GetProperty("access_token").GetString()!);
+        var ticket = await Created<RepairTicket>(client, "tickets", new TicketInput(asset.Id, room.Id, "Máy tính không khởi động", Guid.Empty));
+        var tech = await fixture.CreateUserAsync("technician", unit.Id, ScopeType.Self); using var technician = fixture.Client(); var t = await fixture.LoginAsync(technician, tech.Email, tech.Password); OidcFixture.Bearer(technician, t.GetProperty("access_token").GetString()!);
+        Assert.Equal(HttpStatusCode.Forbidden, (await technician.PostAsJsonAsync($"/api/v1/tickets/{ticket.Id}/progress", new ProgressInput("progress", "", 0, ticket.Version))).StatusCode);
+        var unassigned = await technician.GetFromJsonAsync<PageResult<TicketRow>>($"/api/v1/tickets?assetId={asset.Id}");
+        Assert.Empty(unassigned!.Items);
+        ticket = await Posted<RepairTicket>(admin, $"tickets/{ticket.Id}/assign", new AssignmentInput(tech.UserId, ticket.Version));
+        var assigned = await technician.GetFromJsonAsync<PageResult<TicketRow>>($"/api/v1/tickets?assetId={asset.Id}");
+        var display = Assert.Single(assigned!.Items);
+        Assert.Equal(asset.Code + " · " + asset.Name, display.AssetName);
+        Assert.Equal(room.Code + " · " + room.Name, display.RoomName);
+        Assert.Equal(unit.Name, display.UnitName);
+        Assert.False(string.IsNullOrWhiteSpace(display.TechnicianName));
+        Assert.Equal(HttpStatusCode.Forbidden, (await technician.GetAsync("/api/v1/assets")).StatusCode);
+        Assert.Empty((await technician.GetFromJsonAsync<PageResult<TicketRow>>($"/api/v1/tickets?assetId={Guid.NewGuid()}"))!.Items);
+
+        ticket = await Posted<RepairTicket>(technician, $"tickets/{ticket.Id}/progress", new ProgressInput("progress", "Đang sửa", 0, ticket.Version));
+        ticket = await Posted<RepairTicket>(technician, $"tickets/{ticket.Id}/progress", new ProgressInput("waiting", "Đã thay nguồn", 500000, ticket.Version));
+        Assert.Equal(HttpStatusCode.Forbidden, (await technician.PostAsJsonAsync($"/api/v1/tickets/{ticket.Id}/progress", new ProgressInput("done", "Đã xong", 500000, ticket.Version))).StatusCode);
+        ticket = await Posted<RepairTicket>(admin, $"tickets/{ticket.Id}/progress", new ProgressInput("done", "Xác nhận hoạt động", 500000, ticket.Version));
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/api/v1/tickets/{ticket.Id}/progress", new ProgressInput("progress", "Mở lại", 0, ticket.Version))).StatusCode);
+        Assert.Equal("good", (await admin.GetFromJsonAsync<PageResult<Asset>>($"/api/v1/assets?search={asset.Code}"))!.Items.Single().Status);
+    }
+    [Fact]
+    public async Task LecturerCannotEditAnotherReportEvenWithinSameUnit()
+    {
+        using var admin = await LoginAs(); var (unit, room, _) = await SetupAssets(admin);
+        var ticket = await Created<RepairTicket>(admin, "tickets", new TicketInput(null, room.Id, "Sự cố điện trong phòng", Guid.Empty));
+        var lecturer = await fixture.CreateUserAsync("lecturer", unit.Id, ScopeType.Self); using var client = fixture.Client(); var tokens = await fixture.LoginAsync(client, lecturer.Email, lecturer.Password); OidcFixture.Bearer(client, tokens.GetProperty("access_token").GetString()!);
+        Assert.Empty((await client.GetFromJsonAsync<PageResult<RepairTicket>>("/api/v1/tickets"))!.Items);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync($"/api/v1/tickets/{ticket.Id}", new TicketInput(null, room.Id, "Đổi nội dung người khác", ticket.Version))).StatusCode);
+    }
+    [Fact]
+    public async Task InventoryRejectsOverlapStaleSnapshotAndWritesAfterFinalization()
+    {
+        using var admin = await LoginAs(); var (unit, room, asset) = await SetupAssets(admin); asset = await Place(admin, asset, room);
+        var inv = await Created<Inventory>(admin, "inventories", new InventoryInput("Kiểm kê phòng", room.Id, unit.Id, Guid.Empty));
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("/api/v1/inventories", new InventoryInput("Đợt trùng", room.Id, unit.Id, Guid.Empty))).StatusCode);
+        var detail = (await admin.GetFromJsonAsync<InventoryDetail>($"/api/v1/inventories/{inv.Id}"))!; var item = Assert.Single(detail.Items);
+        inv = await Posted<Inventory>(admin, $"inventories/{inv.Id}/record", new InventoryRecordInput(inv.Version, [new(item.Id, "present", "good", room.Id, "")]));
+        asset = await Posted<Asset>(admin, $"assets/{asset.Id}/status", new StatusInput("broken", "Phát hiện hỏng", asset.Version));
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/api/v1/inventories/{inv.Id}/finalize", new VersionInput(inv.Version))).StatusCode);
+        inv = await Posted<Inventory>(admin, $"inventories/{inv.Id}/sync", new VersionInput(inv.Version));
+        inv = await Posted<Inventory>(admin, $"inventories/{inv.Id}/record", new InventoryRecordInput(inv.Version, [new(item.Id, "broken", "broken", room.Id, "Đã đối chiếu hồ sơ")]));
+        inv = await Created<Inventory>(admin, $"inventories/{inv.Id}/extras", new ExtraInput(inv.Version, "Một máy chiếu chưa có trong danh sách"));
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/api/v1/inventories/{inv.Id}/finalize", new VersionInput(inv.Version))).StatusCode);
+        var extra = (await admin.GetFromJsonAsync<InventoryDetail>($"/api/v1/inventories/{inv.Id}"))!.Extras.Single();
+        inv = await Posted<Inventory>(admin, $"inventories/{inv.Id}/extras/{extra.Id}/resolve", new ExtraInput(inv.Version, "Đã bàn giao trả về đơn vị quản lý và kiểm tra phòng"));
+        inv = await Posted<Inventory>(admin, $"inventories/{inv.Id}/finalize", new VersionInput(inv.Version));
+        Assert.Equal("finalized", inv.Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/api/v1/inventories/{inv.Id}/record", new InventoryRecordInput(inv.Version, [new(item.Id, "present", "good", room.Id, "")]))).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/api/v1/inventories/{inv.Id}/extras", new ExtraInput(inv.Version, "Thêm sai sau khi chốt"))).StatusCode);
+    }
+    [Fact]
+    public async Task InventorySelfScopeDoesNotExpandIntoChildUnitsAndInvalidBatchRollsBack()
+    {
+        using var admin = await LoginAs(); var (unit, room, asset) = await SetupAssets(admin); await Place(admin, asset, room);
+        var child = await Created<Unit>(admin, "units", new UnitInput("C" + Guid.NewGuid().ToString("N"), "Bộ môn con", "department", unit.Id, Guid.Empty));
+        var childAsset = await Created<Asset>(admin, "assets", new AssetInput("AC" + Guid.NewGuid().ToString("N"), "Tài sản bộ môn con", "Thiết bị", child.Id, null, 0, null, null, "", Guid.Empty));
+        var sharedTransfer = await Created<Transfer>(admin, "transfers", new TransferInput(childAsset.Id, child.Id, room.Id, "Bộ môn nhận", "Đặt tại phòng dùng chung", Guid.Empty));
+        await Posted<Transfer>(admin, $"transfers/{sharedTransfer.Id}/confirm", new VersionInput(sharedTransfer.Version));
+        var user = await fixture.CreateUserAsync("inventory", unit.Id, ScopeType.Self); using var client = fixture.Client(); var tokens = await fixture.LoginAsync(client, user.Email, user.Password); OidcFixture.Bearer(client, tokens.GetProperty("access_token").GetString()!);
+        var inv = await Created<Inventory>(client, "inventories", new InventoryInput("Kiểm kê self", room.Id, unit.Id, Guid.Empty));
+        Assert.Equal(new[] { unit.Id }, inv.UnitIds);
+        var detail = (await client.GetFromJsonAsync<InventoryDetail>($"/api/v1/inventories/{inv.Id}"))!; var item = Assert.Single(detail.Items);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/v1/inventories/{inv.Id}/record", new InventoryRecordInput(inv.Version, [new(item.Id, "present", "good", room.Id, ""), new(Guid.NewGuid(), "present", "good", room.Id, "")]))).StatusCode);
+        Assert.Null((await client.GetFromJsonAsync<InventoryDetail>($"/api/v1/inventories/{inv.Id}"))!.Items.Single().Result);
+    }
+    [Fact]
+    public async Task ReportIncludesRoomIncidentsAndWorkbookMatchesFilteredDatabaseTotals()
+    {
+        using var admin = await LoginAs(); var (unit, room, asset) = await SetupAssets(admin);
+        await Created<RepairTicket>(admin, "tickets", new TicketInput(null, room.Id, "Sự cố chiếu sáng phòng", Guid.Empty));
+        var summary = (await admin.GetFromJsonAsync<ReportSummary>("/api/v1/reports/summary?unitId=" + unit.Id))!;
+        Assert.Equal(1, summary.Assets); Assert.Equal(asset.Price, summary.AssetValue); Assert.Equal(1, summary.OpenTickets);
+        var export = await admin.GetAsync("/api/v1/reports/export?unitId=" + unit.Id); Assert.Equal(HttpStatusCode.OK, export.StatusCode);
+        using var stream = new MemoryStream(await export.Content.ReadAsByteArrayAsync()); using var zip = new ZipArchive(stream);
+        XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        using var sheet = zip.GetEntry("xl/worksheets/sheet2.xml")!.Open(); var xml = XDocument.Load(sheet);
+        Assert.Equal(2, xml.Descendants(ns + "row").Count()); Assert.Contains(asset.Code, xml.Descendants(ns + "t").Select(x => x.Value)); Assert.Empty(xml.Descendants(ns + "f"));
+    }
+}

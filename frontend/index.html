@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Quản lý cơ sở vật chất và thiết bị trường đại học">
+  <title>UniAssets — Quản lý cơ sở vật chất</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="#overview"><span class="brand-mark">U<span>•</span></span><span>UniAssets<small>QUẢN LÝ CƠ SỞ VẬT CHẤT</small></span></a>
+    <div class="workspace"><span class="workspace-icon">ĐH</span><div>Trường Đại học<small>Không gian quản lý</small></div><span class="workspace-dot"></span></div>
+    <div class="nav-label">KHÔNG GIAN LÀM VIỆC</div>
+    <nav id="navigation" aria-label="Điều hướng chính"></nav>
+    <div class="sidebar-bottom">
+      <div class="demo-card">
+        <span class="live-dot"></span> <span id="database-status">Đang tải dữ liệu</span>
+        <p id="sidebar-user-info">SQL Server · Windows Authentication</p>
+      </div>
+      <div class="sidebar-foot">UniAssets <span>Bản thực tế 2.0</span></div>
+    </div>
+  </aside>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="breadcrumb">
+        <button class="icon-button mobile-menu" id="menu-toggle" aria-label="Mở menu">☰</button>
+        <span>Không gian quản lý</span>
+        <span class="crumb-divider">/</span>
+        <strong id="breadcrumb-current">Tổng quan</strong>
+      </div>
+      <div class="top-actions">
+        <div class="user-top-info" id="user-top-info">
+          <div class="user-text">
+            <strong id="user-display-name">Chưa đăng nhập</strong>
+            <span class="user-role-badge" id="user-role-badge">Khách</span>
+          </div>
+          <span class="avatar" id="avatar">--</span>
+          <button id="logout-btn" class="button secondary small-btn" type="button" title="Đăng xuất khỏi hệ thống">Đăng xuất</button>
+        </div>
+      </div>
+    </header>
+    <main id="main-content" tabindex="-1"></main>
+    <footer class="page-footer">
+      <span>© 2026 UniAssets · Quản lý cơ sở vật chất trường đại học</span>
+      <span><i class="live-dot"></i> Kết nối cơ sở dữ liệu backend thực tế</span>
+    </footer>
+  </div>
+
+  <!-- Dialog đăng nhập -->
+  <dialog id="login-dialog">
+    <form id="login-form">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">UNIASSETS / XÁC THỰC</span>
+          <h2 id="login-title">Đăng nhập hệ thống</h2>
+          <p class="login-sub">Nhập thông tin tài khoản được cấp để tiếp tục</p>
+        </div>
+      </div>
+      <div class="login-body">
+        <div class="form-grid">
+          <label class="field full" id="setup-name-field" hidden>Họ và tên quản trị viên *<input id="setup-name" maxlength="150" autocomplete="name"></label>
+          <label class="field full">
+            Email tài khoản *
+            <input name="email" id="login-email" type="email" placeholder="ví dụ: admin@university.edu.vn" required autocomplete="username">
+          </label>
+          <label class="field full">
+            Mật khẩu *
+            <input name="password" id="login-password" type="password" placeholder="Nhập mật khẩu" required autocomplete="current-password">
+          </label>
+        </div>
+        <p id="login-error" class="login-error-text" role="alert"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="button primary" id="login-submit" type="submit" style="width:100%">Đăng nhập</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialog form nghiệp vụ dùng chung -->
+  <dialog id="form-dialog">
+    <form id="modal-form">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">UNIASSETS / QUẢN LÝ</span>
+          <h2 id="modal-title"></h2>
+        </div>
+        <button class="icon-button" type="button" id="modal-close" aria-label="Đóng">✕</button>
+      </div>
+      <div id="modal-body"></div>
+      <p id="form-error" role="alert"></p>
+      <div class="modal-footer">
+        <button class="button secondary" type="button" id="modal-cancel">Hủy</button>
+        <button class="button primary" id="modal-submit" type="submit">Lưu thay đổi</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="attachment-viewer" class="attachment-viewer" aria-label="Xem ảnh minh chứng">
+    <div class="modal-header"><h2 class="attachment-viewer-title">Ảnh minh chứng</h2><button type="button" class="icon-button" data-photo-viewer-close aria-label="Đóng ảnh">✕</button></div>
+    <p class="attachment-viewer-status" role="status"></p><img alt="Ảnh minh chứng đầy đủ">
+  </dialog>
+  <dialog id="attachment-camera" class="attachment-camera" aria-label="Chụp ảnh minh chứng">
+    <div class="modal-header"><h2>Chụp ảnh minh chứng</h2><button type="button" class="icon-button" data-camera-close aria-label="Đóng camera">✕</button></div>
+    <video autoplay playsinline muted></video><div class="modal-footer"><button type="button" class="button secondary" data-camera-close>Hủy</button><button type="button" class="button primary" data-camera-shot>Chụp và tải ảnh</button></div>
+  </dialog>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="inventory-attachments.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

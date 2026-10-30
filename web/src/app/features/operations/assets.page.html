@@ -1,0 +1,335 @@
+<h1>Quản lý tài sản</h1>
+<p class="page-description">
+  Tra cứu tài sản, vị trí sử dụng và theo dõi toàn bộ lịch sử thay đổi.
+</p>
+<p><a routerLink="/published-assets">Xem hồ sơ tài sản công khai · Đại học Tây Nguyên 2025</a></p>
+<app-operation-state
+  [loadFailed]="failedLoad()"
+  (retry)="load()"
+  [error]="editing() ? '' : error()"
+  [notice]="notice()"
+  [loading]="loading()"
+  [busy]="busy()"
+  [confirmation]="confirmation()?.message ?? ''"
+  (confirmed)="confirm()"
+  (cancelled)="confirmation.set(null)"
+/>
+<section class="panel">
+  <form class="toolbar" [formGroup]="filter" (ngSubmit)="find()">
+    <label
+      >Tìm tài sản<input
+        aria-label="Tìm tài sản"
+        formControlName="search"
+        type="search"
+        placeholder="Tìm theo mã hoặc tên…"
+        maxlength="150"
+    /></label>
+    <label
+      >Đơn vị<select
+        aria-label="Đơn vị"
+        formControlName="unitId"
+        (change)="filter.controls.roomId.setValue('')"
+      >
+        <option value="">Tất cả được phép</option>
+        @for (unit of units(); track unit.id) {
+          <option [value]="unit.id">{{ unit.name }}</option>
+        }
+      </select></label
+    >
+    <app-lookup-select
+      kind="rooms"
+      [control]="filter.controls.roomId"
+      label="Lọc theo phòng"
+      [unitId]="filter.controls.unitId.value"
+      emptyLabel="Tất cả phòng"
+    />
+    <label
+      >Tình trạng<select aria-label="Tình trạng" formControlName="status">
+        <option value="">Tất cả</option>
+        <option value="good">Hoạt động tốt</option>
+        <option value="broken">Hỏng</option>
+        <option value="repair">Đang sửa</option>
+        <option value="retired">Ngừng sử dụng</option>
+      </select></label
+    >
+    <div class="filter-actions">
+      <button type="submit" [disabled]="busy() || loading()">Lọc tài sản</button
+      ><button type="button" (click)="clearFilters()" [disabled]="busy() || loading()">
+        Xóa bộ lọc
+      </button>
+    </div>
+  </form>
+  <div class="table-caption">
+    <span>
+      @if (!loading() && !failedLoad()) {
+        <strong>{{ total() }} tài sản</strong> trong phạm vi của bạn
+      }
+    </span>
+    @if (auth.has('assets.create')) {
+      <button class="primary" type="button" (click)="edit(null)" [disabled]="busy() || loading()">
+        Thêm tài sản
+      </button>
+    }
+  </div>
+  <div class="table-scroll" [hidden]="loading() || failedLoad()">
+    <table>
+      <thead>
+        <tr>
+          <th>Tài sản</th>
+          <th>Đơn vị</th>
+          <th>Phòng</th>
+          <th>Tình trạng</th>
+          <th class="numeric">Nguyên giá</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.id) {
+          <tr>
+            <td>
+              <button class="link-button" (click)="inspect(row)">{{ row.name }}</button
+              ><small>{{ row.code }} · {{ row.category }}</small>
+            </td>
+            <td>{{ unitName(row.unitId) }}</td>
+            <td>{{ row.roomName || roomName(row.roomId) }}</td>
+            <td><app-status-badge [status]="row.status" /></td>
+            <td class="numeric">{{ row.price | currency: 'VND' : 'symbol' : '1.0-2' }}</td>
+            <td>
+              <div class="row-actions">
+                @if (can('assets.update', row.unitId) || can('assets.update_status', row.unitId)) {
+                  <button (click)="edit(row)" [disabled]="busy() || loading()">Sửa</button>
+                }
+                <button (click)="viewHistory(row)" [disabled]="busy() || loading()">Lịch sử</button>
+                @if (can('assets.delete', row.unitId)) {
+                  <button class="danger" (click)="remove(row)" [disabled]="busy() || loading()">
+                    Xóa
+                  </button>
+                }
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="empty-state">
+              <strong>Không tìm thấy tài sản</strong>Thử thay đổi hoặc xóa bộ lọc để xem các tài sản
+              khác.
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="toolbar pagination">
+    <span>Trang {{ page() }} · {{ total() }} tài sản</span
+    ><button (click)="move(-1)" [disabled]="page() <= 1 || loading() || busy()">Trang trước</button
+    ><button (click)="move(1)" [disabled]="page() * 20 >= total() || loading() || busy()">
+      Trang sau
+    </button>
+  </div>
+</section>
+@if (editing()) {
+  <app-side-panel
+    #sheet
+    [title]="selected() ? selected()!.name : 'Thêm tài sản'"
+    [dirty]="form.dirty || state.dirty"
+    [busy]="busy()"
+    [error]="error()"
+    (closed)="editing.set(false)"
+    (reloadRequested)="editing.set(false); load()"
+  >
+    @if (selected()) {
+      <p class="muted">{{ selected()!.code }} · {{ selected()!.category }}</p>
+      <nav class="tabs" aria-label="Chi tiết tài sản">
+        @for (
+          item of [
+            { key: 'info', label: 'Thông tin' },
+            { key: 'history', label: 'Lịch sử' },
+          ];
+          track item.key
+        ) {
+          <button
+            (click)="selectTab(item.key)"
+            [class.active]="tab() === item.key"
+            [attr.aria-current]="tab() === item.key ? 'page' : null"
+          >
+            {{ item.label }}
+          </button>
+        }
+        @if (auth.has('transfers.read')) {
+          <button (click)="selectTab('transfers')" [class.active]="tab() === 'transfers'">
+            Bàn giao
+          </button>
+        }
+        @if (auth.has('tickets.read')) {
+          <button (click)="selectTab('tickets')" [class.active]="tab() === 'tickets'">
+            Sửa chữa
+          </button>
+        }
+        @if (
+          can('assets.update', selected()!.unitId) ||
+          can('assets.update_status', selected()!.unitId)
+        ) {
+          <button (click)="selectTab('edit')" [class.active]="tab() === 'edit'">Chỉnh sửa</button>
+        }
+      </nav>
+    }
+    @if (tab() === 'info' && selected()) {
+      <dl class="detail-grid">
+        <div>
+          <dt>Tình trạng</dt>
+          <dd><app-status-badge [status]="selected()!.status" /></dd>
+        </div>
+        <div>
+          <dt>Nguyên giá</dt>
+          <dd>{{ selected()!.price | currency: 'VND' : 'symbol' : '1.0-2' }}</dd>
+        </div>
+        <div>
+          <dt>Đơn vị quản lý</dt>
+          <dd>{{ unitName(selected()!.unitId) }}</dd>
+        </div>
+        <div>
+          <dt>Phòng sử dụng</dt>
+          <dd>{{ selected()!.roomName || roomName(selected()!.roomId) }}</dd>
+        </div>
+        <div>
+          <dt>Ngày mua</dt>
+          <dd>{{ (selected()!.bought | date: 'dd/MM/yyyy') || 'Chưa ghi nhận' }}</dd>
+        </div>
+        <div>
+          <dt>Hết bảo hành</dt>
+          <dd>{{ (selected()!.warranty | date: 'dd/MM/yyyy') || 'Chưa ghi nhận' }}</dd>
+        </div>
+        <div class="full">
+          <dt>Ghi chú</dt>
+          <dd>{{ selected()!.note || 'Chưa có ghi chú' }}</dd>
+        </div>
+      </dl>
+      <p class="muted">Chuyển phòng hoặc đơn vị qua chức năng Bàn giao để giữ đầy đủ lịch sử.</p>
+    }
+    @if (tab() === 'edit') {
+      <p class="muted">
+        Tài sản mới chưa có phòng. Đổi đơn vị hoặc phòng sử dụng phải lập phiếu bàn giao.
+      </p>
+      @if (selected() ? can('assets.update', selected()!.unitId) : auth.has('assets.create')) {
+        <form [formGroup]="form" (ngSubmit)="save()" class="form-grid">
+          <label
+            >Mã tài sản<input
+              aria-label="Mã tài sản"
+              formControlName="code"
+              maxlength="80" /></label
+          ><label
+            >Tên tài sản<input
+              aria-label="Tên tài sản"
+              formControlName="name"
+              maxlength="200" /></label
+          ><label
+            >Loại tài sản<input
+              aria-label="Loại tài sản"
+              formControlName="category"
+              maxlength="100" /></label
+          ><label
+            >Đơn vị quản lý<select aria-label="Đơn vị quản lý" formControlName="unitId">
+              @for (unit of units(); track unit.id) {
+                <option [value]="unit.id">{{ unit.name }}</option>
+              }
+            </select></label
+          ><label
+            >Nguyên giá (VND)<input
+              aria-label="Nguyên giá (VND)"
+              formControlName="price"
+              type="number"
+              min="0"
+              step="0.01" /></label
+          ><label
+            >Ngày mua<input aria-label="Ngày mua" formControlName="bought" type="date" /></label
+          ><label
+            >Hết bảo hành<input
+              aria-label="Hết bảo hành"
+              formControlName="warranty"
+              type="date" /></label
+          ><label>Ghi chú<textarea formControlName="note" maxlength="2000"></textarea></label
+          ><button [disabled]="busy() || form.invalid || !form.dirty">Lưu tài sản</button>
+        </form>
+      }
+      @if (selected() && can('assets.update_status', selected()!.unitId)) {
+        <h3>Đổi tình trạng</h3>
+        <form [formGroup]="state" (ngSubmit)="changeStatus()" class="toolbar">
+          <label
+            >Tình trạng mới<select aria-label="Tình trạng mới" formControlName="status">
+              <option value="good">Hoạt động tốt</option>
+              <option value="broken">Hỏng</option>
+              <option value="retired">Ngừng sử dụng</option>
+            </select></label
+          ><label>Lý do<input aria-label="Lý do" formControlName="reason" maxlength="2000" /></label
+          ><button [disabled]="busy() || state.invalid || !state.dirty">Lưu tình trạng</button>
+        </form>
+      }
+    }
+    @if (relatedLoading()) {
+      <p role="status">Đang tải dữ liệu liên quan…</p>
+    }
+    @if (relatedError()) {
+      <p class="error-panel" role="alert">{{ relatedError() }}</p>
+      <button (click)="tab.set('info')">Về thông tin</button>
+    }
+    @if (!relatedLoading() && !relatedError()) {
+      @if (tab() === 'history') {
+        <ol class="timeline">
+          @for (item of history(); track item.id) {
+            <li>
+              <p>
+                <strong>{{ actionLabel(item.action) }}</strong>
+              </p>
+              <p>
+                <small
+                  >{{ item.createdAt | date: 'dd/MM/yyyy HH:mm' }} ·
+                  {{ item.actorId === auth.actor()?.userId ? 'Bạn' : 'Người dùng hệ thống' }}</small
+                >
+              </p>
+              @for (field of historyFields(item.detail); track field.label) {
+                <p>{{ field.label }}: {{ field.value }}</p>
+              }
+            </li>
+          } @empty {
+            <li>Chưa có lịch sử được ghi nhận.</li>
+          }
+        </ol>
+      }
+      @if (tab() === 'transfers') {
+        @for (row of transfers(); track row.id) {
+          <section class="form-section">
+            <app-status-badge [status]="row.status" />
+            <p>
+              {{ row.fromUnitName || unitName(row.fromUnitId) }} →
+              {{ row.toUnitName || unitName(row.toUnitId) }}
+            </p>
+            <p>
+              {{ row.fromRoomName || roomName(row.fromRoomId) }} →
+              {{ row.toRoomName || roomName(row.toRoomId) }}
+            </p>
+            <p>{{ row.receiver }} · {{ row.reason }}</p>
+            <small>{{ row.createdAt | date: 'dd/MM/yyyy HH:mm' }}</small>
+          </section>
+        } @empty {
+          <p class="muted">Chưa có phiếu bàn giao trong phạm vi bạn được xem.</p>
+        }
+      }
+      @if (tab() === 'tickets') {
+        @for (row of tickets(); track row.id) {
+          <section class="form-section">
+            <app-status-badge [status]="row.status" />
+            <p>{{ row.description }}</p>
+            <p>{{ row.result || 'Chưa ghi nhận kết quả' }}</p>
+            <p>
+              {{ row.cost | currency: 'VND' : 'symbol' : '1.0-2' }} ·
+              {{ row.status === 'done' ? 'Đã xác nhận' : 'Đang ghi nhận' }}
+            </p>
+          </section>
+        } @empty {
+          <p class="muted">Chưa có yêu cầu sửa chữa trong phạm vi bạn được xem.</p>
+        }
+      }
+    }
+    <button type="button" (click)="sheet.requestClose()" [disabled]="busy()">Đóng</button>
+  </app-side-panel>
+}

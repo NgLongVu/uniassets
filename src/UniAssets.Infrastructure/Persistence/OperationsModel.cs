@@ -1,0 +1,82 @@
+using Microsoft.EntityFrameworkCore;
+using UniAssets.Domain.Authorization;
+using UniAssets.Domain.Operations;
+
+namespace UniAssets.Infrastructure.Persistence;
+
+internal static class OperationsModel
+{
+    public static void Configure(ModelBuilder model)
+    {
+        ConfigureVersion<Room>(model); ConfigureVersion<Asset>(model); ConfigureVersion<Transfer>(model);
+        ConfigureVersion<RepairTicket>(model); ConfigureVersion<Inventory>(model);
+        model.Entity<Room>(b =>
+        {
+            b.Property(x => x.Code).HasMaxLength(80).IsRequired(); b.HasIndex(x => x.Code).IsUnique();
+            b.Property(x => x.Name).HasMaxLength(200).IsRequired(); Unit<Room>(model, nameof(Room.UnitId));
+        });
+        model.Entity<Asset>(b =>
+        {
+            b.Property(x => x.Code).HasMaxLength(80).IsRequired(); b.HasIndex(x => x.Code).IsUnique();
+            b.Property(x => x.Name).HasMaxLength(200).IsRequired(); b.Property(x => x.Category).HasMaxLength(100).IsRequired();
+            b.Property(x => x.Note).HasMaxLength(2000).IsRequired(); b.Property(x => x.Status).HasMaxLength(20).IsRequired(); b.Property(x => x.Price).HasPrecision(18, 2);
+            Unit<Asset>(model, nameof(Asset.UnitId)); RoomForeignKey<Asset>(model, nameof(Asset.RoomId));
+            b.HasIndex(x => new { x.UnitId, x.Status });
+            b.ToTable("Assets", t => { t.HasCheckConstraint("CK_Asset_Price", "\"Price\" >= 0"); t.HasCheckConstraint("CK_Asset_Status", "\"Status\" IN ('good','broken','repair','retired')"); t.HasCheckConstraint("CK_Asset_Dates", "\"Warranty\" IS NULL OR \"Bought\" IS NULL OR \"Warranty\" >= \"Bought\""); });
+        });
+        model.Entity<Transfer>(b =>
+        {
+            Unit<Transfer>(model, nameof(Transfer.FromUnitId)); Unit<Transfer>(model, nameof(Transfer.ToUnitId));
+            RoomForeignKey<Transfer>(model, nameof(Transfer.FromRoomId)); RoomForeignKey<Transfer>(model, nameof(Transfer.ToRoomId));
+            b.HasOne<Asset>().WithMany().HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(x => x.Receiver).HasMaxLength(150).IsRequired(); b.Property(x => x.Reason).HasMaxLength(2000).IsRequired();
+            b.Property(x => x.CreatorId).HasMaxLength(450).IsRequired(); b.Property(x => x.ProcessedBy).HasMaxLength(450);
+            b.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            b.HasIndex(x => x.AssetId).IsUnique().HasFilter("\"Status\" = 'pending'");
+            b.ToTable("Transfers", t => t.HasCheckConstraint("CK_Transfer_Status", "\"Status\" IN ('pending','confirmed','cancelled')"));
+        });
+        model.Entity<RepairTicket>(b =>
+        {
+            Unit<RepairTicket>(model, nameof(RepairTicket.UnitId)); RoomForeignKey<RepairTicket>(model, nameof(RepairTicket.RoomId));
+            b.HasOne<Asset>().WithMany().HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(x => x.Description).HasMaxLength(2000).IsRequired(); b.Property(x => x.Result).HasMaxLength(2000).IsRequired();
+            b.Property(x => x.CreatorId).HasMaxLength(450).IsRequired(); b.Property(x => x.TechnicianId).HasMaxLength(450); b.Property(x => x.Cost).HasPrecision(18, 2);
+            b.Property(x => x.Status).HasMaxLength(20).IsRequired(); b.HasIndex(x => new { x.UnitId, x.Status });
+            b.ToTable("RepairTickets", t => { t.HasCheckConstraint("CK_Ticket_Target", "\"AssetId\" IS NOT NULL OR \"RoomId\" IS NOT NULL"); t.HasCheckConstraint("CK_Ticket_Cost", "\"Cost\" >= 0"); t.HasCheckConstraint("CK_Ticket_Status", "\"Status\" IN ('new','received','progress','waiting','done','rejected')"); });
+        });
+        model.Entity<Inventory>(b =>
+        {
+            Unit<Inventory>(model, nameof(Inventory.UnitId)); RoomForeignKey<Inventory>(model, nameof(Inventory.RoomId));
+            b.Property(x => x.Name).HasMaxLength(200).IsRequired(); b.Property(x => x.CreatorId).HasMaxLength(450).IsRequired();
+            b.Property(x => x.FinalizedBy).HasMaxLength(450); b.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            b.ToTable("Inventories", t => t.HasCheckConstraint("CK_Inventory_Status", "\"Status\" IN ('open','finalized')"));
+        });
+        model.Entity<InventoryItem>(b =>
+        {
+            b.HasKey(x => x.Id); b.HasIndex(x => new { x.InventoryId, x.AssetId }).IsUnique();
+            b.HasOne<Inventory>().WithMany().HasForeignKey(x => x.InventoryId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Asset>().WithMany().HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Restrict);
+            Unit<InventoryItem>(model, nameof(InventoryItem.UnitId)); RoomForeignKey<InventoryItem>(model, nameof(InventoryItem.ObservedRoomId));
+            b.Property(x => x.Name).HasMaxLength(200).IsRequired(); b.Property(x => x.ExpectedStatus).HasMaxLength(20).IsRequired();
+            b.Property(x => x.ActualStatus).HasMaxLength(20); b.Property(x => x.Result).HasMaxLength(20); b.Property(x => x.Note).HasMaxLength(2000).IsRequired();
+            b.ToTable("InventoryItems", t => { t.HasCheckConstraint("CK_Item_Result", "\"Result\" IS NULL OR \"Result\" IN ('present','missing','broken','extra')"); t.HasCheckConstraint("CK_Item_Status", "\"ActualStatus\" IS NULL OR \"ActualStatus\" IN ('good','broken','repair','retired')"); });
+        });
+        model.Entity<InventoryAttachment>(b =>
+        {
+            b.HasKey(x => x.Id); b.HasOne<InventoryItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(x => x.ContentType).HasMaxLength(50).IsRequired(); b.Property(x => x.Content).IsRequired();
+            b.ToTable("InventoryAttachments", t => t.HasCheckConstraint("CK_Attachment_Size", "octet_length(\"Content\") > 0 AND octet_length(\"Content\") <= 5242880"));
+        });
+        model.Entity<InventoryExtra>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasOne<Inventory>().WithMany().HasForeignKey(x => x.InventoryId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(x => x.Description).HasMaxLength(2000).IsRequired();
+            b.Property(x => x.Resolution).HasMaxLength(2000).IsRequired();
+        });
+    }
+    private static void ConfigureVersion<T>(ModelBuilder model) where T : VersionedEntity
+    { model.Entity<T>().HasKey(x => x.Id); model.Entity<T>().Property(x => x.Version).IsConcurrencyToken(); }
+    private static void Unit<T>(ModelBuilder model, string property) where T : class => model.Entity<T>().HasOne<Unit>().WithMany().HasForeignKey(property).OnDelete(DeleteBehavior.Restrict);
+    private static void RoomForeignKey<T>(ModelBuilder model, string property) where T : class => model.Entity<T>().HasOne<Domain.Operations.Room>().WithMany().HasForeignKey(property).OnDelete(DeleteBehavior.Restrict);
+}

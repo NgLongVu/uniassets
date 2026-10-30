@@ -1,0 +1,246 @@
+import { Component, inject, signal } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { OperationState } from '../../shared/operation-state';
+import { OperationsApi } from './operations.api';
+import { errorMessage, Page } from '../users/users.api';
+
+interface PublishedAsset {
+  id: string;
+  organization: string;
+  reportYear: number;
+  sourceUrl: string;
+  sourcePage: number;
+  sourceRow: string;
+  section: string;
+  name: string;
+  quantityRaw: string;
+  areaRaw: string;
+  originalValueRaw: string;
+  remainingValueRaw: string;
+  usedCorrectPurposeRaw: string;
+  usedWrongPurposeRaw: string;
+  unusedRaw: string;
+  brokenRaw: string;
+  noteRaw: string;
+}
+
+@Component({
+  selector: 'app-published-assets-page',
+  imports: [ReactiveFormsModule, RouterLink, OperationState],
+  template: `
+    <a routerLink="/assets">← Quản lý tài sản</a>
+    <h1>Hồ sơ tài sản công khai</h1>
+    <p class="page-description">
+      Danh mục từ tài liệu công khai của Trường Đại học Tây Nguyên, kỳ 2025. Mỗi dòng có thể là một
+      tài sản hoặc một lô theo tài liệu gốc.
+    </p>
+    <section class="panel">
+      <p>
+        Giữ nguyên số lượng, nguyên giá và hiện trạng như tài liệu; chưa quy đổi đơn vị tiền. Giá
+        trị trống nghĩa là nguồn không cung cấp. Hồ sơ này chưa được đối chiếu hiện trạng và không
+        tham gia số liệu, bàn giao hoặc kiểm kê tài sản đang quản lý.
+      </p>
+      <form class="toolbar" [formGroup]="filter" (ngSubmit)="find()">
+        <label
+          >Tìm hồ sơ<input
+            type="search"
+            aria-label="Tìm hồ sơ công khai"
+            [formControl]="search"
+            maxlength="150"
+            placeholder="Tên hoặc nhóm tài sản"
+        /></label>
+        <button class="primary" [disabled]="loading()">Tìm kiếm</button>
+        <button type="button" [disabled]="loading()" (click)="clear()">Xóa tìm kiếm</button>
+      </form>
+    </section>
+    <app-operation-state
+      [loading]="loading()"
+      [error]="error()"
+      [loadFailed]="!!error()"
+      (retry)="load()"
+    />
+    <section class="panel" [hidden]="loading() || !!error()">
+      <p>{{ total() }} dòng danh mục trong phạm vi được xem · Trang {{ page() }}</p>
+      <p class="muted">
+        Cuộn ngang để xem đủ các cột. Mở “Chi tiết nguồn” để đối chiếu hiện trạng và trang PDF.
+      </p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Hồ sơ / nhóm</th>
+              <th>Số lượng gốc</th>
+              <th>Nguyên giá gốc</th>
+              <th>Giá trị còn lại gốc</th>
+              <th>Đối chiếu nguồn</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.id) {
+              <tr>
+                <td>
+                  <strong>{{ row.name }}</strong
+                  ><small>{{ row.section }}</small>
+                </td>
+                <td>{{ row.quantityRaw || 'Không ghi' }}</td>
+                <td>{{ row.originalValueRaw || 'Không ghi' }}</td>
+                <td>{{ row.remainingValueRaw || 'Không ghi' }}</td>
+                <td>
+                  <details>
+                    <summary>Chi tiết nguồn · trang {{ row.sourcePage }}</summary>
+                    <dl>
+                      <dt>Đơn vị công bố</dt>
+                      <dd>{{ row.organization }} · {{ row.reportYear }}</dd>
+                      <dt>STT trong bảng</dt>
+                      <dd>{{ row.sourceRow }}</dd>
+                      <dt>Diện tích gốc</dt>
+                      <dd>{{ row.areaRaw || 'Không ghi' }}</dd>
+                      <dt>Sử dụng đúng mục đích</dt>
+                      <dd>{{ row.usedCorrectPurposeRaw || 'Không ghi' }}</dd>
+                      <dt>Sử dụng không đúng mục đích</dt>
+                      <dd>{{ row.usedWrongPurposeRaw || 'Không ghi' }}</dd>
+                      <dt>Bỏ trống / không sử dụng</dt>
+                      <dd>{{ row.unusedRaw || 'Không ghi' }}</dd>
+                      <dt>Hỏng / không sử dụng được</dt>
+                      <dd>{{ row.brokenRaw || 'Không ghi' }}</dd>
+                      <dt>Ghi chú nguồn</dt>
+                      <dd>{{ row.noteRaw || 'Không ghi' }}</dd>
+                    </dl>
+                    @if (sourceHref(row); as href) {
+                      <a [href]="href" target="_blank" rel="noopener noreferrer"
+                        >Mở PDF trang {{ row.sourcePage }}</a
+                      >
+                    }
+                  </details>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty-state">
+                  Không có hồ sơ khớp từ khóa trong phạm vi được xem.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <button (click)="move(-1)" [disabled]="page() <= 1 || loading()">Trang trước</button
+        ><span>Trang {{ page() }} / {{ pages() }}</span
+        ><button (click)="move(1)" [disabled]="page() * 20 >= total() || loading()">
+          Trang sau
+        </button>
+      </div>
+    </section>
+  `,
+  styles: [
+    `
+      table {
+        min-width: 1000px;
+      }
+      td:first-child {
+        min-width: 280px;
+        max-width: 450px;
+      }
+      td:last-child {
+        min-width: 260px;
+      }
+      td {
+        vertical-align: top;
+      }
+      details[open] {
+        max-height: 320px;
+        overflow: auto;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: minmax(110px, 1fr) minmax(100px, 1fr);
+        gap: 6px 10px;
+        font-size: 12px;
+      }
+      dt {
+        font-weight: 600;
+      }
+      dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      summary {
+        cursor: pointer;
+      }
+    `,
+  ],
+})
+export class PublishedAssetsPage {
+  private readonly api = inject(OperationsApi);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  readonly search = new FormControl('', { nonNullable: true });
+  readonly filter = new FormGroup({ search: this.search });
+  readonly rows = signal<PublishedAsset[]>([]);
+  readonly total = signal(0);
+  readonly page = signal(1);
+  readonly loading = signal(false);
+  readonly error = signal('');
+  private request = 0;
+  constructor() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      this.search.setValue(params.get('search') ?? '');
+      const page = Number(params.get('page'));
+      this.page.set(Number.isSafeInteger(page) && page > 0 ? page : 1);
+      void this.load();
+    });
+  }
+  pages() {
+    return Math.max(1, Math.ceil(this.total() / 20));
+  }
+  async load() {
+    const request = ++this.request;
+    this.loading.set(true);
+    this.error.set('');
+    try {
+      const data = await this.api.get<Page<PublishedAsset>>('published-assets', {
+        search: this.search.value,
+        page: this.page(),
+        pageSize: 20,
+      });
+      if (request !== this.request) return;
+      this.rows.set(data.items);
+      this.total.set(data.total);
+    } catch (e) {
+      if (request === this.request) {
+        this.rows.set([]);
+        this.total.set(0);
+        this.error.set(errorMessage(e));
+      }
+    } finally {
+      if (request === this.request) this.loading.set(false);
+    }
+  }
+  async find(page = 1) {
+    const changed = await this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { search: this.search.value || null, page: page > 1 ? page : null },
+    });
+    if (!changed) await this.load();
+  }
+  async clear() {
+    this.search.setValue('');
+    await this.find();
+  }
+  async move(delta: number) {
+    await this.find(Math.max(1, this.page() + delta));
+  }
+  sourceHref(row: PublishedAsset) {
+    try {
+      const url = new URL(row.sourceUrl);
+      return url.protocol === 'https:' && url.hostname === 'www.ttn.edu.vn'
+        ? url.href + '#page=' + row.sourcePage
+        : null;
+    } catch {
+      return null;
+    }
+  }
+}

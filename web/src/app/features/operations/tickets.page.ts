@@ -1,0 +1,217 @@
+import { LookupOption } from '../../shared/lookup.api';
+import { LookupSelect } from '../../shared/lookup-select';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FieldFeedback } from '../../shared/field-feedback';
+import { SidePanel, PanelState } from '../../shared/side-panel';
+import { StatusBadge } from '../../shared/status-badge';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { OperationState } from '../../shared/operation-state';
+import { Page } from '../users/users.api';
+import { emptyVersion, OperationPage, Ticket } from './operations.api';
+
+@Component({
+  selector: 'app-tickets-page',
+  imports: [
+    LookupSelect,
+    FieldFeedback,
+    SidePanel,
+    StatusBadge,
+    OperationState,
+    ReactiveFormsModule,
+    CurrencyPipe,
+  ],
+  templateUrl: './tickets.page.html',
+})
+export class TicketsPage extends OperationPage implements OnInit {
+  private readonly panels = inject(PanelState);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly rows = signal<Ticket[]>([]);
+  readonly total = signal(0);
+  readonly page = signal(1);
+  readonly editing = signal(false);
+  readonly selected = signal<Ticket | null>(null);
+  readonly technicians = signal<{ id: string; fullName: string; email: string }[]>([]);
+  readonly form = new FormGroup({
+    assetId: new FormControl('', { nonNullable: true }),
+    roomId: new FormControl('', { nonNullable: true }),
+    description: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(5)],
+    }),
+  });
+  readonly technician = new FormControl('', { nonNullable: true, validators: Validators.required });
+  readonly progress = new FormGroup({
+    status: new FormControl('progress', { nonNullable: true, validators: Validators.required }),
+    result: new FormControl('', { nonNullable: true }),
+    cost: new FormControl(0, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(0)],
+    }),
+  });
+  constructor() {
+    super();
+    this.progress.controls.status.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.validateResult());
+  }
+  validateResult() {
+    const required =
+      ['waiting', 'done', 'rejected'].includes(this.progress.controls.status.value) ||
+      this.selected()?.status === 'waiting';
+    this.progress.controls.result.setValidators(
+      required
+        ? [
+            (control) =>
+              String(control.value ?? '').trim().length >= 3
+                ? null
+                : { minlength: { requiredLength: 3 } },
+          ]
+        : [],
+    );
+    this.progress.controls.result.updateValueAndValidity({ emitEvent: false });
+  }
+  personal() {
+    const roles = this.auth.actor()?.roles ?? [];
+    return (
+      roles.some((role) => role.roleCode === 'lecturer') &&
+      !roles.some((role) => ['admin', 'manager', 'department', 'faculty'].includes(role.roleCode))
+    );
+  }
+  canEdit(row: Ticket) {
+    return (
+      row.status === 'new' &&
+      this.can('tickets.update', row.unitId) &&
+      (!this.personal() || row.creatorId === this.auth.actor()?.userId)
+    );
+  }
+  async ngOnInit() {
+    await this.load();
+  }
+  async load() {
+    await this.fetch(async () => {
+      await this.references();
+      const data = await this.api.get<Page<Ticket>>('tickets', { page: this.page(), pageSize: 20 });
+      this.rows.set(data.items);
+      this.total.set(data.total);
+    });
+  }
+  async move(n: number) {
+    this.page.update((p) => p + n);
+    await this.load();
+  }
+  async edit(row: Ticket | null) {
+    this.selected.set(row);
+    this.form.reset({
+      assetId: row?.assetId ?? '',
+      roomId: row?.roomId ?? '',
+      description: row?.description ?? '',
+    });
+    this.progress.reset({
+      status: this.transitions().includes('done') ? 'done' : (this.transitions()[0] ?? ''),
+      result: row?.result ?? '',
+      cost: row?.cost ?? 0,
+    });
+    this.validateResult();
+    this.technician.reset(row?.technicianId ?? '');
+    this.technicians.set([]);
+    this.editing.set(true);
+    if (row && this.can('repairs.assign', row.unitId))
+      await this.fetch(async () =>
+        this.technicians.set(await this.api.get('technicians', { unitId: row.unitId })),
+      );
+  }
+  assetChosen(asset: LookupOption | null) {
+    this.form.controls.roomId.setValue(asset?.roomId ?? '');
+  }
+  async save() {
+    if (this.form.invalid) return;
+    if (
+      !(await this.panels.mayLeave(
+        this.progress.dirty || this.technician.dirty,
+        'Lưu nội dung yêu cầu sẽ bỏ thay đổi chưa lưu ở phần Phân công và Xử lý. Tiếp tục?',
+      ))
+    )
+      return;
+    const row = this.selected();
+    const v = this.form.getRawValue();
+    await this.perform(async () => {
+      const input = {
+        ...v,
+        assetId: v.assetId || null,
+        roomId: v.roomId || null,
+        version: row?.version ?? emptyVersion,
+      };
+      if (row) await this.api.put('tickets/' + row.id, input);
+      else await this.api.post('tickets', input);
+      this.editing.set(false);
+    }, 'Đã lưu yêu cầu sửa chữa.');
+  }
+  async assign() {
+    const row = this.selected();
+    if (!row || this.technician.invalid) return;
+    if (
+      !(await this.panels.mayLeave(
+        this.form.dirty || this.progress.dirty,
+        'Phân công sẽ bỏ thay đổi chưa lưu ở nội dung yêu cầu và phần Xử lý. Tiếp tục?',
+      ))
+    )
+      return;
+    await this.perform(async () => {
+      await this.api.post('tickets/' + row.id + '/assign', {
+        technicianId: this.technician.value,
+        version: row.version,
+      });
+      this.editing.set(false);
+    }, 'Đã phân công kỹ thuật viên.');
+  }
+  transitions() {
+    const row = this.selected();
+    if (!row) return [];
+    const states: string[] = [];
+    if (
+      this.can('repairs.update', row.unitId) &&
+      (row.technicianId === this.auth.actor()?.userId || this.can('repairs.assign', row.unitId))
+    ) {
+      if (row.status === 'received') states.push('progress');
+      if (row.status === 'progress') states.push('waiting');
+      if (row.status === 'waiting') states.push('progress');
+    }
+    if (this.can('repairs.confirm', row.unitId)) {
+      if (row.status === 'waiting') states.push('done');
+      if (['new', 'received'].includes(row.status)) states.push('rejected');
+    }
+    return states;
+  }
+  async saveProgress() {
+    const row = this.selected();
+    if (
+      !row ||
+      this.progress.invalid ||
+      !this.transitions().includes(this.progress.controls.status.value)
+    )
+      return;
+    if (
+      !(await this.panels.mayLeave(
+        this.form.dirty || this.technician.dirty,
+        'Lưu xử lý sẽ bỏ thay đổi chưa lưu ở nội dung yêu cầu và phần Phân công. Tiếp tục?',
+      ))
+    )
+      return;
+    await this.perform(async () => {
+      await this.api.post('tickets/' + row.id + '/progress', {
+        ...this.progress.getRawValue(),
+        version: row.version,
+      });
+      this.editing.set(false);
+    }, 'Đã cập nhật xử lý sửa chữa.');
+  }
+  remove(row: Ticket) {
+    this.confirmation.set({
+      message: 'Xóa yêu cầu chưa tiếp nhận này?',
+      run: () =>
+        this.perform(() => this.api.delete('tickets/' + row.id, row.version), 'Đã xóa yêu cầu.'),
+    });
+  }
+}

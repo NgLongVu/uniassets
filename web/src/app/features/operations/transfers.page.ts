@@ -1,0 +1,135 @@
+import { LookupSelect } from '../../shared/lookup-select';
+import { FieldFeedback } from '../../shared/field-feedback';
+import { SidePanel } from '../../shared/side-panel';
+import { StatusBadge } from '../../shared/status-badge';
+import { Component, OnInit, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { OperationState } from '../../shared/operation-state';
+import { Page } from '../users/users.api';
+import { emptyVersion, OperationPage, Transfer } from './operations.api';
+
+@Component({
+  selector: 'app-transfers-page',
+  imports: [
+    LookupSelect,
+    FieldFeedback,
+    SidePanel,
+    StatusBadge,
+    OperationState,
+    ReactiveFormsModule,
+    DatePipe,
+  ],
+  templateUrl: './transfers.page.html',
+})
+export class TransfersPage extends OperationPage implements OnInit {
+  readonly rows = signal<Transfer[]>([]);
+  readonly total = signal(0);
+  readonly page = signal(1);
+  readonly editing = signal(false);
+  readonly selected = signal<Transfer | null>(null);
+  readonly form = new FormGroup({
+    assetId: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    toUnitId: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    toRoomId: new FormControl('', { nonNullable: true }),
+    receiver: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(2)],
+    }),
+    reason: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(3)],
+    }),
+  });
+  readonly correction = signal(false);
+  readonly correctionReason = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, Validators.minLength(5)],
+  });
+  async ngOnInit() {
+    await this.load();
+  }
+  async load() {
+    await this.fetch(async () => {
+      await this.references();
+      const data = await this.api.get<Page<Transfer>>('transfers', {
+        page: this.page(),
+        pageSize: 20,
+      });
+      this.rows.set(data.items);
+      this.total.set(data.total);
+    });
+  }
+  async move(n: number) {
+    this.page.update((p) => p + n);
+    await this.load();
+  }
+  edit(row: Transfer | null, correction = false) {
+    this.selected.set(row);
+    this.correction.set(correction);
+    this.correctionReason.reset();
+    this.form.enable();
+    this.form.reset({
+      assetId: row?.assetId ?? '',
+      toUnitId: row?.toUnitId ?? '',
+      toRoomId: row?.toRoomId ?? '',
+      receiver: row?.receiver ?? '',
+      reason: row?.reason ?? '',
+    });
+    if (row) this.form.controls.assetId.disable();
+    if (row?.status === 'confirmed' && !correction) {
+      this.form.controls.toUnitId.disable();
+      this.form.controls.toRoomId.disable();
+    }
+    if (correction) {
+      this.form.controls.receiver.disable();
+      this.form.controls.reason.disable();
+    }
+    this.editing.set(true);
+  }
+  async save() {
+    if (this.form.invalid || (this.correction() && this.correctionReason.invalid)) return;
+    const row = this.selected();
+    const v = this.form.getRawValue();
+    await this.perform(
+      async () => {
+        const input = { ...v, toRoomId: v.toRoomId || null, version: row?.version ?? emptyVersion };
+        if (row && this.correction())
+          await this.api.post('transfers/' + row.id + '/correction', {
+            toUnitId: v.toUnitId,
+            toRoomId: v.toRoomId || null,
+            reason: this.correctionReason.value,
+            version: row.version,
+          });
+        else if (row) await this.api.put('transfers/' + row.id, input);
+        else await this.api.post('transfers', input);
+        this.editing.set(false);
+      },
+      this.correction()
+        ? 'Đã điều chỉnh đích phiếu và vị trí tài sản, có lưu lịch sử.'
+        : row?.status === 'confirmed'
+          ? 'Đã lưu người nhận và lý do; giữ nguyên vị trí tài sản.'
+          : 'Đã lưu phiếu chờ nhận. Tài sản chưa đổi vị trí cho đến khi bên nhận xác nhận.',
+    );
+  }
+  process(row: Transfer, action: 'confirm' | 'cancel' | 'delete') {
+    this.confirmation.set({
+      message:
+        action === 'confirm'
+          ? 'Xác nhận nhận ' +
+            (row.assetName || this.assetName(row.assetId)) +
+            '? Vị trí và đơn vị tài sản sẽ thay đổi.'
+          : action === 'cancel'
+            ? 'Hủy phiếu bàn giao này?'
+            : 'Xóa phiếu đang chờ nhận?',
+      run: () =>
+        this.perform(
+          () =>
+            action === 'delete'
+              ? this.api.delete('transfers/' + row.id, row.version)
+              : this.api.post('transfers/' + row.id + '/' + action, { version: row.version }),
+          'Đã xử lý phiếu bàn giao.',
+        ),
+    });
+  }
+}

@@ -1,0 +1,197 @@
+<h1>Bàn giao tài sản</h1>
+<p class="page-description">
+  Theo dõi nơi giao, nơi nhận và xác nhận chuyển tài sản giữa các đơn vị.
+</p>
+<app-operation-state
+  [loadFailed]="failedLoad()"
+  (retry)="load()"
+  [error]="editing() ? '' : error()"
+  [notice]="notice()"
+  [loading]="loading()"
+  [busy]="busy()"
+  [confirmation]="confirmation()?.message ?? ''"
+  (confirmed)="confirm()"
+  (cancelled)="confirmation.set(null)"
+/>
+<section class="panel">
+  <div class="toolbar">
+    <h2>Phiếu bàn giao</h2>
+    @if (auth.has('transfers.create')) {
+      <button (click)="edit(null)" [disabled]="busy() || loading()">Lập phiếu bàn giao</button>
+    }
+  </div>
+  <div class="table-scroll" [hidden]="loading() || failedLoad()">
+    <table>
+      <thead>
+        <tr>
+          <th>Tài sản</th>
+          <th>Nơi giao</th>
+          <th>Nơi nhận</th>
+          <th>Người nhận / Lý do</th>
+          <th>Trạng thái</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.id) {
+          <tr>
+            <td>
+              {{ row.assetName || assetName(row.assetId) }}<br /><small>{{
+                row.createdAt | date: 'dd/MM/yyyy HH:mm'
+              }}</small>
+            </td>
+            <td>
+              {{ row.fromUnitName || unitName(row.fromUnitId) }}<br />{{
+                row.fromRoomName || roomName(row.fromRoomId)
+              }}
+            </td>
+            <td>
+              {{ row.toUnitName || unitName(row.toUnitId) }}<br />{{
+                row.toRoomName || roomName(row.toRoomId)
+              }}
+            </td>
+            <td>{{ row.receiver }}<br />{{ row.reason }}</td>
+            <td><app-status-badge [status]="row.status" /></td>
+            <td>
+              <div class="row-actions">
+                @if (row.status === 'confirmed') {
+                  @if (can('transfers.update', row.fromUnitId)) {
+                    <button (click)="edit(row)" [disabled]="busy() || loading()">
+                      Sửa thông tin
+                    </button>
+                  }
+                  @if (
+                    can('transfers.update', row.fromUnitId) &&
+                    can('transfers.confirm', row.toUnitId)
+                  ) {
+                    <button (click)="edit(row, true)" [disabled]="busy() || loading()">
+                      Điều chỉnh đích
+                    </button>
+                  }
+                }
+                @if (row.status === 'pending') {
+                  @if (can('transfers.update', row.fromUnitId)) {
+                    <button (click)="edit(row)" [disabled]="busy() || loading()">Sửa phiếu</button>
+                  }
+                  @if (can('transfers.confirm', row.toUnitId)) {
+                    <button (click)="process(row, 'confirm')" [disabled]="busy() || loading()">
+                      Xác nhận nhận
+                    </button>
+                  }
+                  @if (can('transfers.cancel', row.fromUnitId)) {
+                    <button (click)="process(row, 'cancel')" [disabled]="busy() || loading()">
+                      Hủy phiếu
+                    </button>
+                  }
+                  @if (can('transfers.delete', row.fromUnitId)) {
+                    <button (click)="process(row, 'delete')" [disabled]="busy() || loading()">
+                      Xóa
+                    </button>
+                  }
+                }
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6">Chưa có phiếu bàn giao trong phạm vi.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="toolbar pagination">
+    <button (click)="move(-1)" [disabled]="page() <= 1 || busy() || loading()">Trang trước</button
+    ><span>Trang {{ page() }} · {{ total() }} phiếu</span
+    ><button (click)="move(1)" [disabled]="page() * 20 >= total() || busy() || loading()">
+      Trang sau
+    </button>
+  </div>
+</section>
+@if (editing()) {
+  <app-side-panel
+    #sheet
+    [title]="
+      selected()
+        ? correction()
+          ? 'Điều chỉnh nơi nhận'
+          : 'Thông tin bàn giao'
+        : 'Lập phiếu bàn giao'
+    "
+    [dirty]="form.dirty || correctionReason.dirty"
+    [busy]="busy()"
+    [error]="error()"
+    [wide]="false"
+    (closed)="editing.set(false)"
+    (reloadRequested)="editing.set(false); load()"
+    ><h2>{{ selected() ? 'Thông tin phiếu' : 'Lập phiếu bàn giao' }}</h2>
+    @if (selected()) {
+      <app-status-badge [status]="selected()!.status" />
+      <div class="workflow-grid">
+        <div class="workflow-step">
+          <small>Bên giao</small>
+          <p>{{ selected()!.fromUnitName || unitName(selected()!.fromUnitId) }}</p>
+          <p>{{ selected()!.fromRoomName || roomName(selected()!.fromRoomId) }}</p>
+        </div>
+        <div class="workflow-step">
+          <small>Bên nhận</small>
+          <p>{{ selected()!.toUnitName || unitName(selected()!.toUnitId) }}</p>
+          <p>{{ selected()!.toRoomName || roomName(selected()!.toRoomId) }}</p>
+        </div>
+      </div>
+    }
+    <form [formGroup]="form" (ngSubmit)="save()" class="form-grid">
+      <app-lookup-select
+        kind="assets"
+        [control]="form.controls.assetId"
+        label="Tài sản"
+        status="good"
+        [selectedLabel]="selected()?.assetName ?? ''"
+      /><label
+        >Mã đơn vị nhận<input
+          aria-label="Mã đơn vị nhận"
+          formControlName="toUnitId"
+          list="transfer-units"
+          maxlength="80"
+          (change)="form.controls.toRoomId.setValue('')"
+        /><datalist id="transfer-units">
+          @for (unit of units(); track unit.id) {
+            <option [value]="unit.id">{{ unit.name }}</option>
+          }
+        </datalist></label
+      ><app-lookup-select
+        kind="rooms"
+        [control]="form.controls.toRoomId"
+        label="Phòng nhận"
+        emptyLabel="Chưa bố trí phòng"
+        [selectedLabel]="selected()?.toRoomName ?? ''"
+      /><label
+        >Người nhận<input
+          aria-label="Người nhận"
+          formControlName="receiver"
+          maxlength="150" /></label
+      ><label>Lý do<textarea formControlName="reason" maxlength="2000"></textarea></label>
+      <p class="muted">
+        Có thể nhập mã đơn vị nhận ngoài phạm vi của bạn. Bên nhận phải có quyền xác nhận; tài sản
+        mới chuyển đi sau bước đó.
+      </p>
+      @if (correction()) {
+        <label
+          >Lý do điều chỉnh<textarea [formControl]="correctionReason" maxlength="2000"></textarea>
+        </label>
+      }
+      <button
+        [disabled]="
+          busy() ||
+          form.invalid ||
+          (!form.dirty && !correctionReason.dirty) ||
+          (correction() && correctionReason.invalid)
+        "
+      >
+        {{ correction() ? 'Lưu điều chỉnh' : 'Lưu phiếu' }}</button
+      ><button type="button" (click)="sheet.requestClose()" [disabled]="busy() || loading()">
+        Đóng
+      </button>
+    </form></app-side-panel
+  >
+}

@@ -1,0 +1,188 @@
+<h1>Sự cố & sửa chữa</h1>
+<p class="page-description">Tiếp nhận sự cố, phân công người xử lý và xác nhận kết quả sửa chữa.</p>
+<app-operation-state
+  [loadFailed]="failedLoad()"
+  (retry)="load()"
+  [error]="editing() ? '' : error()"
+  [notice]="notice()"
+  [loading]="loading()"
+  [busy]="busy()"
+  [confirmation]="confirmation()?.message ?? ''"
+  (confirmed)="confirm()"
+  (cancelled)="confirmation.set(null)"
+/>
+<section class="panel">
+  <div class="toolbar">
+    <h2>Yêu cầu sửa chữa</h2>
+    @if (auth.has('tickets.create')) {
+      <button (click)="edit(null)" [disabled]="busy() || loading()">Báo sự cố</button>
+    }
+  </div>
+  <div class="table-scroll" [hidden]="loading() || failedLoad()">
+    <table>
+      <thead>
+        <tr>
+          <th>Đối tượng</th>
+          <th>Nội dung</th>
+          <th>Người phụ trách</th>
+          <th>Trạng thái</th>
+          <th class="numeric">Chi phí</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.id) {
+          <tr>
+            <td>
+              {{ row.assetName || assetName(row.assetId) }}<br />{{
+                row.roomName || roomName(row.roomId)
+              }}<br />{{ row.unitName || unitName(row.unitId) }}
+            </td>
+            <td>
+              {{ row.description }}
+              @if (row.result) {
+                <p>Kết quả: {{ row.result }}</p>
+              }
+            </td>
+            <td>{{ row.technicianName || 'Chưa phân công' }}</td>
+            <td><app-status-badge [status]="row.status" /></td>
+            <td class="numeric">
+              {{ row.cost | currency: 'VND' : 'symbol' : '1.0-2' }}<br /><small>{{
+                row.status === 'done'
+                  ? 'Đã xác nhận'
+                  : row.status === 'rejected'
+                    ? 'Phiếu đã từ chối'
+                    : 'Dự kiến'
+              }}</small>
+            </td>
+            <td>
+              <div class="row-actions">
+                <button (click)="edit(row)" [disabled]="busy() || loading()">Xem / xử lý</button>
+                @if (row.status === 'new' && can('tickets.delete', row.unitId)) {
+                  <button (click)="remove(row)" [disabled]="busy() || loading()">Xóa</button>
+                }
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6">Chưa có yêu cầu sửa chữa trong phạm vi.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="toolbar pagination">
+    <button (click)="move(-1)" [disabled]="page() <= 1 || busy() || loading()">Trang trước</button
+    ><span>Trang {{ page() }} · {{ total() }} yêu cầu</span
+    ><button (click)="move(1)" [disabled]="page() * 20 >= total() || busy() || loading()">
+      Trang sau
+    </button>
+  </div>
+</section>
+@if (editing()) {
+  <app-side-panel
+    #sheet
+    [title]="selected() ? 'Xử lý yêu cầu' : 'Báo sự cố mới'"
+    [dirty]="form.dirty || progress.dirty || technician.dirty"
+    [busy]="busy()"
+    [error]="error()"
+    [wide]="false"
+    (closed)="editing.set(false)"
+    (reloadRequested)="editing.set(false); load()"
+    ><h2>{{ selected() ? 'Xử lý yêu cầu' : 'Báo sự cố mới' }}</h2>
+    @if (!selected() || canEdit(selected()!)) {
+      <form class="form-grid" [formGroup]="form" (ngSubmit)="save()">
+        <app-lookup-select
+          kind="assets"
+          [control]="form.controls.assetId"
+          label="Tài sản"
+          emptyLabel="Sự cố phòng (không gắn tài sản)"
+          [selectedLabel]="selected()?.assetName ?? ''"
+          (chosen)="assetChosen($event)"
+        /><app-lookup-select
+          kind="rooms"
+          [control]="form.controls.roomId"
+          label="Phòng"
+          emptyLabel="Không gắn phòng"
+          [selectedLabel]="selected()?.roomName ?? ''"
+        /><label
+          >Mô tả sự cố<textarea formControlName="description" maxlength="2000"></textarea></label
+        ><button [disabled]="busy() || form.invalid || !form.dirty">Lưu yêu cầu</button>
+      </form>
+    }
+    @if (selected()) {
+      <ol class="progress-steps" aria-label="Tiến độ xử lý">
+        @for (
+          step of selected()!.status === 'rejected'
+            ? ['new', 'rejected']
+            : ['new', 'received', 'progress', 'waiting', 'done'];
+          track step
+        ) {
+          <li
+            [class.current]="selected()!.status === step"
+            [attr.aria-current]="selected()!.status === step ? 'step' : null"
+          >
+            {{ statusLabel(step) }}
+          </li>
+        }
+      </ol>
+      <dl class="detail-grid">
+        <div>
+          <dt>Trạng thái hiện tại</dt>
+          <dd><app-status-badge [status]="selected()!.status" /></dd>
+        </div>
+        <div>
+          <dt>
+            {{ selected()!.status === 'done' ? 'Chi phí đã xác nhận' : 'Chi phí đang ghi nhận' }}
+          </dt>
+          <dd>{{ selected()!.cost | currency: 'VND' : 'symbol' : '1.0-2' }}</dd>
+        </div>
+      </dl>
+      <p>{{ selected()!.description }}</p>
+      <p class="muted">Người phụ trách: {{ selected()!.technicianName || 'Chưa phân công' }}</p>
+      <p>
+        Trạng thái: {{ statusLabel(selected()!.status) }} · Kết quả:
+        {{ selected()!.result || 'Chưa ghi nhận' }}
+      </p>
+      @if (
+        can('repairs.assign', selected()!.unitId) &&
+        !['done', 'rejected', 'waiting'].includes(selected()!.status)
+      ) {
+        <form class="toolbar" (submit)="$event.preventDefault(); assign()">
+          <label
+            >Kỹ thuật viên<select aria-label="Kỹ thuật viên" [formControl]="technician">
+              <option value="">Chọn người xử lý</option>
+              @for (tech of technicians(); track tech.id) {
+                <option [value]="tech.id">{{ tech.fullName }} · {{ tech.email }}</option>
+              }
+            </select></label
+          ><button [disabled]="busy() || technician.invalid || !technician.dirty">Phân công</button>
+        </form>
+      }
+      @if (transitions().length) {
+        <form class="form-grid" [formGroup]="progress" (ngSubmit)="saveProgress()">
+          <label
+            >Chuyển sang<select aria-label="Chuyển sang" formControlName="status">
+              @for (state of transitions(); track state) {
+                <option [value]="state">{{ statusLabel(state) }}</option>
+              }
+            </select></label
+          ><label
+            >Chi phí (VND)<input
+              aria-label="Chi phí (VND)"
+              formControlName="cost"
+              type="number"
+              min="0"
+              step="0.01" /></label
+          ><label
+            >Kết quả / Lý do<textarea formControlName="result" maxlength="2000"></textarea></label
+          ><button [disabled]="busy() || progress.invalid || !progress.dirty">Lưu xử lý</button>
+        </form>
+      }
+    }
+    <button (click)="sheet.requestClose()" [disabled]="busy() || loading()">
+      Đóng
+    </button></app-side-panel
+  >
+}

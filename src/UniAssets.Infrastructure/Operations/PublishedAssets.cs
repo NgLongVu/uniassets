@@ -1,0 +1,31 @@
+using Microsoft.EntityFrameworkCore;
+using UniAssets.Application;
+using UniAssets.Application.Authorization;
+using UniAssets.Domain.Operations;
+
+namespace UniAssets.Infrastructure.Operations;
+
+public sealed partial class OperationsService
+{
+    private IQueryable<PublishedAsset> PublishedQuery(CurrentAccess actor)
+    {
+        var scope = Scope(actor, "assets.read");
+        return db.PublishedAssets.AsNoTracking().Where(row => scope.AllUnits || scope.UnitIds.Contains(row.UnitId));
+    }
+
+    public Task<PageResult<PublishedAsset>> PublishedAssets(CurrentAccess actor, string? search, int page, int size, CancellationToken ct)
+    {
+        var query = PublishedQuery(actor);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = Text(search, 0, 150, "Từ khóa").ToUpperInvariant();
+            query = query.Where(row => EF.Functions.Collate(row.Name, "pg_c_utf8").ToUpper().Contains(term)
+                || EF.Functions.Collate(row.Section, "pg_c_utf8").ToUpper().Contains(term));
+        }
+        return Page(query.OrderBy(row => row.SourceSha256).ThenBy(row => row.Ordinal), page, size, ct);
+    }
+
+    public async Task<PublishedAsset> PublishedAsset(CurrentAccess actor, Guid id, CancellationToken ct)
+        => await PublishedQuery(actor).SingleOrDefaultAsync(row => row.Id == id, ct)
+           ?? throw new BusinessError(404, "Không tìm thấy hồ sơ công khai trong phạm vi được xem.");
+}

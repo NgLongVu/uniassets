@@ -1,0 +1,286 @@
+import { LookupSelect } from '../../shared/lookup-select';
+import { FieldFeedback } from '../../shared/field-feedback';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { SidePanel, PanelState } from '../../shared/side-panel';
+import { StatusBadge } from '../../shared/status-badge';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { OperationState } from '../../shared/operation-state';
+import { errorMessage, Page } from '../users/users.api';
+import { Asset, emptyVersion, History, OperationPage, Ticket, Transfer } from './operations.api';
+
+@Component({
+  selector: 'app-assets-page',
+  imports: [
+    RouterLink,
+    LookupSelect,
+    FieldFeedback,
+    SidePanel,
+    StatusBadge,
+    OperationState,
+    ReactiveFormsModule,
+    CurrencyPipe,
+    DatePipe,
+  ],
+  templateUrl: './assets.page.html',
+})
+export class AssetsPage extends OperationPage implements OnInit {
+  readonly rows = signal<Asset[]>([]);
+  readonly page = signal(1);
+  readonly total = signal(0);
+  readonly editing = signal(false);
+  readonly selected = signal<Asset | null>(null);
+  readonly history = signal<History[]>([]);
+  readonly showHistory = signal(false);
+  readonly filter = new FormGroup({
+    search: new FormControl('', { nonNullable: true }),
+    unitId: new FormControl('', { nonNullable: true }),
+    status: new FormControl('', { nonNullable: true }),
+    roomId: new FormControl('', { nonNullable: true }),
+  });
+  readonly form = new FormGroup({
+    code: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    name: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(2)],
+    }),
+    category: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    unitId: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    price: new FormControl(0, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(0)],
+    }),
+    bought: new FormControl('', { nonNullable: true }),
+    warranty: new FormControl('', { nonNullable: true }),
+    note: new FormControl('', { nonNullable: true }),
+  });
+  readonly state = new FormGroup({
+    status: new FormControl('broken', { nonNullable: true }),
+    reason: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(3)],
+    }),
+  });
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly panels = inject(PanelState);
+  private request = 0;
+  private relatedRequest = 0;
+  readonly tab = signal('info');
+  readonly relatedLoading = signal(false);
+  readonly relatedError = signal('');
+  readonly transfers = signal<Transfer[]>([]);
+  readonly tickets = signal<Ticket[]>([]);
+  ngOnInit() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      this.filter.reset({
+        search: params.get('search') ?? '',
+        unitId: params.get('unitId') ?? '',
+        status: params.get('status') ?? '',
+        roomId: params.get('roomId') ?? '',
+      });
+      const page = Number(params.get('page'));
+      this.page.set(Number.isSafeInteger(page) && page > 0 ? page : 1);
+      void this.load();
+    });
+  }
+  async load() {
+    const request = ++this.request;
+    this.loading.set(true);
+    this.failedLoad.set(false);
+    this.error.set('');
+    const filter = Object.fromEntries(
+      Object.entries(this.filter.getRawValue()).filter(([, v]) => v),
+    );
+    const page = this.page();
+    try {
+      await this.references();
+      const data = await this.api.get<Page<Asset>>('assets', { ...filter, page, pageSize: 20 });
+      if (request !== this.request) return;
+      this.rows.set(data.items);
+      this.total.set(data.total);
+    } catch (e) {
+      if (request === this.request) {
+        this.failedLoad.set(true);
+        this.error.set(errorMessage(e));
+      }
+    } finally {
+      if (request === this.request) this.loading.set(false);
+    }
+  }
+  async apply(page = 1) {
+    const queryParams = {
+      ...Object.fromEntries(Object.entries(this.filter.getRawValue()).filter(([, v]) => v)),
+      page: page > 1 ? page : null,
+    };
+    const changed = await this.router.navigate([], { relativeTo: this.route, queryParams });
+    if (!changed) await this.load();
+  }
+  async find() {
+    await this.apply();
+  }
+  async move(delta: number) {
+    await this.apply(this.page() + delta);
+  }
+  async clearFilters() {
+    this.filter.reset({ search: '', unitId: '', roomId: '', status: '' });
+    await this.apply();
+  }
+  async inspect(row: Asset) {
+    this.edit(row);
+    this.tab.set('info');
+  }
+  async selectTab(tab: string) {
+    if (this.tab() === tab) return;
+    if (this.tab() === 'edit' && !(await this.panels.mayLeave(this.form.dirty || this.state.dirty)))
+      return;
+    if (this.tab() === 'edit' && (this.form.dirty || this.state.dirty)) this.edit(this.selected());
+    this.relatedRequest++;
+    this.relatedLoading.set(false);
+    this.relatedError.set('');
+    this.tab.set(tab);
+    const row = this.selected();
+    if (!row || ['info', 'edit'].includes(tab)) return;
+    const request = ++this.relatedRequest;
+    this.relatedLoading.set(true);
+    this.relatedError.set('');
+    try {
+      if (tab === 'history') {
+        const history = await this.api.get<History[]>('assets/' + row.id + '/history');
+        if (request === this.relatedRequest) this.history.set(history);
+      } else if (tab === 'transfers') {
+        const rows = await this.api.all<Transfer>('transfers', { assetId: row.id });
+        if (request === this.relatedRequest)
+          this.transfers.set(rows.filter((x) => x.assetId === row.id));
+      } else if (tab === 'tickets') {
+        const rows = await this.api.all<Ticket>('tickets', { assetId: row.id });
+        if (request === this.relatedRequest)
+          this.tickets.set(rows.filter((x) => x.assetId === row.id));
+      }
+    } catch (e) {
+      if (request === this.relatedRequest) this.relatedError.set(errorMessage(e));
+    } finally {
+      if (request === this.relatedRequest) this.relatedLoading.set(false);
+    }
+  }
+  actionLabel(action: string) {
+    return (
+      (
+        {
+          create: 'Tạo hồ sơ tài sản',
+          update: 'Cập nhật thông tin',
+          status: 'Đổi tình trạng',
+          delete: 'Xóa tài sản',
+          transfer: 'Xác nhận bàn giao',
+          correct_transfer: 'Điều chỉnh bàn giao',
+        } as Record<string, string>
+      )[action] ?? 'Cập nhật hồ sơ'
+    );
+  }
+  historyFields(detail: string) {
+    try {
+      const value = JSON.parse(detail) as Record<string, unknown>;
+      const labels: Record<string, string> = {
+        Code: 'Mã tài sản',
+        Name: 'Tên',
+        Price: 'Nguyên giá',
+        Category: 'Loại',
+        Bought: 'Ngày mua',
+        Warranty: 'Bảo hành',
+        Note: 'Ghi chú',
+        previous: 'Trạng thái trước',
+        Status: 'Trạng thái sau',
+        reason: 'Lý do',
+      };
+      return Object.entries(value)
+        .filter(([key]) => labels[key])
+        .map(([key, v]) => ({
+          label: labels[key],
+          value: ['previous', 'Status'].includes(key)
+            ? this.statusLabel(String(v))
+            : String(v ?? '—'),
+        }));
+    } catch {
+      return [];
+    }
+  }
+  edit(row: Asset | null) {
+    this.selected.set(row);
+    this.form.enable();
+    this.form.reset({
+      code: row?.code ?? '',
+      name: row?.name ?? '',
+      category: row?.category ?? '',
+      unitId: row?.unitId ?? '',
+      price: row?.price ?? 0,
+      bought: row?.bought ?? '',
+      warranty: row?.warranty ?? '',
+      note: row?.note ?? '',
+    });
+    if (row) this.form.controls.unitId.disable();
+    this.state.reset({ status: 'broken', reason: '' });
+    this.editing.set(true);
+    this.tab.set('edit');
+    this.showHistory.set(false);
+    this.relatedRequest++;
+    this.relatedLoading.set(false);
+    this.relatedError.set('');
+  }
+  async save() {
+    if (this.form.invalid) return;
+    if (
+      !(await this.panels.mayLeave(
+        this.state.dirty,
+        'Lưu thông tin tài sản sẽ bỏ các thay đổi chưa lưu ở phần Đổi tình trạng. Tiếp tục?',
+      ))
+    )
+      return;
+    const row = this.selected();
+    const v = this.form.getRawValue();
+    await this.perform(async () => {
+      const input = {
+        ...v,
+        bought: v.bought || null,
+        warranty: v.warranty || null,
+        roomId: row?.roomId ?? null,
+        version: row?.version ?? emptyVersion,
+      };
+      if (row) await this.api.put('assets/' + row.id, input);
+      else await this.api.post('assets', input);
+      this.editing.set(false);
+    }, 'Đã lưu tài sản.');
+  }
+  async changeStatus() {
+    const row = this.selected();
+    if (!row || this.state.invalid) return;
+    if (
+      !(await this.panels.mayLeave(
+        this.form.dirty,
+        'Lưu tình trạng sẽ bỏ các thay đổi chưa lưu ở phần Thông tin tài sản. Tiếp tục?',
+      ))
+    )
+      return;
+    await this.perform(async () => {
+      await this.api.post('assets/' + row.id + '/status', {
+        ...this.state.getRawValue(),
+        version: row.version,
+      });
+      this.editing.set(false);
+    }, 'Đã cập nhật tình trạng và lưu lịch sử.');
+  }
+  remove(row: Asset) {
+    this.confirmation.set({
+      message: 'Xóa ' + row.code + '? Tài sản có lịch sử hoặc liên kết không được xóa.',
+      run: () =>
+        this.perform(() => this.api.delete('assets/' + row.id, row.version), 'Đã xóa tài sản.'),
+    });
+  }
+  async viewHistory(row: Asset) {
+    this.edit(row);
+    this.tab.set('info');
+    await this.selectTab('history');
+  }
+}
