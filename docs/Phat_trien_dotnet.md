@@ -4,14 +4,14 @@
 
 Đã có solution bốn lớp, migration PostgreSQL, đăng nhập OIDC Code + PKCE, JWT Bearer, refresh rotation, kiểm tra phiên/token trên DB, logout và phân quyền theo đơn vị. Angular có tổng quan và các trang quản trị tài khoản, cơ cấu/phòng, tài sản, bàn giao, sửa chữa, kiểm kê có ảnh và báo cáo Excel. Các trang gọi API thật và lưu PostgreSQL.
 
-Chưa import dữ liệu SQL Server cũ. Redis hiện có cấu hình Compose, chưa tham gia xác thực hoặc cache nghiệp vụ. Bản Node.js/SQL Server cũ vẫn nằm tại `backend`/`frontend` và chưa bị thay đổi luồng chạy. Phạm vi và giới hạn chi tiết: [Tiến độ .NET](Tien_do_dotnet.md).
+Chưa import dữ liệu SQL Server cũ. Redis đã cache báo cáo tổng hợp và hồ sơ công khai, có fallback PostgreSQL và generation trong transaction; xem [Redis](Redis.md). Không cache xác thực hoặc quyền. Bản Node.js/SQL Server cũ vẫn nằm tại `backend`/`frontend` và chưa bị thay đổi luồng chạy. Phạm vi và giới hạn chi tiết: [Tiến độ .NET](Tien_do_dotnet.md).
 
 ## Yêu cầu và công cụ
 
 - SDK .NET 10.0.403 (global.json); Node 24.22.2 hoặc phiên bản đáp ứng Angular 22; npm; PowerShell 7.
 - PostgreSQL 18 với database phát triển riêng. Các kiểm thử tích hợp cần quyền tạo/xóa **database test** trên server test/local.
 - Microsoft Edge để chạy browser smoke. Các cổng 5180 và 4200 phải trống khi chạy integration tests.
-- Docker là lựa chọn thay thế cho PostgreSQL portable và dùng để chạy Redis; không bắt buộc cho luồng đăng nhập hiện tại.
+- Redis 8.2.10 portable cho local Windows hoặc Redis server riêng. Fixture tích hợp chạy Redis riêng; xem `tools/start-redis.ps1` và [hướng dẫn Redis](Redis.md). Docker là lựa chọn thay thế, chưa chạy thử trên máy này.
 
 Trên máy này, SDK .NET/Node và PostgreSQL portable đã được giải nén trong `.tools`; không commit công cụ, certificate hoặc dữ liệu `.local`.
 
@@ -32,6 +32,7 @@ dotnet build UniAssets.sln --no-restore -m:1 -nr:false -p:UseSharedCompilation=f
 
 ```powershell
 ./tools/start-postgres.ps1
+./tools/start-redis.ps1
 ./tools/manage-db.ps1 -Action migrate
 ./tools/manage-db.ps1 -Action init-admin -Email "email-cua-ban@truong.edu.vn" -Name "Quản trị viên"
 ```
@@ -119,7 +120,7 @@ Backup phát triển lưu trong `.local/backups`, không đưa lên Git. Lệnh 
 ## Những điểm chưa hoàn thành
 
 - Chưa import dữ liệu SQL Server cũ; không dùng lại mật khẩu thuần và chưa có verifier scrypt chuyển tiếp.
-- Chưa có cache Redis, số đo tải đại diện hoặc kiểm chứng chạy Redis/Docker thật trên máy này.
+- Redis thật đã được kiểm chứng cache, timeout/fallback và phục hồi. Chưa kiểm chứng Docker, tải production hay nhiều API instance.
 - Chưa triển khai production, proxy HTTPS, backup/restore, certificate rotation hay xác minh cấu hình Docker thực tế.
 - Git local đã được khởi tạo trên nhánh `main` theo yêu cầu ngày 30/10/2026. Chưa cấu hình remote hoặc push; không đưa cấu hình local, khóa riêng, DB hay backup vào commit.
 

@@ -37,7 +37,8 @@ public sealed partial class OperationsService
     public async Task<ReportSummary> Summary(CurrentAccess a,ReportFilter filter,CancellationToken ct)
     {
         if(!a.HasPermission("reports.read"))throw new BusinessError(403,"Chưa có quyền xem báo cáo.");
-        await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead,ct);var result=await Calculate(a,"reports.read",filter,ct);await tx.CommitAsync(ct);return result;
+        var keyFilter = new { UnitId = filter.UnitId ?? "", Search = filter.Search?.Trim().ToUpperInvariant() ?? "", Status = filter.Status ?? "", filter.RoomId };
+        return await CachedRead(a,"reports.read","summary",keyFilter,TimeSpan.FromSeconds(30),()=>Calculate(a,"reports.read",filter,ct),ct);
     }
     public async Task<byte[]> Export(CurrentAccess a,ReportFilter filter,CancellationToken ct)
     {

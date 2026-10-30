@@ -26,6 +26,8 @@ public sealed class OidcFixture : IAsyncLifetime
     private string? previousConnection;
     private string? previousEnvironment;
     private string? previousRateLimit;
+    public RedisTestServer Redis { get; private set; } = null!;
+    private readonly Dictionary<string, string?> previousRedis = new();
 
     public async Task InitializeAsync()
     {
@@ -56,6 +58,11 @@ public sealed class OidcFixture : IAsyncLifetime
         Environment.SetEnvironmentVariable("ConnectionStrings__Main", Connection);
         Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Development");
         Environment.SetEnvironmentVariable("RateLimits__LoginPerMinute", "100");
+        foreach (var key in new[] { "Redis__Enabled", "Redis__Connection", "Redis__Namespace" }) previousRedis[key] = Environment.GetEnvironmentVariable(key);
+        Redis = new RedisTestServer(root!.FullName); await Redis.Start();
+        Environment.SetEnvironmentVariable("Redis__Enabled", "true");
+        Environment.SetEnvironmentVariable("Redis__Connection", Redis.Connection);
+        Environment.SetEnvironmentVariable("Redis__Namespace", "uniassets:test:" + database);
         Factory = new WebApplicationFactory<Program>();
         Factory.UseKestrel(5180);
         await DatabaseSetup.RunAsync(Factory.Services, Factory.Services.GetRequiredService<IConfiguration>(), false);
@@ -136,6 +143,8 @@ public sealed class OidcFixture : IAsyncLifetime
     public async Task DisposeAsync()
     {
         if (Factory is not null) await Factory.DisposeAsync();
+        if (Redis is not null) await Redis.DisposeAsync();
+        foreach (var entry in previousRedis) Environment.SetEnvironmentVariable(entry.Key, entry.Value);
         Environment.SetEnvironmentVariable("ConnectionStrings__Main", previousConnection);
         Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", previousEnvironment);
         Environment.SetEnvironmentVariable("RateLimits__LoginPerMinute", previousRateLimit);

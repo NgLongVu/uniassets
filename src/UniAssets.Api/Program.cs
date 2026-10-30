@@ -30,6 +30,13 @@ builder.Services.AddDbContext<UniAssetsDbContext>(options => { options.UseNpgsql
 builder.Services.AddScoped<IAccessService, AccessService>();
 builder.Services.AddScoped<IUserAdministration, UserAdministration>();
 builder.Services.AddScoped<UniAssets.Application.Operations.IOperations, UniAssets.Infrastructure.Operations.OperationsService>();
+var redisOptions = builder.Configuration.GetSection("Redis").Get<UniAssets.Infrastructure.Caching.RedisCacheOptions>() ?? new();
+if (builder.Configuration["Redis:Namespace"] is null) redisOptions.Namespace = "uniassets:" + builder.Environment.EnvironmentName;
+var databaseIdentity = new NpgsqlConnectionStringBuilder(connection);
+builder.Services.AddSingleton(provider => new UniAssets.Infrastructure.Caching.RedisReadCache(redisOptions,
+    $"{databaseIdentity.Host}:{databaseIdentity.Port}/{databaseIdentity.Database}", provider.GetRequiredService<ILogger<UniAssets.Infrastructure.Caching.RedisReadCache>>()));
+builder.Services.AddSingleton<UniAssets.Application.Caching.IReadCache>(provider => provider.GetRequiredService<UniAssets.Infrastructure.Caching.RedisReadCache>());
+
 builder.Services.AddIdentityCore<AppUser>(options =>
 {
     options.User.RequireUniqueEmail = true;

@@ -22,7 +22,9 @@ public sealed partial class OperationsService
             query = query.Where(row => EF.Functions.Collate(row.Name, "pg_c_utf8").ToUpper().Contains(term)
                 || EF.Functions.Collate(row.Section, "pg_c_utf8").ToUpper().Contains(term));
         }
-        return Page(query.OrderBy(row => row.SourceSha256).ThenBy(row => row.Ordinal), page, size, ct);
+        page = Math.Clamp(page, 1, 100000); size = Math.Clamp(size, 1, 100);
+        return CachedRead(actor, "assets.read", "published-assets", new { search = search?.Trim().ToUpperInvariant() ?? "", page, size },
+            TimeSpan.FromMinutes(2), () => Page(query.OrderBy(row => row.SourceSha256).ThenBy(row => row.Ordinal), page, size, ct), ct);
     }
 
     public async Task<PublishedAsset> PublishedAsset(CurrentAccess actor, Guid id, CancellationToken ct)

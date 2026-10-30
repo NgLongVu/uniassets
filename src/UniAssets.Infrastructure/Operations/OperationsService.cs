@@ -11,7 +11,7 @@ using UniAssets.Infrastructure.Persistence;
 
 namespace UniAssets.Infrastructure.Operations;
 
-public sealed partial class OperationsService(UniAssetsDbContext db) : IOperations
+public sealed partial class OperationsService(UniAssetsDbContext db, UniAssets.Application.Caching.IReadCache cache) : IOperations
 {
     // Shared transaction lock covers every operation that changes room membership, snapshots or asset state.
     // It deliberately favors correctness for this single-school deployment; replace only with measured, tested finer locks.

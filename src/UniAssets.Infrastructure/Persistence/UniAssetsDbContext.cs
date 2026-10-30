@@ -8,6 +8,7 @@ namespace UniAssets.Infrastructure.Persistence;
 
 public sealed class UniAssetsDbContext(DbContextOptions<UniAssetsDbContext> options) : IdentityUserContext<AppUser>(options)
 {
+    public DbSet<CacheGeneration> CacheGenerations => Set<CacheGeneration>();
     public DbSet<Unit> Units => Set<Unit>();
     public DbSet<RoleDefinition> Roles => Set<RoleDefinition>();
     public DbSet<RoleGrant> RoleGrants => Set<RoleGrant>();
@@ -28,6 +29,11 @@ public sealed class UniAssetsDbContext(DbContextOptions<UniAssetsDbContext> opti
         base.OnModelCreating(model);
         model.UseOpenIddict();
         OperationsModel.Configure(model);
+        model.Entity<CacheGeneration>(b => {
+            b.HasKey(x => x.Id);
+            b.HasData(new CacheGeneration { Id = 1, Token = Guid.Empty });
+            b.ToTable("CacheGenerations", t => t.HasCheckConstraint("CK_CacheGeneration_Singleton", "\"Id\" = 1"));
+        });
         model.Entity<PublishedAsset>(b =>
         {
             b.HasKey(x => x.Id);
