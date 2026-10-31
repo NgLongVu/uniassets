@@ -6,7 +6,7 @@ using UniAssets.Domain.Operations;
 
 namespace UniAssets.Infrastructure.Operations;
 
-public sealed partial class OperationsService
+public sealed class RepairOperations(UniAssets.Infrastructure.Persistence.UniAssetsDbContext db, UniAssets.Application.Caching.IReadCache cache) : OperationModule(db, cache), IRepairOperations
 {
     private IQueryable<RepairTicket> TicketQuery(CurrentAccess a, string permission)
     {

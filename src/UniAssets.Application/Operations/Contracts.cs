@@ -61,12 +61,6 @@ public interface IOperations
     Task<Asset> AssetStatus(CurrentAccess actor, Guid id, StatusInput input, CancellationToken ct);
     Task DeleteAsset(CurrentAccess actor, Guid id, Guid version, CancellationToken ct);
     Task<AuditEntry[]> History(CurrentAccess actor, string type, string id, CancellationToken ct);
-    Task<PageResult<TicketRow>> Tickets(CurrentAccess actor, int page, int size, Guid? assetId, CancellationToken ct);
-    Task<RepairTicket> SaveTicket(CurrentAccess actor, Guid? id, TicketInput input, CancellationToken ct);
-    Task<RepairTicket> AssignTicket(CurrentAccess actor, Guid id, AssignmentInput input, CancellationToken ct);
-    Task<RepairTicket> ProgressTicket(CurrentAccess actor, Guid id, ProgressInput input, CancellationToken ct);
-    Task DeleteTicket(CurrentAccess actor, Guid id, Guid version, CancellationToken ct);
-    Task<object[]> Technicians(CurrentAccess actor, string unitId, CancellationToken ct);
 
 }
 
@@ -108,4 +102,14 @@ public interface ITransferOperations
     Task<Transfer> ProcessTransfer(CurrentAccess actor, Guid id, VersionInput input, bool confirm, CancellationToken ct);
     Task DeleteTransfer(CurrentAccess actor, Guid id, Guid version, CancellationToken ct);
     Task<Transfer> CorrectTransfer(CurrentAccess actor, Guid id, TransferCorrectionInput input, CancellationToken ct);
+}
+
+public interface IRepairOperations
+{
+    Task<PageResult<TicketRow>> Tickets(CurrentAccess actor, int page, int size, Guid? assetId, CancellationToken ct);
+    Task<RepairTicket> SaveTicket(CurrentAccess actor, Guid? id, TicketInput input, CancellationToken ct);
+    Task<RepairTicket> AssignTicket(CurrentAccess actor, Guid id, AssignmentInput input, CancellationToken ct);
+    Task<RepairTicket> ProgressTicket(CurrentAccess actor, Guid id, ProgressInput input, CancellationToken ct);
+    Task DeleteTicket(CurrentAccess actor, Guid id, Guid version, CancellationToken ct);
+    Task<object[]> Technicians(CurrentAccess actor, string unitId, CancellationToken ct);
 }
