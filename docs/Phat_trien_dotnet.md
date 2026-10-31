@@ -6,7 +6,7 @@ Stack: .NET 10, Angular 22, SQL Server, Redis. [README](../README.md) là điể
 - `dotnet restore UniAssets.sln --locked-mode`, `npm.cmd --prefix web ci` để chuẩn bị.
 - `npm.cmd start` chạy toàn bộ môi trường. Hoặc chạy `tools/start-sqlserver.ps1`, `tools/start-redis.ps1`, `tools/manage-db.ps1 -Action migrate`, `tools/run-api.ps1` và `npm.cmd --prefix web start` riêng.
 - `npm.cmd test` hoặc `./tools/test-dotnet.ps1` kiểm thử trên DB test riêng. Dừng API/web trước; test dùng cổng 5180/4200 và Microsoft Edge.
-- `npm.cmd run db:backup` sao lưu SQL Server và phục hồi thử DB riêng. Không dùng seed để tạo dữ liệu vào DB hiện hành.
+- `npm.cmd run db:backup` sao lưu SQL Server và phục hồi thử DB riêng. Chỉ nạp dữ liệu kiểm thử vào DB hiện hành khi có yêu cầu chủ động; xem [bộ dữ liệu kiểm thử web](Du_lieu_kiem_thu_web.md).
 - `tools/manage-db.ps1 -Action init-admin` chỉ dành cho database mới hoàn toàn; từ chối khi đã có tài khoản, không reset dữ liệu hiện có.
 
 Môi trường local dùng Windows Authentication và LocalDB theo tài khoản Windows hiện tại. Cấu hình DB/Redis ở `.local`, không commit. Biến môi trường `Database__Provider=SqlServer` và `ConnectionStrings__Main` dùng cho server riêng. Compose tùy chọn chưa được kiểm chứng trên máy hiện tại do chưa có Docker.

@@ -28,3 +28,5 @@ Mở http://127.0.0.1:4200/. Lệnh start khởi động LocalDB, Redis, cập n
 `src/` backend .NET, `web/` Angular, `tests/` kiểm thử, `tools/` công cụ hiện hành, `deploy/` Compose tùy chọn. Bản Node.js cũ đã được gỡ khỏi cây mã nguồn; có thể tra cứu trong lịch sử Git. Đã gỡ PostgreSQL local; backup nguồn chuyển đổi vẫn được giữ riêng trong `.local/backups`. Đã gỡ công cụ chuyển đổi một lần và thư viện PostgreSQL; code chỉ hỗ trợ SQL Server.
 
 Không commit `.local`, `.tools`, dữ liệu, certificate, mật khẩu hoặc token.
+
+Bộ dữ liệu kiểm thử web đầy đủ chỉ nạp chủ động theo [hướng dẫn dữ liệu kiểm thử](docs/Du_lieu_kiem_thu_web.md), không tự chạy khi khởi động ứng dụng.
