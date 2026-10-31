@@ -76,7 +76,7 @@ public sealed class InventoryOperations(UniAssetsDbContext db, IReadCache cache)
             UnitIds = units,
             CreatorId = a.UserId
         };
-        var assets = await db.Assets.Where(x => x.RoomId == input.RoomId && units.Contains(x.UnitId)).OrderBy(x => x.Id).ToArrayAsync(ct);
+        var assets = await db.Assets.Where(x => x.RoomId == input.RoomId && x.Status != "unverified" && units.Contains(x.UnitId)).OrderBy(x => x.Id).ToArrayAsync(ct);
         if (assets.Length == 0)
             throw new BusinessError(400, "Phòng không có tài sản trong phạm vi kiểm kê.");
         if (assets.Length > 1000)
@@ -141,7 +141,7 @@ public sealed class InventoryOperations(UniAssetsDbContext db, IReadCache cache)
         Version(inv, input.Version);
         Open(inv);
         InventoryScope(a, inv, "inventories.update");
-        var assets = await db.Assets.Where(x => x.RoomId == inv.RoomId && inv.UnitIds.Contains(x.UnitId)).ToArrayAsync(ct);
+        var assets = await db.Assets.Where(x => x.RoomId == inv.RoomId && x.Status != "unverified" && inv.UnitIds.Contains(x.UnitId)).ToArrayAsync(ct);
         if (assets.Length > 1000)
             throw new BusinessError(400, "Đợt kiểm kê vượt 1.000 tài sản. Hãy chia theo đơn vị nhỏ hơn; kết quả cũ được giữ nguyên.");
         await NoOverlap(assets.Select(x => x.Id).ToArray(), id, ct);
@@ -183,7 +183,7 @@ public sealed class InventoryOperations(UniAssetsDbContext db, IReadCache cache)
         Version(inv, input.Version);
         Open(inv);
         InventoryScope(a, inv, "inventories.finalize");
-        var assets = await db.Assets.Where(x => x.RoomId == inv.RoomId && inv.UnitIds.Contains(x.UnitId)).ToArrayAsync(ct);
+        var assets = await db.Assets.Where(x => x.RoomId == inv.RoomId && x.Status != "unverified" && inv.UnitIds.Contains(x.UnitId)).ToArrayAsync(ct);
         var items = await db.InventoryItems.Where(x => x.InventoryId == id && x.IsActive).ToArrayAsync(ct);
         if (await db.InventoryExtras.AnyAsync(x => x.InventoryId == id && !x.Resolved, ct))
             throw new BusinessError(409, "Còn thiết bị thừa chưa xử lý. Hãy ghi lại kết quả xử lý trước khi chốt.");

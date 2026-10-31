@@ -58,6 +58,8 @@ public sealed class RepairOperations(UniAssetsDbContext db, IReadCache cache) : 
             throw new BusinessError(400, "Phòng không khớp vị trí tài sản.");
         var unit = asset?.UnitId ?? room!.UnitId;
         Permit(a, "tickets.create", unit);
+        if (asset?.Status == "unverified")
+            throw new BusinessError(409, "Tài sản chưa đối soát; xác minh hồ sơ và hiện trạng trước khi báo hỏng.");
         if (asset?.Status == "retired")
             throw new BusinessError(409, "Tài sản ngừng sử dụng không được mở yêu cầu sửa chữa.");
         var ticket = new RepairTicket

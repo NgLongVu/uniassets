@@ -550,7 +550,7 @@ namespace UniAssets.SqlServer.Migrations.Migrations
 
                             t.HasCheckConstraint("CK_Asset_Price", "\"Price\" >= 0");
 
-                            t.HasCheckConstraint("CK_Asset_Status", "\"Status\" IN ('good','broken','repair','retired')");
+                            t.HasCheckConstraint("CK_Asset_Status", "\"Status\" IN ('unverified','good','broken','repair','retired')");
                         });
 
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);

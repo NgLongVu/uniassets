@@ -70,3 +70,6 @@ Muốn phục hồi dump PostgreSQL cũ về sau cần chuẩn bị PostgreSQL r
 
 
 Menu “Hồ sơ công khai” đã gỡ; luồng đối soát nằm tại `/assets/intake` trong mục Tài sản. Đường dẫn `/published-assets` cũ chuyển hướng và giữ từ khóa/trang. Các bảng nguồn và provenance vẫn giữ để tra cứu căn cứ. Khi kiểm tra ngày 31/10/2026, DB hiện hành có 4.402 hồ sơ nguồn, 0 bản ghi đối soát/tiếp nhận và 0 tài sản quản lý, vì vậy không có hồ sơ đã đối soát để chuyển hàng loạt. Xác nhận tiếp nhận một tài sản đã kiểm tra sẽ ghi ngay `Assets`, liên kết nguồn và audit trong cùng transaction; không có bước chờ chuyển tiếp.
+
+
+Cập nhật chuyển dữ liệu theo yêu cầu: 4.402 dòng nguồn TTN_PUBLIC_2025 được chuyển sang Assets ở trạng thái Chưa đối soát; xóa các dòng nguồn này và đơn vị hồ sơ riêng sau đối chiếu. Xem [quy tắc chuyển nguồn và giới hạn nguyên giá](Chuyen_ho_so_nguon.md). Giữ sáu nguồn mô phỏng phục vụ các tiếp nhận đã có.

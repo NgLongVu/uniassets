@@ -119,6 +119,7 @@ export const emptyVersion = '00000000-0000-0000-0000-000000000000';
 export const statusLabel = (value: string) =>
   (
     ({
+      unverified: 'Chưa đối soát',
       good: 'Hoạt động tốt',
       broken: 'Hỏng',
       repair: 'Đang sửa',

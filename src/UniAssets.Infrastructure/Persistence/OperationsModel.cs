@@ -22,7 +22,7 @@ internal static class OperationsModel
             b.Property(x => x.Note).HasMaxLength(2000).IsRequired(); b.Property(x => x.Status).HasMaxLength(20).IsRequired(); b.Property(x => x.Price).HasPrecision(18, 2);
             Unit<Asset>(model, nameof(Asset.UnitId)); RoomForeignKey<Asset>(model, nameof(Asset.RoomId));
             b.HasIndex(x => new { x.UnitId, x.Status });
-            b.ToTable("Assets", t => { t.HasCheckConstraint("CK_Asset_Price", "\"Price\" >= 0"); t.HasCheckConstraint("CK_Asset_Status", "\"Status\" IN ('good','broken','repair','retired')"); t.HasCheckConstraint("CK_Asset_Dates", "\"Warranty\" IS NULL OR \"Bought\" IS NULL OR \"Warranty\" >= \"Bought\""); });
+            b.ToTable("Assets", t => { t.HasCheckConstraint("CK_Asset_Price", "\"Price\" >= 0"); t.HasCheckConstraint("CK_Asset_Status", "\"Status\" IN ('unverified','good','broken','repair','retired')"); t.HasCheckConstraint("CK_Asset_Dates", "\"Warranty\" IS NULL OR \"Bought\" IS NULL OR \"Warranty\" >= \"Bought\""); });
         });
         model.Entity<Transfer>(b =>
         {

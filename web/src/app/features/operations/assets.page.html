@@ -49,6 +49,7 @@
     <label
       >Tình trạng<select aria-label="Tình trạng" formControlName="status">
         <option value="">Tất cả</option>
+        <option value="unverified">Chưa đối soát</option>
         <option value="good">Hoạt động tốt</option>
         <option value="broken">Hỏng</option>
         <option value="repair">Đang sửa</option>
@@ -96,7 +97,13 @@
             <td>{{ unitName(row.unitId) }}</td>
             <td>{{ row.roomName || roomName(row.roomId) }}</td>
             <td><app-status-badge [status]="row.status" /></td>
-            <td class="numeric">{{ row.price | currency: 'VND' : 'symbol' : '1.0-2' }}</td>
+            <td class="numeric">
+              @if (row.status === 'unverified') {
+                Chưa đối soát
+              } @else {
+                {{ row.price | currency: 'VND' : 'symbol' : '1.0-2' }}
+              }
+            </td>
             <td>
               <div class="row-actions">
                 @if (can('assets.update', row.unitId) || can('assets.update_status', row.unitId)) {
@@ -184,7 +191,13 @@
         </div>
         <div>
           <dt>Nguyên giá</dt>
-          <dd>{{ selected()!.price | currency: 'VND' : 'symbol' : '1.0-2' }}</dd>
+          <dd>
+            @if (selected()!.status === 'unverified') {
+              Chưa đối soát
+            } @else {
+              {{ selected()!.price | currency: 'VND' : 'symbol' : '1.0-2' }}
+            }
+          </dd>
         </div>
         <div>
           <dt>Đơn vị quản lý</dt>
