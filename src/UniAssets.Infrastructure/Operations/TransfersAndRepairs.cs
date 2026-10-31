@@ -23,7 +23,7 @@ public sealed partial class OperationsService
     private async Task<Transfer> TransferExists(Guid id, CancellationToken ct) => await db.Transfers.SingleOrDefaultAsync(x=>x.Id==id,ct) ?? throw new BusinessError(404,"Không tìm thấy phiếu bàn giao.");
     public async Task<Transfer> SaveTransfer(CurrentAccess a, Guid? id, TransferInput input, CancellationToken ct)
     {
-        await using var tx = await Begin(ct); var permission = id is null?"transfers.create":"transfers.update";
+        await using var tx = await Begin(ct, () => TransferLocks(id, input.AssetId, input.ToRoomId, ct)); var permission = id is null?"transfers.create":"transfers.update";
         if (id is { } existingId)
         {
             var processed = await TransferExists(existingId, ct);
@@ -58,7 +58,7 @@ public sealed partial class OperationsService
     }
     public async Task<Transfer> ProcessTransfer(CurrentAccess a, Guid id, VersionInput input, bool confirm, CancellationToken ct)
     {
-        await using var tx = await Begin(ct); var transfer=await TransferExists(id,ct); Version(transfer,input.Version);
+        await using var tx = await Begin(ct, () => TransferLocks(id, null, null, ct)); var transfer=await TransferExists(id,ct); Version(transfer,input.Version);
         Permit(a,confirm?"transfers.confirm":"transfers.cancel",confirm?transfer.ToUnitId:transfer.FromUnitId);
         if (Personal(a) && transfer.CreatorId!=a.UserId) throw new BusinessError(403,"Không được xử lý phiếu của người khác.");
         if (transfer.Status!="pending") throw new BusinessError(409,"Phiếu đã được xử lý.");
@@ -75,14 +75,14 @@ public sealed partial class OperationsService
     }
     public async Task DeleteTransfer(CurrentAccess a, Guid id, Guid version, CancellationToken ct)
     {
-        await using var tx=await Begin(ct); var transfer=await TransferExists(id,ct); Permit(a,"transfers.delete",transfer.FromUnitId); Version(transfer,version);
+        await using var tx=await Begin(ct, () => TransferLocks(id, null, null, ct)); var transfer=await TransferExists(id,ct); Permit(a,"transfers.delete",transfer.FromUnitId); Version(transfer,version);
         if (transfer.Status!="pending") throw new BusinessError(409,"Phiếu đã xử lý phải giữ lịch sử.");
         if (Personal(a) && transfer.CreatorId!=a.UserId) throw new BusinessError(403,"Không được xóa phiếu của người khác.");
         db.Transfers.Remove(transfer); Audit(a,"Transfer",id,"delete",new {transfer.AssetId}); await Finish(tx,true,ct);
     }
     public async Task<Transfer> CorrectTransfer(CurrentAccess a, Guid id, TransferCorrectionInput input, CancellationToken ct)
     {
-        await using var tx = await Begin(ct); var transfer = await TransferExists(id, ct); Version(transfer, input.Version);
+        await using var tx = await Begin(ct, () => TransferLocks(id, null, input.ToRoomId, ct)); var transfer = await TransferExists(id, ct); Version(transfer, input.Version);
         Permit(a, "transfers.update", transfer.FromUnitId); Permit(a, "transfers.confirm", transfer.ToUnitId); Permit(a, "transfers.confirm", input.ToUnitId);
         if (transfer.Status != "confirmed") throw new BusinessError(409, "Chỉ điều chỉnh đích phiếu đã nhận.");
         var asset = await AssetExists(transfer.AssetId, ct);
@@ -125,7 +125,7 @@ public sealed partial class OperationsService
     }
     public async Task<RepairTicket> SaveTicket(CurrentAccess a,Guid? id,TicketInput input,CancellationToken ct)
     {
-        await using var tx=await Begin(ct);
+        await using var tx=await Begin(ct, () => TicketLocks(id, input.AssetId, input.RoomId, ct));
         if (id is not null)
         {
             var existing=await TicketExists(a,id.Value,"tickets.update",ct); Version(existing,input.Version);
@@ -160,7 +160,7 @@ public sealed partial class OperationsService
     }
     public async Task<RepairTicket> AssignTicket(CurrentAccess a,Guid id,AssignmentInput input,CancellationToken ct)
     {
-        await using var tx=await Begin(ct);var ticket=await TicketExists(a,id,"repairs.assign",ct);Version(ticket,input.Version);
+        await using var tx=await Begin(ct, () => TicketLocks(id, null, null, ct));var ticket=await TicketExists(a,id,"repairs.assign",ct);Version(ticket,input.Version);
         if(ticket.Status is "done" or "rejected" or "waiting")throw new BusinessError(409,"Không thể phân công phiếu đã kết thúc hoặc đang chờ xác nhận.");
         await ValidateTechnician(input.TechnicianId,ticket.UnitId,ct);ticket.TechnicianId=input.TechnicianId;if(ticket.Status=="new")ticket.Status="received";Touch(ticket);
         if(ticket.AssetId is {} assetId){var asset=await AssetExists(assetId,ct);asset.Status="repair";Touch(asset);Audit(a,"Asset",asset.Id,"repair_assigned",new{ticket.Id});}
@@ -168,7 +168,7 @@ public sealed partial class OperationsService
     }
     public async Task<RepairTicket> ProgressTicket(CurrentAccess a,Guid id,ProgressInput input,CancellationToken ct)
     {
-        await using var tx=await Begin(ct);var confirmation=input.Status is "done" or "rejected";var ticket=await TicketExists(a,id,confirmation?"repairs.confirm":"repairs.update",ct);Version(ticket,input.Version);
+        await using var tx=await Begin(ct, () => TicketLocks(id, null, null, ct));var confirmation=input.Status is "done" or "rejected";var ticket=await TicketExists(a,id,confirmation?"repairs.confirm":"repairs.update",ct);Version(ticket,input.Version);
         if(ticket.Status is "done" or "rejected")throw new BusinessError(409,"Phiếu đã kết thúc, không được mở lại.");
         if(!confirmation && ticket.TechnicianId!=a.UserId && !Scope(a,"repairs.assign").Allows(ticket.UnitId))throw new BusinessError(403,"Chỉ kỹ thuật viên được giao hoặc người phân công được cập nhật.");
         var allowed=(ticket.Status,input.Status) switch{("received","progress")=>true,("progress","waiting")=>true,("waiting","progress")=>true,("waiting","done")=>true,("new","rejected")=>true,("received","rejected")=>true,_=>false};
@@ -186,5 +186,5 @@ public sealed partial class OperationsService
         Audit(a,"Ticket",id,"progress",new{previous,ticket.Status,ticket.Cost,ticket.Result});return await Finish(tx,ticket,ct);
     }
     public async Task DeleteTicket(CurrentAccess a,Guid id,Guid version,CancellationToken ct)
-    {await using var tx=await Begin(ct);var ticket=await TicketExists(a,id,"tickets.delete",ct);Version(ticket,version);if(ticket.Status!="new")throw new BusinessError(409,"Chỉ xóa phiếu chưa tiếp nhận.");db.RepairTickets.Remove(ticket);Audit(a,"Ticket",id,"delete",new{ticket.Description});await Finish(tx,true,ct);}
+    {await using var tx=await Begin(ct, () => TicketLocks(id, null, null, ct));var ticket=await TicketExists(a,id,"tickets.delete",ct);Version(ticket,version);if(ticket.Status!="new")throw new BusinessError(409,"Chỉ xóa phiếu chưa tiếp nhận.");db.RepairTickets.Remove(ticket);Audit(a,"Ticket",id,"delete",new{ticket.Description});await Finish(tx,true,ct);}
 }

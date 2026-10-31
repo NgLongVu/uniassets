@@ -27,7 +27,7 @@ public sealed partial class OperationsService
     }
     public async Task<Inventory> SaveInventory(CurrentAccess a,Guid? id,InventoryInput input,CancellationToken ct)
     {
-        await using var tx=await Begin(ct);
+        await using var tx=await Begin(ct, () => InventoryLocks(id, input.RoomId, ct));
         if(id is not null)
         {
             var existing=await InventoryExists(a,id.Value,"inventories.update",ct);Version(existing,input.Version);Open(existing);InventoryScope(a,existing,"inventories.update");
@@ -51,7 +51,7 @@ public sealed partial class OperationsService
     {if(await db.InventoryItems.AnyAsync(x=>x.IsActive&&assets.Contains(x.AssetId)&&x.InventoryId!=excluding&&db.Inventories.Any(i=>i.Id==x.InventoryId&&i.Status=="open"),ct))throw new BusinessError(409,"Có tài sản đang nằm trong một đợt kiểm kê mở khác.");}
     public async Task<Inventory> RecordInventory(CurrentAccess a,Guid id,InventoryRecordInput input,CancellationToken ct)
     {
-        await using var tx=await Begin(ct);var inv=await InventoryExists(a,id,"inventories.record",ct);Version(inv,input.Version);Open(inv);
+        await using var tx=await Begin(ct, () => InventoryLocks(id, null, ct));var inv=await InventoryExists(a,id,"inventories.record",ct);Version(inv,input.Version);Open(inv);
         if(input.Items is null||input.Items.Length==0||input.Items.Length>1000||input.Items.Select(x=>x.Id).Distinct().Count()!=input.Items.Length)throw new BusinessError(400,"Danh sách ghi nhận trống, quá lớn hoặc trùng dòng.");
         var ids=input.Items.Select(x=>x.Id).ToArray();var items=await db.InventoryItems.Where(x=>x.InventoryId==id&&x.IsActive&&ids.Contains(x.Id)).ToArrayAsync(ct);
         if(items.Length!=ids.Length)throw new BusinessError(400,"Dòng ghi nhận không thuộc danh sách đang hoạt động của đợt.");
@@ -67,7 +67,7 @@ public sealed partial class OperationsService
     }
     public async Task<Inventory> SyncInventory(CurrentAccess a,Guid id,VersionInput input,CancellationToken ct)
     {
-        await using var tx=await Begin(ct);var inv=await InventoryExists(a,id,"inventories.update",ct);Version(inv,input.Version);Open(inv);InventoryScope(a,inv,"inventories.update");
+        await using var tx=await Begin(ct, () => InventoryLocks(id, null, ct));var inv=await InventoryExists(a,id,"inventories.update",ct);Version(inv,input.Version);Open(inv);InventoryScope(a,inv,"inventories.update");
         var assets=await db.Assets.Where(x=>x.RoomId==inv.RoomId&&inv.UnitIds.Contains(x.UnitId)).ToArrayAsync(ct);
         if(assets.Length>1000)throw new BusinessError(400,"Đợt kiểm kê vượt 1.000 tài sản. Hãy chia theo đơn vị nhỏ hơn; kết quả cũ được giữ nguyên.");
         await NoOverlap(assets.Select(x=>x.Id).ToArray(),id,ct);
@@ -83,7 +83,7 @@ public sealed partial class OperationsService
     }
     public async Task<Inventory> FinalizeInventory(CurrentAccess a,Guid id,VersionInput input,CancellationToken ct)
     {
-        await using var tx=await Begin(ct);var inv=await InventoryExists(a,id,"inventories.finalize",ct);Version(inv,input.Version);Open(inv);InventoryScope(a,inv,"inventories.finalize");
+        await using var tx=await Begin(ct, () => InventoryLocks(id, null, ct));var inv=await InventoryExists(a,id,"inventories.finalize",ct);Version(inv,input.Version);Open(inv);InventoryScope(a,inv,"inventories.finalize");
         var assets=await db.Assets.Where(x=>x.RoomId==inv.RoomId&&inv.UnitIds.Contains(x.UnitId)).ToArrayAsync(ct);
         var items=await db.InventoryItems.Where(x=>x.InventoryId==id&&x.IsActive).ToArrayAsync(ct);
         if(await db.InventoryExtras.AnyAsync(x=>x.InventoryId==id&&!x.Resolved,ct))throw new BusinessError(409,"Còn thiết bị thừa chưa xử lý. Hãy ghi lại kết quả xử lý trước khi chốt.");
@@ -92,7 +92,7 @@ public sealed partial class OperationsService
     }
     public async Task DeleteInventory(CurrentAccess a,Guid id,Guid version,CancellationToken ct)
     {
-        await using var tx=await Begin(ct);var inv=await InventoryExists(a,id,"inventories.delete",ct);Version(inv,version);Open(inv);InventoryScope(a,inv,"inventories.delete");
+        await using var tx=await Begin(ct, () => InventoryLocks(id, null, ct));var inv=await InventoryExists(a,id,"inventories.delete",ct);Version(inv,version);Open(inv);InventoryScope(a,inv,"inventories.delete");
         var ids=await db.InventoryItems.Where(x=>x.InventoryId==id).Select(x=>x.Id).ToArrayAsync(ct);
         await db.InventoryAttachments.Where(x=>ids.Contains(x.ItemId)).ExecuteDeleteAsync(ct);await db.InventoryItems.Where(x=>x.InventoryId==id).ExecuteDeleteAsync(ct);
         await db.InventoryExtras.Where(x=>x.InventoryId==id).ExecuteDeleteAsync(ct);
@@ -105,7 +105,7 @@ public sealed partial class OperationsService
     }
     public async Task<Guid> Attach(CurrentAccess a,Guid itemId,Guid version,string contentType,byte[] data,CancellationToken ct)
     {
-        await using var tx=await Begin(ct);var(item,inv)=await AttachmentParent(a,itemId,"inventories.record",ct);Version(inv,version);Open(inv);
+        await using var tx=await Begin(ct, () => ItemLocks(itemId, ct));var(item,inv)=await AttachmentParent(a,itemId,"inventories.record",ct);Version(inv,version);Open(inv);
         if(!item.IsActive)throw new BusinessError(409,"Không thêm ảnh vào dòng đã lưu trữ.");
         var png=data.Length>=8&&data.AsSpan(0,8).SequenceEqual(new byte[]{137,80,78,71,13,10,26,10});var jpg=data.Length>=4&&data[0]==255&&data[1]==216&&data[2]==255;
         if(data.Length is 0 or >5242880||!(png&&contentType=="image/png"||jpg&&contentType=="image/jpeg"))throw new BusinessError(400,"Chỉ nhận ảnh PNG/JPEG, tối đa 5 MB.");
@@ -115,16 +115,16 @@ public sealed partial class OperationsService
     public async Task<InventoryAttachment> Attachment(CurrentAccess a,Guid id,CancellationToken ct)
     {var meta=await db.InventoryAttachments.AsNoTracking().Where(x=>x.Id==id).Select(x=>new{x.ItemId}).SingleOrDefaultAsync(ct)??throw new BusinessError(404,"Không tìm thấy ảnh.");await AttachmentParent(a,meta.ItemId,"inventories.read",ct);return await db.InventoryAttachments.AsNoTracking().SingleAsync(x=>x.Id==id,ct);}
     public async Task RemoveAttachment(CurrentAccess a,Guid id,Guid version,CancellationToken ct)
-    {await using var tx=await Begin(ct);var file=await db.InventoryAttachments.SingleOrDefaultAsync(x=>x.Id==id,ct)??throw new BusinessError(404,"Không tìm thấy ảnh.");var(_,inv)=await AttachmentParent(a,file.ItemId,"inventories.record",ct);Version(inv,version);Open(inv);db.InventoryAttachments.Remove(file);Touch(inv);Audit(a,"Inventory",inv.Id,"detach",new{id});await Finish(tx,true,ct);}
+    {await using var tx=await Begin(ct, () => AttachmentLocks(id, ct));var file=await db.InventoryAttachments.SingleOrDefaultAsync(x=>x.Id==id,ct)??throw new BusinessError(404,"Không tìm thấy ảnh.");var(_,inv)=await AttachmentParent(a,file.ItemId,"inventories.record",ct);Version(inv,version);Open(inv);db.InventoryAttachments.Remove(file);Touch(inv);Audit(a,"Inventory",inv.Id,"detach",new{id});await Finish(tx,true,ct);}
     public async Task<Inventory> RecordExtra(CurrentAccess a,Guid id,ExtraInput input,CancellationToken ct)
     {
-        await using var tx=await Begin(ct);var inv=await InventoryExists(a,id,"inventories.record",ct);Version(inv,input.Version);Open(inv);
+        await using var tx=await Begin(ct, () => InventoryLocks(id, null, ct));var inv=await InventoryExists(a,id,"inventories.record",ct);Version(inv,input.Version);Open(inv);
         if(await db.InventoryExtras.CountAsync(x=>x.InventoryId==id,ct)>=100)throw new BusinessError(409,"Mỗi đợt tối đa 100 ghi nhận thiết bị thừa.");
         var extra=new InventoryExtra{InventoryId=id,Description=Text(input.Description,5,2000,"Mô tả thiết bị thừa")};db.InventoryExtras.Add(extra);Touch(inv);Audit(a,"Inventory",id,"extra",new{extra.Id,extra.Description});return await Finish(tx,inv,ct);
     }
     public async Task<Inventory> ResolveExtra(CurrentAccess a,Guid id,Guid extraId,ExtraInput input,CancellationToken ct)
     {
-        await using var tx=await Begin(ct);var inv=await InventoryExists(a,id,"inventories.record",ct);Version(inv,input.Version);Open(inv);
+        await using var tx=await Begin(ct, () => InventoryLocks(id, null, ct));var inv=await InventoryExists(a,id,"inventories.record",ct);Version(inv,input.Version);Open(inv);
         var extra=await db.InventoryExtras.SingleOrDefaultAsync(x=>x.InventoryId==id&&x.Id==extraId,ct)??throw new BusinessError(404,"Không tìm thấy ghi nhận thiết bị thừa.");
         if(extra.Resolved)throw new BusinessError(409,"Ghi nhận đã được xử lý.");extra.Resolution=Text(input.Description,5,2000,"Kết quả xử lý");extra.Resolved=true;Touch(inv);Audit(a,"Inventory",id,"resolve_extra",new{extra.Id,extra.Resolution});return await Finish(tx,inv,ct);
     }

@@ -57,3 +57,11 @@ Tại Hồ sơ công khai → Đối soát và tiếp nhận, người dùng có
 Tạo tài sản, liên kết `PublishedAssetIntakes` và audit trong cùng transaction. Mã yêu cầu giúp gửi lại không tạo trùng; mã tài sản unique. Một dòng nguồn có thể liên kết nhiều tài sản riêng biệt đã đối soát, không phải nhập cả nhóm tự động. Hồ sơ gốc giữ nguyên; lịch sử tiếp nhận chỉ trả các tài sản trong phạm vi được xem.
 
 Migration `PublishedAssetIntake` bổ sung bảng provenance, không tự tiếp nhận bất kỳ hồ sơ nào. Không seed dữ liệu minh họa vào UniAssets. Script seed cũ luôn từ chối; kiểm thử dùng fixture DB riêng.
+
+## Khóa nghiệp vụ theo phạm vi
+
+Các thao tác tài sản, bàn giao, sửa chữa và kiểm kê chia sẻ gate `operations`, sau đó lấy khóa transaction theo tài sản, phòng và phiếu/đợt liên quan, theo thứ tự ổn định. Thay đổi cây đơn vị lấy gate exclusive vì ảnh hưởng toàn bộ phạm vi. Các tài sản/phòng không liên quan có thể qua bước xử lý nghiệp vụ đồng thời. Cùng một phòng kiểm kê vẫn được bảo vệ trước thay đổi vị trí/tình trạng tài sản.
+
+Tập khóa được tính lại sau khi chờ; nếu tài sản hoặc phiếu đổi phòng làm tập khóa khác, request trả 409 để tải lại thay vì thao tác với thiếu khóa. Ghi SQL trực tiếp phải tuân thủ cùng quy trình hoặc chỉ chạy bảo trì khi app dừng. Trigger generation vẫn có một hàng chung trong giao dịch ghi; chưa có benchmark tải production và không khẳng định mọi thao tác ghi chạy song song hoàn toàn.
+
+Kiểm thử bổ sung: giữ khóa một tài sản rồi sửa tài sản độc lập; đổi phòng trong lúc request đợi; hai đợt kiểm kê cùng phòng; chốt kiểm kê đồng thời xác nhận bàn giao. Khóa có chủ sở hữu transaction, tự nhả khi commit/rollback, thời gian chờ 15 giây. [Quy tắc sp_getapplock của Microsoft](https://learn.microsoft.com/en-us/sql/relational-databases/system-stored-procedures/sp-getapplock-transact-sql).

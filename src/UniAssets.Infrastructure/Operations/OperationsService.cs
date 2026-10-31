@@ -1,13 +1,12 @@
-using System.Data;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using UniAssets.Infrastructure.Persistence;
 using UniAssets.Application;
 using UniAssets.Application.Authorization;
 using UniAssets.Application.Operations;
 using UniAssets.Domain.Authorization;
 using UniAssets.Domain.Operations;
-using UniAssets.Infrastructure.Persistence;
 
 namespace UniAssets.Infrastructure.Operations;
 
@@ -15,14 +14,6 @@ public sealed partial class OperationsService(UniAssetsDbContext db, UniAssets.A
 {
     private string SearchCollation => db.Database.IsSqlServer() ? "Latin1_General_100_BIN2" : "pg_c_utf8";
 
-    // Shared transaction lock covers every operation that changes room membership, snapshots or asset state.
-    // It deliberately favors correctness for this single-school deployment; replace only with measured, tested finer locks.
-    private async Task<IDbContextTransaction> Begin(CancellationToken ct)
-    {
-        var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        try { await db.Database.ExecuteSqlRawAsync(db.Database.IsSqlServer() ? DatabaseProvider.TransactionLock("operations") : "SELECT pg_advisory_xact_lock(724002)", ct); return tx; }
-        catch { await tx.DisposeAsync(); throw; }
-    }
     private static PermissionScope Scope(CurrentAccess a, string p) => a.Permissions.SingleOrDefault(x => x.Permission == p) ?? new(p, false, []);
     private static void Permit(CurrentAccess a, string p, string unit) { if (!Scope(a, p).Allows(unit)) throw new BusinessError(403, "Bạn không có quyền thao tác trong đơn vị này."); }
     private static void Global(CurrentAccess a, string p) { if (!Scope(a,p).AllUnits) throw new BusinessError(403, "Thay đổi cơ cấu cần quyền toàn trường."); }
@@ -96,20 +87,20 @@ public sealed partial class OperationsService(UniAssetsDbContext db, UniAssets.A
     }
     public async Task<Room> SaveRoom(CurrentAccess a, Guid? id, RoomInput input, CancellationToken ct)
     {
-        await using var tx = await Begin(ct); Permit(a, id is null ? "rooms.create" : "rooms.update", input.UnitId); await UnitExists(input.UnitId, ct);
+        await using var tx = await Begin(ct, () => Task.FromResult(new[] { id is { } key ? RoomKey(key) : "room-code:" + Code(input.Code) })); Permit(a, id is null ? "rooms.create" : "rooms.update", input.UnitId); await UnitExists(input.UnitId, ct);
         var room = id is null ? new Room() : await RoomExists(id.Value, ct);
         if (id is not null) { Permit(a, "rooms.update", room.UnitId); Version(room, input.Version); }
         room.Code = Code(input.Code); room.Name = Text(input.Name,2,200,"Tên phòng"); room.UnitId = input.UnitId; Touch(room);
         if (id is null) db.Rooms.Add(room); Audit(a, "Room", room.Id, id is null ? "create" : "update", new { room.Code, room.UnitId }); return await Finish(tx, room, ct);
     }
     public async Task DeleteRoom(CurrentAccess a, Guid id, Guid version, CancellationToken ct)
-    { await using var tx = await Begin(ct); var room = await RoomExists(id,ct); Permit(a,"rooms.delete",room.UnitId); Version(room,version); db.Rooms.Remove(room); Audit(a,"Room",id,"delete",new {room.Code}); await Finish(tx,true,ct); }
+    { await using var tx = await Begin(ct, () => Task.FromResult(new[] { RoomKey(id) })); var room = await RoomExists(id,ct); Permit(a,"rooms.delete",room.UnitId); Version(room,version); db.Rooms.Remove(room); Audit(a,"Room",id,"delete",new {room.Code}); await Finish(tx,true,ct); }
     public Task<PageResult<AssetRow>> Assets(CurrentAccess a, ReportFilter filter, int page, int size, CancellationToken ct)
         => Page(AssetQuery(a,"assets.read",filter).OrderBy(x=>x.Code).Select(x=>new AssetRow(x.Id,x.Version,x.CreatedAt,x.UpdatedAt,x.Code,x.Name,x.Category,x.UnitId,x.RoomId,x.Status,x.Price,x.Bought,x.Warranty,x.Note,
             db.Rooms.Where(room=>room.Id==x.RoomId).Select(room=>room.Code+" · "+room.Name).FirstOrDefault())),page,size,ct);
     public async Task<Asset> SaveAsset(CurrentAccess a, Guid? id, AssetInput input, CancellationToken ct)
     {
-        await using var tx = await Begin(ct); var permission = id is null ? "assets.create" : "assets.update"; Permit(a,permission,input.UnitId); await UnitExists(input.UnitId,ct);
+        await using var tx = await Begin(ct, () => id is { } key ? AssetLocks(key, ct) : NewAssetLocks(input.Code)); var permission = id is null ? "assets.create" : "assets.update"; Permit(a,permission,input.UnitId); await UnitExists(input.UnitId,ct);
         var asset = id is null ? new Asset { UnitId = input.UnitId } : await AssetExists(id.Value,ct);
         if (id is not null) { Permit(a,permission,asset.UnitId); Version(asset,input.Version); if (asset.UnitId != input.UnitId || asset.RoomId != input.RoomId) throw new BusinessError(409,"Đổi đơn vị hoặc vị trí tài sản phải qua phiếu bàn giao."); }
         else if (input.RoomId is not null) throw new BusinessError(400,"Tài sản mới chưa bố trí phòng. Hãy lập bàn giao để đưa vào phòng.");
@@ -124,7 +115,7 @@ public sealed partial class OperationsService(UniAssetsDbContext db, UniAssets.A
     }
     public async Task<Asset> AssetStatus(CurrentAccess a, Guid id, StatusInput input, CancellationToken ct)
     {
-        await using var tx = await Begin(ct); var asset = await AssetExists(id,ct); Permit(a,"assets.update_status",asset.UnitId); Version(asset,input.Version);
+        await using var tx = await Begin(ct, () => AssetLocks(id, ct)); var asset = await AssetExists(id,ct); Permit(a,"assets.update_status",asset.UnitId); Version(asset,input.Version);
         if (input.Status is not ("good" or "broken" or "retired")) throw new BusinessError(400,"Trạng thái không hợp lệ; trạng thái đang sửa được quản lý qua phiếu sửa chữa.");
         var reason = Text(input.Reason,3,2000,"Lý do");
         if (await db.RepairTickets.AnyAsync(x=>x.AssetId==id && x.Status!="done" && x.Status!="rejected",ct) || await db.Transfers.AnyAsync(x=>x.AssetId==id && x.Status=="pending",ct)) throw new BusinessError(409,"Tài sản còn phiếu sửa chữa hoặc bàn giao đang mở.");
@@ -132,7 +123,7 @@ public sealed partial class OperationsService(UniAssetsDbContext db, UniAssets.A
     }
     public async Task DeleteAsset(CurrentAccess a, Guid id, Guid version, CancellationToken ct)
     {
-        await using var tx = await Begin(ct); var asset = await AssetExists(id,ct); Permit(a,"assets.delete",asset.UnitId); Version(asset,version);
+        await using var tx = await Begin(ct, () => AssetLocks(id, ct)); var asset = await AssetExists(id,ct); Permit(a,"assets.delete",asset.UnitId); Version(asset,version);
         if (await db.AuditEntries.AnyAsync(x=>x.EntityType=="Asset" && x.EntityId==id.ToString() && x.Action!="create",ct)) throw new BusinessError(409,"Tài sản có lịch sử. Hãy chuyển sang ngừng sử dụng.");
         db.Assets.Remove(asset); Audit(a,"Asset",id,"delete",new {asset.Code}); await Finish(tx,true,ct);
     }

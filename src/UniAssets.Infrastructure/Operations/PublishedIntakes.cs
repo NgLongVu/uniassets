@@ -22,7 +22,7 @@ public sealed partial class OperationsService
         if (input.Status is not ("good" or "broken" or "retired")) throw new BusinessError(400, "Chọn tình trạng đã kiểm chứng.");
         var reviewNote = Text(input.ReviewNote, 5, 2000, "Kết quả đối soát");
         var hash = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { publicationId, input })));
-        await using var tx = await Begin(ct);
+        await using var tx = await Begin(ct, () => NewAssetLocks(assetInput.Code, input.RequestId));
         var source = await PublishedAsset(actor, publicationId, ct);
         await UnitExists(assetInput.UnitId, ct);
         var previous = await db.PublishedAssetIntakes.AsNoTracking().SingleOrDefaultAsync(x => x.Id == input.RequestId, ct);

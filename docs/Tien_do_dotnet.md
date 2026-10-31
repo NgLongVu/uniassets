@@ -5,3 +5,7 @@ Bản .NET/Angular vận hành trên SQL Server LocalDB và Redis. Đã có OIDC
 Hồ sơ công khai là nguồn tham khảo độc lập, không tự chuyển thành tài sản nghiệp vụ. Dữ liệu nguồn được giữ nguyên; tài khoản hiện có không bị reset. Không tạo dữ liệu giả vào DB vận hành. Bản Node.js và tiến độ giai đoạn trước được lưu tại `legacy/` và `docs/archive/`.
 
 LocalDB phục vụ máy hiện tại; chưa triển khai production. Docker Compose chưa chạy thử. Hiệu năng production chưa được đo; không suy rộng benchmark local thành sức chịu tải hệ thống.
+
+Đợt rà soát 31/10 đã sửa giới hạn đồng bộ kiểm kê, snapshot báo cáo Excel, chặn seed qua API vận hành; gom bản cũ vào legacy và chuyển lệnh gốc sang stack hiện hành; bổ sung tiếp nhận có đối soát/provenance và gửi lại an toàn; thu hẹp khóa ghi theo tài sản/phòng/phiếu. Luồng mới phải được dùng với hồ sơ đã kiểm chứng, không tự điền dữ liệu giả vào DB.
+
+Xác minh sau đợt sửa: build .NET/Angular đạt; 13 unit .NET, 49 integration/browser SQL Server + Redis, 20 Angular và 3 Python tests đạt (85 tổng cộng). Browser test bao gồm đối soát/tiếp nhận trên desktop/mobile. Backup trước migration và restore bản sau migration với DBCC CHECKDB đạt; checksum tài khoản/quyền giữ nguyên. DB vận hành giữ 4.402 hồ sơ nguồn, 7 tài khoản, 7 grant; không phát sinh tài sản/phòng/tiếp nhận do kiểm thử. Lệnh `npm start` mới đã được chạy thực tế.
