@@ -8,8 +8,20 @@ public sealed record PermissionScope(string Permission, bool AllUnits, string[] 
     public bool Allows(string unitId) => AllUnits || UnitIds.Contains(unitId, StringComparer.Ordinal);
 }
 
+public sealed record RolePermissionScope(string Mode, PermissionScope Scope);
+
 public static class AccessPolicy
 {
+    public static PermissionScope Merge(string permission, IEnumerable<PermissionScope> scopes)
+    {
+        var matching = scopes.Where(x => x.Permission == permission).ToArray();
+        return new(permission, matching.Any(x => x.AllUnits), matching.SelectMany(x => x.UnitIds).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray());
+    }
+
+    public static RolePermissionScope[] ResolveRecords(IEnumerable<AccessGrant> grants, IReadOnlyCollection<UnitNode> units) =>
+        grants.GroupBy(x => x.RoleCode switch { "lecturer" => "owner", "technician" => "assigned", _ => "unit" })
+            .SelectMany(group => Resolve(group, units).Select(scope => new RolePermissionScope(group.Key, scope))).ToArray();
+
     public static PermissionScope[] Resolve(IEnumerable<AccessGrant> grants, IReadOnlyCollection<UnitNode> units)
     {
         var result = new Dictionary<string, (bool All, HashSet<string> Units)>(StringComparer.Ordinal);

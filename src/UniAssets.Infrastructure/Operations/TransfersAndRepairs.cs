@@ -10,8 +10,10 @@ public sealed partial class OperationsService
 {
     public Task<PageResult<TransferRow>> Transfers(CurrentAccess a, int page, int size, Guid? assetId, CancellationToken ct)
     {
-        var scope = Scope(a,"transfers.read"); var personal = Personal(a);
-        var query = db.Transfers.AsNoTracking().Where(x => (scope.AllUnits || scope.UnitIds.Contains(x.FromUnitId) || scope.UnitIds.Contains(x.ToUnitId)) && (!personal || x.CreatorId==a.UserId));
+        var scope = Scope(a,"transfers.read");
+        var unit = a.RecordScope("transfers.read", "unit");
+        var owner = a.RecordScope("transfers.read", "owner");
+        var query = db.Transfers.AsNoTracking().Where(x => (scope.AllUnits || scope.UnitIds.Contains(x.FromUnitId) || scope.UnitIds.Contains(x.ToUnitId)) && (unit.AllUnits || unit.UnitIds.Contains(x.FromUnitId) || unit.UnitIds.Contains(x.ToUnitId) || x.CreatorId == a.UserId && (owner.AllUnits || owner.UnitIds.Contains(x.FromUnitId) || owner.UnitIds.Contains(x.ToUnitId))));
         if (assetId is { } filter) query = query.Where(x => x.AssetId == filter);
         return Page(query.OrderByDescending(x=>x.CreatedAt).Select(x => new TransferRow(x.Id,x.Version,x.CreatedAt,x.UpdatedAt,x.AssetId,x.FromUnitId,x.FromRoomId,x.ToUnitId,x.ToRoomId,x.Receiver,x.Reason,x.Status,x.CreatorId,x.ProcessedBy,x.ProcessedAt,
             db.Assets.Where(asset=>asset.Id==x.AssetId).Select(asset=>asset.Code+" · "+asset.Name).FirstOrDefault(),
@@ -28,7 +30,7 @@ public sealed partial class OperationsService
         {
             var processed = await TransferExists(existingId, ct);
             Version(processed, input.Version); Permit(a, permission, processed.FromUnitId);
-            if (Personal(a) && processed.CreatorId != a.UserId) throw new BusinessError(403, "Chỉ được sửa phiếu do mình lập.");
+            if (!a.CanAccessRecord(permission, processed.FromUnitId, processed.CreatorId)) throw new BusinessError(403, "Chỉ được sửa phiếu do mình lập.");
             if (processed.Status == "confirmed")
             {
                 if (input.AssetId != processed.AssetId || input.ToUnitId != processed.ToUnitId || input.ToRoomId != processed.ToRoomId)
@@ -49,7 +51,7 @@ public sealed partial class OperationsService
         if (id is not null)
         {
             Version(transfer,input.Version); Permit(a,permission,transfer.FromUnitId);
-            if (Personal(a) && transfer.CreatorId!=a.UserId) throw new BusinessError(403,"Chỉ được sửa phiếu do mình lập.");
+            if (!a.CanAccessRecord(permission, transfer.FromUnitId, transfer.CreatorId)) throw new BusinessError(403,"Chỉ được sửa phiếu do mình lập.");
             if (transfer.Status!="pending" || transfer.AssetId!=input.AssetId) throw new BusinessError(409,"Chỉ sửa phiếu chờ xử lý và không đổi tài sản.");
         }
         transfer.ToUnitId=input.ToUnitId; transfer.ToRoomId=input.ToRoomId; transfer.Receiver=Text(input.Receiver,2,150,"Người nhận"); transfer.Reason=Text(input.Reason,3,2000,"Lý do"); Touch(transfer);
@@ -60,7 +62,7 @@ public sealed partial class OperationsService
     {
         await using var tx = await Begin(ct, () => TransferLocks(id, null, null, ct)); var transfer=await TransferExists(id,ct); Version(transfer,input.Version);
         Permit(a,confirm?"transfers.confirm":"transfers.cancel",confirm?transfer.ToUnitId:transfer.FromUnitId);
-        if (Personal(a) && transfer.CreatorId!=a.UserId) throw new BusinessError(403,"Không được xử lý phiếu của người khác.");
+        if (!a.CanAccessRecord(confirm ? "transfers.confirm" : "transfers.cancel", confirm ? transfer.ToUnitId : transfer.FromUnitId, transfer.CreatorId)) throw new BusinessError(403,"Không được xử lý phiếu của người khác.");
         if (transfer.Status!="pending") throw new BusinessError(409,"Phiếu đã được xử lý.");
         if (confirm)
         {
@@ -77,13 +79,17 @@ public sealed partial class OperationsService
     {
         await using var tx=await Begin(ct, () => TransferLocks(id, null, null, ct)); var transfer=await TransferExists(id,ct); Permit(a,"transfers.delete",transfer.FromUnitId); Version(transfer,version);
         if (transfer.Status!="pending") throw new BusinessError(409,"Phiếu đã xử lý phải giữ lịch sử.");
-        if (Personal(a) && transfer.CreatorId!=a.UserId) throw new BusinessError(403,"Không được xóa phiếu của người khác.");
+        if (!a.CanAccessRecord("transfers.delete", transfer.FromUnitId, transfer.CreatorId)) throw new BusinessError(403,"Không được xóa phiếu của người khác.");
         db.Transfers.Remove(transfer); Audit(a,"Transfer",id,"delete",new {transfer.AssetId}); await Finish(tx,true,ct);
     }
     public async Task<Transfer> CorrectTransfer(CurrentAccess a, Guid id, TransferCorrectionInput input, CancellationToken ct)
     {
         await using var tx = await Begin(ct, () => TransferLocks(id, null, input.ToRoomId, ct)); var transfer = await TransferExists(id, ct); Version(transfer, input.Version);
         Permit(a, "transfers.update", transfer.FromUnitId); Permit(a, "transfers.confirm", transfer.ToUnitId); Permit(a, "transfers.confirm", input.ToUnitId);
+        if (!a.CanAccessRecord("transfers.update", transfer.FromUnitId, transfer.CreatorId) ||
+            !a.CanAccessRecord("transfers.confirm", transfer.ToUnitId, transfer.CreatorId) ||
+            !a.CanAccessRecord("transfers.confirm", input.ToUnitId, transfer.CreatorId))
+            throw new BusinessError(403, "Không được điều chỉnh phiếu của người khác.");
         if (transfer.Status != "confirmed") throw new BusinessError(409, "Chỉ điều chỉnh đích phiếu đã nhận.");
         var asset = await AssetExists(transfer.AssetId, ct);
         if (asset.UnitId != transfer.ToUnitId || asset.RoomId != transfer.ToRoomId || asset.Status != "good" ||
@@ -103,8 +109,11 @@ public sealed partial class OperationsService
     }
     private IQueryable<RepairTicket> TicketQuery(CurrentAccess a, string permission)
     {
-        var scope=Scope(a,permission); var personal=Personal(a); var tech=TechOnly(a);
-        return db.RepairTickets.AsNoTracking().Where(x=>(scope.AllUnits||scope.UnitIds.Contains(x.UnitId)) && (!personal||x.CreatorId==a.UserId) && (!tech||x.TechnicianId==a.UserId));
+        var scope=Scope(a,permission);
+        var unit = a.RecordScope(permission, "unit");
+        var owner = a.RecordScope(permission, "owner");
+        var assigned = a.RecordScope(permission, "assigned");
+        return db.RepairTickets.AsNoTracking().Where(x=>(scope.AllUnits||scope.UnitIds.Contains(x.UnitId)) && (unit.AllUnits || unit.UnitIds.Contains(x.UnitId) || x.CreatorId == a.UserId && (owner.AllUnits || owner.UnitIds.Contains(x.UnitId)) || x.TechnicianId == a.UserId && (assigned.AllUnits || assigned.UnitIds.Contains(x.UnitId))));
     }
     public Task<PageResult<TicketRow>> Tickets(CurrentAccess a,int page,int size,Guid? assetId,CancellationToken ct)
     {
@@ -120,7 +129,7 @@ public sealed partial class OperationsService
     {
         var ticket=await db.RepairTickets.SingleOrDefaultAsync(x=>x.Id==id,ct)??throw new BusinessError(404,"Không tìm thấy phiếu sửa chữa.");
         Permit(a,permission,ticket.UnitId);
-        if (Personal(a)&&ticket.CreatorId!=a.UserId || TechOnly(a)&&ticket.TechnicianId!=a.UserId) throw new BusinessError(403,"Chỉ được truy cập phiếu của mình hoặc công việc được giao.");
+        if (!a.CanAccessRecord(permission, ticket.UnitId, ticket.CreatorId, ticket.TechnicianId)) throw new BusinessError(403,"Chỉ được truy cập phiếu của mình hoặc công việc được giao.");
         return ticket;
     }
     public async Task<RepairTicket> SaveTicket(CurrentAccess a,Guid? id,TicketInput input,CancellationToken ct)

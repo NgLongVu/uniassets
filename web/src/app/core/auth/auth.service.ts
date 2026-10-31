@@ -9,6 +9,14 @@ export interface CurrentAccess {
   userId: string; fullName: string; email: string; sessionId: string;
   roles: { roleCode: string; roleName: string; unitId: string | null; scopeType: string }[];
   permissions: PermissionScope[];
+  recordScopes?: { mode: string; scope: PermissionScope }[];
+}
+
+export function canAccessRecord(actor: CurrentAccess | null, permission: string, unitId: string, creatorId: string, technicianId?: string | null): boolean {
+  return !!actor?.permissions.some(p => p.permission === permission && (p.allUnits || p.unitIds.includes(unitId))) &&
+    !!actor.recordScopes?.some(grant => grant.scope.permission === permission &&
+      (grant.scope.allUnits || grant.scope.unitIds.includes(unitId)) &&
+      (grant.mode === 'unit' || grant.mode === 'owner' && creatorId === actor.userId || grant.mode === 'assigned' && technicianId === actor.userId));
 }
 
 @Injectable({ providedIn: 'root' })

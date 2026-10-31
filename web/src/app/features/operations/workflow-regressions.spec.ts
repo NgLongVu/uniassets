@@ -127,6 +127,17 @@ describe('Operation draft and permission regressions', () => {
     page.progress.controls.result.setValue('Không thể sửa chữa');
     expect(page.progress.valid).toBe(true);
   });
+  it('keeps lecturer writes owner-only when faculty can read the same unit', () => {
+    actor.update(a => ({ ...a,
+      roles: [{ roleCode: 'lecturer', roleName: '', unitId: 'B', scopeType: 'self' }, { roleCode: 'faculty', roleName: '', unitId: 'B', scopeType: 'self' }],
+      permissions: [{ permission: 'tickets.update', allUnits: false, unitIds: ['B'] }],
+      recordScopes: [{ mode: 'owner', scope: { permission: 'tickets.update', allUnits: false, unitIds: ['B'] } },
+        { mode: 'unit', scope: { permission: 'tickets.read', allUnits: false, unitIds: ['B'] } }],
+    }));
+    const page = create(TicketsPage);
+    expect(page.canEdit({ ...ticket, status: 'new', creatorId: 'other' })).toBe(false);
+    expect(page.canEdit({ ...ticket, status: 'new', creatorId: 'me' })).toBe(true);
+  });
   it('locks an existing asset unit while allowing a new asset unit', () => {
     const page = create(AssetsPage);
     page.edit(asset);

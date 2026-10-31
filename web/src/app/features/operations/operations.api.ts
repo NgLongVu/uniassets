@@ -2,7 +2,7 @@ import { Directive, Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { RUNTIME_CONFIG } from '../../core/config/runtime-config';
-import { AuthService } from '../../core/auth/auth.service';
+import { AuthService, canAccessRecord } from '../../core/auth/auth.service';
 import { errorMessage, Page } from '../users/users.api';
 
 export interface Versioned {
@@ -235,6 +235,9 @@ export abstract class OperationPage {
           (p) => p.permission === permission && (p.allUnits || p.unitIds.includes(unitId)),
         ) ?? false
     );
+  }
+  canRecord(permission: string, unitId: string, creatorId: string, technicianId?: string | null) {
+    return canAccessRecord(this.auth.actor(), permission, unitId, creatorId, technicianId);
   }
   unitName(id: string) {
     return this.units().find((x) => x.id === id)?.name ?? id;

@@ -58,7 +58,7 @@
             <td>
               <div class="row-actions">
                 <button (click)="edit(row)" [disabled]="busy() || loading()">Xem / xử lý</button>
-                @if (row.status === 'new' && can('tickets.delete', row.unitId)) {
+                @if (row.status === 'new' && canRecord('tickets.delete', row.unitId, row.creatorId, row.technicianId)) {
                   <button (click)="remove(row)" [disabled]="busy() || loading()">Xóa</button>
                 }
               </div>

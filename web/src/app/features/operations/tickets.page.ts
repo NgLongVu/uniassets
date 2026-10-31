@@ -72,19 +72,8 @@ export class TicketsPage extends OperationPage implements OnInit {
     );
     this.progress.controls.result.updateValueAndValidity({ emitEvent: false });
   }
-  personal() {
-    const roles = this.auth.actor()?.roles ?? [];
-    return (
-      roles.some((role) => role.roleCode === 'lecturer') &&
-      !roles.some((role) => ['admin', 'manager', 'department', 'faculty'].includes(role.roleCode))
-    );
-  }
   canEdit(row: Ticket) {
-    return (
-      row.status === 'new' &&
-      this.can('tickets.update', row.unitId) &&
-      (!this.personal() || row.creatorId === this.auth.actor()?.userId)
-    );
+    return row.status === 'new' && this.canRecord('tickets.update', row.unitId, row.creatorId, row.technicianId);
   }
   async ngOnInit() {
     await this.load();

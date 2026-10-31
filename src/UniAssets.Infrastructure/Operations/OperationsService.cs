@@ -22,8 +22,6 @@ public sealed partial class OperationsService(UniAssetsDbContext db, UniAssets.A
     private static string Text(string? input, int min, int max, string label)
     { var value = input?.Trim() ?? ""; if (value.Length < min || value.Length > max || value.Any(c => char.IsControl(c) && c is not ('\t' or '\n' or '\r'))) throw new BusinessError(400, $"{label} phải có {min}–{max} ký tự hợp lệ."); return value; }
     private static string Code(string? input) { var code = Text(input, 1, 80, "Mã").ToUpperInvariant(); if (code.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-' or '.'))) throw new BusinessError(400, "Mã chỉ gồm chữ, số, dấu chấm, gạch ngang hoặc gạch dưới."); return code; }
-    private static bool Personal(CurrentAccess a) => a.Roles.Any(x => x.RoleCode == "lecturer") && !a.Roles.Any(x => x.RoleCode is "admin" or "manager" or "department" or "faculty");
-    private static bool TechOnly(CurrentAccess a) => a.Roles.Any(x => x.RoleCode == "technician") && !a.HasPermission("repairs.assign") && !a.HasPermission("repairs.confirm");
     private void Audit(CurrentAccess a, string type, object id, string action, object detail) => db.AuditEntries.Add(new() { ActorId = a.UserId, EntityType = type, EntityId = id.ToString()!, Action = action, Detail = JsonSerializer.Serialize(detail) });
     private async Task<T> Finish<T>(IDbContextTransaction tx, T result, CancellationToken ct) { await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return result; }
     private static async Task<PageResult<T>> Page<T>(IQueryable<T> query, int page, int size, CancellationToken ct)

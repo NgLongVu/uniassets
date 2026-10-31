@@ -18,10 +18,11 @@ public sealed class AccessService(UniAssetsDbContext db, TimeProvider clock) : I
         var grants = await db.RoleGrants.AsNoTracking().Include(x => x.Role).ThenInclude(x => x.Permissions)
             .Where(x => x.UserId == userId).ToArrayAsync(ct);
         var units = await db.Units.AsNoTracking().Select(x => new UnitNode(x.Id, x.ParentId)).ToArrayAsync(ct);
-        var permissions = AccessPolicy.Resolve(grants.Select(x => new AccessGrant(x.RoleCode, x.UnitId, x.Scope,
-            x.Role.Permissions.Select(p => p.Permission).ToArray())), units);
+        var attributedGrants = grants.Select(x => new AccessGrant(x.RoleCode, x.UnitId, x.Scope,
+            x.Role.Permissions.Select(p => p.Permission).ToArray())).ToArray();
+        var permissions = AccessPolicy.Resolve(attributedGrants, units);
         return new(user.Id, user.FullName, user.Email!, session.Id,
-            grants.Select(x => new RoleAssignment(x.RoleCode, x.Role.Name, x.UnitId, x.Scope.ToString().ToLowerInvariant())).ToArray(), permissions);
+            grants.Select(x => new RoleAssignment(x.RoleCode, x.Role.Name, x.UnitId, x.Scope.ToString().ToLowerInvariant())).ToArray(), permissions) { RecordScopes = AccessPolicy.ResolveRecords(attributedGrants, units) };
     }
 
     public async Task RevokeSessionAsync(string userId, Guid sessionId, CancellationToken ct) =>

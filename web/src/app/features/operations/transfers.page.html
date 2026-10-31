@@ -55,14 +55,14 @@
             <td>
               <div class="row-actions">
                 @if (row.status === 'confirmed') {
-                  @if (can('transfers.update', row.fromUnitId)) {
+                  @if (canRecord('transfers.update', row.fromUnitId, row.creatorId)) {
                     <button (click)="edit(row)" [disabled]="busy() || loading()">
                       Sửa thông tin
                     </button>
                   }
                   @if (
-                    can('transfers.update', row.fromUnitId) &&
-                    can('transfers.confirm', row.toUnitId)
+                    canRecord('transfers.update', row.fromUnitId, row.creatorId) &&
+                    canRecord('transfers.confirm', row.toUnitId, row.creatorId)
                   ) {
                     <button (click)="edit(row, true)" [disabled]="busy() || loading()">
                       Điều chỉnh đích
@@ -70,20 +70,20 @@
                   }
                 }
                 @if (row.status === 'pending') {
-                  @if (can('transfers.update', row.fromUnitId)) {
+                  @if (canRecord('transfers.update', row.fromUnitId, row.creatorId)) {
                     <button (click)="edit(row)" [disabled]="busy() || loading()">Sửa phiếu</button>
                   }
-                  @if (can('transfers.confirm', row.toUnitId)) {
+                  @if (canRecord('transfers.confirm', row.toUnitId, row.creatorId)) {
                     <button (click)="process(row, 'confirm')" [disabled]="busy() || loading()">
                       Xác nhận nhận
                     </button>
                   }
-                  @if (can('transfers.cancel', row.fromUnitId)) {
+                  @if (canRecord('transfers.cancel', row.fromUnitId, row.creatorId)) {
                     <button (click)="process(row, 'cancel')" [disabled]="busy() || loading()">
                       Hủy phiếu
                     </button>
                   }
-                  @if (can('transfers.delete', row.fromUnitId)) {
+                  @if (canRecord('transfers.delete', row.fromUnitId, row.creatorId)) {
                     <button (click)="process(row, 'delete')" [disabled]="busy() || loading()">
                       Xóa
                     </button>
