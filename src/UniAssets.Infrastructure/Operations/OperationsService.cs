@@ -79,12 +79,6 @@ public sealed partial class OperationsService(UniAssetsDbContext db, UniAssets.A
         ApplyAssetInput(asset, input);
         if (id is null) db.Assets.Add(asset); Audit(a,"Asset",asset.Id,id is null?"create":"update",new {asset.Code,asset.Name,asset.Price,asset.Category,asset.Bought,asset.Warranty,asset.Note}); return await Finish(tx,asset,ct);
     }
-    private static void ApplyAssetInput(Asset asset, AssetInput input)
-    {
-        if (input.Price < 0 || input.Price > 9999999999999999.99m || decimal.Round(input.Price,2) != input.Price || input.Bought is { } bought && input.Warranty < bought) throw new BusinessError(400,"Giá hoặc thời hạn bảo hành không hợp lệ.");
-        asset.Code = Code(input.Code); asset.Name = Text(input.Name,2,200,"Tên tài sản"); asset.Category = Text(input.Category,1,100,"Loại tài sản");
-        asset.Price = input.Price; asset.Bought = input.Bought; asset.Warranty = input.Warranty; asset.Note = Text(input.Note,0,2000,"Ghi chú"); Touch(asset);
-    }
     public async Task<Asset> AssetStatus(CurrentAccess a, Guid id, StatusInput input, CancellationToken ct)
     {
         await using var tx = await Begin(ct, () => AssetLocks(id, ct)); var asset = await AssetExists(id,ct); Permit(a,"assets.update_status",asset.UnitId); Version(asset,input.Version);

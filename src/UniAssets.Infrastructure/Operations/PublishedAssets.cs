@@ -3,9 +3,11 @@ using UniAssets.Application;
 using UniAssets.Application.Authorization;
 using UniAssets.Domain.Operations;
 
+using UniAssets.Application.Operations;
+
 namespace UniAssets.Infrastructure.Operations;
 
-public sealed partial class OperationsService
+public sealed partial class PublicationOperations(UniAssets.Infrastructure.Persistence.UniAssetsDbContext db, UniAssets.Application.Caching.IReadCache cache) : OperationModule(db, cache), IPublicationOperations
 {
     private IQueryable<PublishedAsset> PublishedQuery(CurrentAccess actor)
     {

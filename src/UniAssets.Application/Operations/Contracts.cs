@@ -49,11 +49,6 @@ public sealed record InventoryRow(Guid Id, Guid Version, DateTimeOffset CreatedA
 
 public interface IOperations
 {
-    Task<IntakeResult> IntakePublication(CurrentAccess actor, Guid publicationId, IntakeInput input, CancellationToken ct);
-    Task<IntakeView[]> PublicationIntakes(CurrentAccess actor, Guid publicationId, CancellationToken ct);
-
-    Task<PageResult<PublishedAsset>> PublishedAssets(CurrentAccess actor, string? search, int page, int size, CancellationToken ct);
-    Task<PublishedAsset> PublishedAsset(CurrentAccess actor, Guid id, CancellationToken ct);
     Task<Unit> SaveUnit(CurrentAccess actor, string? id, UnitInput input, CancellationToken ct);
     Task DeleteUnit(CurrentAccess actor, string id, Guid version, CancellationToken ct);
     Task<PageResult<Room>> Rooms(CurrentAccess actor, ReportFilter filter, int page, int size, CancellationToken ct);
@@ -100,4 +95,13 @@ public interface IInventoryOperations
     Task<Guid> Attach(CurrentAccess actor, Guid itemId, Guid version, string contentType, byte[] data, CancellationToken ct);
     Task<InventoryAttachment> Attachment(CurrentAccess actor, Guid id, CancellationToken ct);
     Task RemoveAttachment(CurrentAccess actor, Guid id, Guid version, CancellationToken ct);
+}
+
+public interface IPublicationOperations
+{
+    Task<IntakeResult> IntakePublication(CurrentAccess actor, Guid publicationId, IntakeInput input, CancellationToken ct);
+    Task<IntakeView[]> PublicationIntakes(CurrentAccess actor, Guid publicationId, CancellationToken ct);
+
+    Task<PageResult<PublishedAsset>> PublishedAssets(CurrentAccess actor, string? search, int page, int size, CancellationToken ct);
+    Task<PublishedAsset> PublishedAsset(CurrentAccess actor, Guid id, CancellationToken ct);
 }

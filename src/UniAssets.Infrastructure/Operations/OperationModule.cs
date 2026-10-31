@@ -41,4 +41,11 @@ public abstract partial class OperationModule(UniAssetsDbContext context, UniAss
         if (!string.IsNullOrWhiteSpace(filter.Search)) { var term = filter.Search.Trim().ToUpperInvariant(); query = query.Where(x => x.Code.Contains(term) || EF.Functions.Collate(x.Name, SearchCollation).ToUpper().Contains(term)); }
         return query;
     }
+    protected static void ApplyAssetInput(Asset asset, AssetInput input)
+    {
+        if (input.Price < 0 || input.Price > 9999999999999999.99m || decimal.Round(input.Price,2) != input.Price || input.Bought is { } bought && input.Warranty < bought) throw new BusinessError(400,"Giá hoặc thời hạn bảo hành không hợp lệ.");
+        asset.Code = Code(input.Code); asset.Name = Text(input.Name,2,200,"Tên tài sản"); asset.Category = Text(input.Category,1,100,"Loại tài sản");
+        asset.Price = input.Price; asset.Bought = input.Bought; asset.Warranty = input.Warranty; asset.Note = Text(input.Note,0,2000,"Ghi chú"); Touch(asset);
+    }
+
 }

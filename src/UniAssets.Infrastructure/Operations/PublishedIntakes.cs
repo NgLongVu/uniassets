@@ -8,7 +8,7 @@ using UniAssets.Domain.Operations;
 
 namespace UniAssets.Infrastructure.Operations;
 
-public sealed partial class OperationsService
+public sealed partial class PublicationOperations
 {
     public async Task<IntakeResult> IntakePublication(CurrentAccess actor, Guid publicationId, IntakeInput input, CancellationToken ct)
     {
