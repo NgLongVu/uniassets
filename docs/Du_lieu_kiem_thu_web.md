@@ -9,9 +9,9 @@ Dữ liệu nghiệp vụ được tạo qua API thật, gồm 66 tài sản (60
 Không tự nạp khi `npm start`. Chỉ dùng trên môi trường local do người dùng yêu cầu:
 
 1. `./tools/backup-sqlserver.ps1 -VerifyRestore`.
-2. `sqlcmd -S '(localdb)\MSSQLLocalDB' -E -b -d UniAssets -i tools/sql/web-test-sources.sql`. Lệnh này chỉ bổ sung 6 dòng nguồn mô phỏng được đánh dấu rõ, không sửa hồ sơ nguồn gốc.
+2. `sqlcmd -S '(localdb)\MSSQLLocalDB' -E -b -f 65001 -d UniAssets -i tools/sql/web-test-sources.sql`. Lệnh này chỉ bổ sung 6 dòng nguồn mô phỏng được đánh dấu rõ, không sửa hồ sơ nguồn gốc.
 3. Chạy ứng dụng bằng `npm start`, rồi ở terminal khác: `. ./tools/use-dev-tools.ps1; node tools/seed-web-test-data.cjs`.
-4. `sqlcmd -S '(localdb)\MSSQLLocalDB' -E -b -d UniAssets -i tools/sql/verify-web-test-data.sql`.
+4. `sqlcmd -S '(localdb)\MSSQLLocalDB' -E -b -f 65001 -d UniAssets -i tools/sql/verify-web-test-data.sql`.
 
 Thông tin đăng nhập đọc từ `.local/demo-accounts.json` hoặc đường dẫn `UNIASSETS_SEED_ACCOUNTS`, cần có các role admin/lecturer/technician trong file. Không in hoặc commit mật khẩu. Script dùng OIDC Code + PKCE; thao tác ghi dùng API và đăng xuất các phiên của script sau khi xong. Các tài khoản hiện có không bị đặt lại mật khẩu.
 
@@ -29,3 +29,5 @@ Các bảng kỹ thuật không dùng tới, như đăng nhập nhà cung cấp 
 - Kiểm kê phòng 109: có dòng đã chuyển ra và ảnh được giữ trong mục lưu trữ.
 
 Kiểm thử hồi quy `WebDatasetLoadsThroughApiAndCanResumeWithoutDuplicateBusinessRecords` chạy toàn bộ bộ nạp trên DB SQL Server kiểm thử riêng, kiểm tra số lượng/liên kết và chạy lại không trùng bản ghi.
+
+Các file SQL dùng UTF-8; luôn truyền `-f 65001` khi chạy bằng sqlcmd để giữ đúng tiếng Việt.
