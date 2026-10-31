@@ -15,6 +15,18 @@ public sealed partial class AuthenticationTests
         OidcFixture.Bearer(client, tokens.GetProperty("access_token").GetString()!); return client;
     }
     private static UserCreateInput NewUser() => new($"{Guid.NewGuid():N}@example.invalid", "Tài khoản nghiệp vụ", "Ab!" + Guid.NewGuid().ToString("N"));
+    [Theory]
+    [InlineData(int.MaxValue, 100, 100000, 100)]
+    [InlineData(int.MinValue, int.MinValue, 1, 1)]
+    [InlineData(1, int.MaxValue, 1, 100)]
+    public async Task UserPaginationBoundsCannotOverflow(int requestedPage, int requestedSize, int expectedPage, int expectedSize)
+    {
+        using var admin = await LoginAs();
+        var result = (await admin.GetFromJsonAsync<PageResult<UserView>>($"/api/v1/users?page={requestedPage}&pageSize={requestedSize}"))!;
+        Assert.Equal(expectedPage, result.Page); Assert.Equal(expectedSize, result.PageSize);
+        if (expectedPage == 100000) Assert.Empty(result.Items);
+    }
+
     [Fact]
     public async Task UserCrudPersistsIdentityGrantsAndRejectsStaleVersion()
     {

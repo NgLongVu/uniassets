@@ -23,7 +23,7 @@ public sealed class UserAdministration(UniAssetsDbContext db, UserManager<AppUse
     public async Task<PageResult<UserView>> ListAsync(CurrentAccess actor, string? search, int page, int pageSize, CancellationToken ct)
     {
         Require(actor, "users.read");
-        page = Math.Max(page, 1); pageSize = Math.Clamp(pageSize, 1, 100);
+        page = Math.Clamp(page, 1, 100000); pageSize = Math.Clamp(pageSize, 1, 100);
         var query = Visible(actor, "users.read").AsNoTracking();
         if (!string.IsNullOrWhiteSpace(search)) { var term = search.Trim().ToUpperInvariant(); query = query.Where(x => x.NormalizedEmail!.Contains(term) || x.FullName.ToUpper().Contains(term)); }
         var total = await query.CountAsync(ct);
