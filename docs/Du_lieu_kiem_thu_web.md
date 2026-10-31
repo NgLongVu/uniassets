@@ -1,5 +1,7 @@
 # Bộ dữ liệu để kiểm thử web
 
+> Bộ dữ liệu mô tả dưới đây là kịch bản hồi quy cũ. DB local hiện dùng [bộ dữ liệu vận hành mô phỏng](Du_lieu_van_hanh_mo_phong.md); không chạy lại bộ nạp 66 tài sản trên DB đã chuyển đổi.
+
 Bộ `uniassets-web-test-v2` được tạo theo yêu cầu trên DB local `UniAssets`, không phải hồ sơ tài sản thực tế. Mã tài sản/phòng bắt đầu `WEB-`, ghi chú/phiếu có nhãn `[KIỂM THỬ WEB]`. Giữ nguyên tài khoản, mật khẩu, grant và 4.402 hồ sơ nguồn gốc.
 
 Dữ liệu nghiệp vụ được tạo qua API thật, gồm 66 tài sản (60 tạo mới, 6 tiếp nhận từ nguồn mô phỏng), 12 phòng, 69 phiếu bàn giao (64 đã nhận, 3 chờ, 2 hủy), 14 phiếu sửa chữa đủ sáu trạng thái, 5 đợt kiểm kê (2 đã chốt, 3 mở), 4 ảnh, 2 thiết bị thừa (1 chưa xử lý) và một dòng kiểm kê đã lưu trữ vẫn giữ ảnh/ghi chú. Đơn vị cơ sở KHOA_DEMO/BM_DEMO giữ ID để tài khoản cũ còn đúng scope, tên hiển thị được đổi sang khoa/bộ môn của kịch bản. Thêm 5 đơn vị để kiểm tra cây tổ chức và dữ liệu ngoài quyền.
