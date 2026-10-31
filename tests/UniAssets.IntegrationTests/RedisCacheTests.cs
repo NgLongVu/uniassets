@@ -63,7 +63,7 @@ public sealed partial class AuthenticationTests
         await using var scope = fixture.Factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<UniAssetsDbContext>();
         var cache = scope.ServiceProvider.GetRequiredService<RedisReadCache>();
-        var service = new OperationsService(db, cache); var actor = ReportingActor(own.Unit.Id); var filter = new ReportFilter(own.Unit.Id);
+        var service = new ReportOperations(db, cache); var actor = ReportingActor(own.Unit.Id); var filter = new ReportFilter(own.Unit.Id);
         var initial = await service.Summary(actor, filter, default);
         var hits = cache.Status.Hits; Assert.Equal(initial, await service.Summary(actor, filter, default)); Assert.True(cache.Status.Hits > hits);
         await service.Summary(actor, new ReportFilter(own.Unit.Id, "máy tính"), default);
@@ -99,13 +99,13 @@ public sealed partial class AuthenticationTests
         var db1 = first.ServiceProvider.GetRequiredService<UniAssetsDbContext>(); var db2 = second.ServiceProvider.GetRequiredService<UniAssetsDbContext>();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var actor = ReportingActor(own.Unit.Id); var filter = new ReportFilter(own.Unit.Id);
-        var old = new OperationsService(db1, new DelayedFill(cache, started, release)).Summary(actor, filter, default);
+        var old = new ReportOperations(db1, new DelayedFill(cache, started, release)).Summary(actor, filter, default);
         try {
             await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await db2.Database.ExecuteSqlInterpolatedAsync($"UPDATE \"Assets\" SET \"Price\"=\"Price\"+99 WHERE \"Id\"={own.Asset.Id}");
         } finally { release.TrySetResult(); }
         var stale = await old;
-        var fresh = await new OperationsService(db2, cache).Summary(actor, filter, default);
+        var fresh = await new ReportOperations(db2, cache).Summary(actor, filter, default);
         Assert.Equal(stale.AssetValue + 99, fresh.AssetValue);
     }
 
@@ -166,8 +166,8 @@ public sealed partial class AuthenticationTests
         await using var enabled = Cache(fixture.Redis.Connection, Guid.NewGuid().ToString("N"));
         await using var disabled = new RedisReadCache(new RedisCacheOptions(), "disabled", NullLogger<RedisReadCache>.Instance);
         var actor = ReportingActor(own.Unit.Id); var filter = new ReportFilter(own.Unit.Id);
-        var uncachedService = new OperationsService(db, disabled);
-        var service = new OperationsService(db, enabled);
+        var uncachedService = new ReportOperations(db, disabled);
+        var service = new ReportOperations(db, enabled);
         await uncachedService.Summary(actor, filter, default); await uncachedService.Summary(actor, filter, default);
         var expected = await service.Summary(actor, filter, default);
         var baselineTimes = new List<double>(); var cachedTimes = new List<double>();

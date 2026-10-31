@@ -10,34 +10,8 @@ using UniAssets.Domain.Operations;
 
 namespace UniAssets.Infrastructure.Operations;
 
-public sealed partial class OperationsService(UniAssetsDbContext db, UniAssets.Application.Caching.IReadCache cache) : IOperations
+public sealed partial class OperationsService(UniAssetsDbContext db, UniAssets.Application.Caching.IReadCache cache) : OperationModule(db, cache), IOperations
 {
-    private const string SearchCollation = "Latin1_General_100_BIN2";
-
-    private static PermissionScope Scope(CurrentAccess a, string p) => a.Permissions.SingleOrDefault(x => x.Permission == p) ?? new(p, false, []);
-    private static void Permit(CurrentAccess a, string p, string unit) { if (!Scope(a, p).Allows(unit)) throw new BusinessError(403, "Bạn không có quyền thao tác trong đơn vị này."); }
-    private static void Global(CurrentAccess a, string p) { if (!Scope(a,p).AllUnits) throw new BusinessError(403, "Thay đổi cơ cấu cần quyền toàn trường."); }
-    private static void Version(VersionedEntity entity, Guid version) { if (version == Guid.Empty || entity.Version != version) throw new BusinessError(409, "Dữ liệu đã thay đổi. Hãy tải lại trước khi thao tác."); }
-    private static void Touch(VersionedEntity entity) { entity.Version = Guid.NewGuid(); entity.UpdatedAt = DateTimeOffset.UtcNow; }
-    private static string Text(string? input, int min, int max, string label)
-    { var value = input?.Trim() ?? ""; if (value.Length < min || value.Length > max || value.Any(c => char.IsControl(c) && c is not ('\t' or '\n' or '\r'))) throw new BusinessError(400, $"{label} phải có {min}–{max} ký tự hợp lệ."); return value; }
-    private static string Code(string? input) { var code = Text(input, 1, 80, "Mã").ToUpperInvariant(); if (code.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-' or '.'))) throw new BusinessError(400, "Mã chỉ gồm chữ, số, dấu chấm, gạch ngang hoặc gạch dưới."); return code; }
-    private void Audit(CurrentAccess a, string type, object id, string action, object detail) => db.AuditEntries.Add(new() { ActorId = a.UserId, EntityType = type, EntityId = id.ToString()!, Action = action, Detail = JsonSerializer.Serialize(detail) });
-    private async Task<T> Finish<T>(IDbContextTransaction tx, T result, CancellationToken ct) { await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return result; }
-    private static async Task<PageResult<T>> Page<T>(IQueryable<T> query, int page, int size, CancellationToken ct)
-    { page = Math.Clamp(page, 1, 100000); size = Math.Clamp(size, 1, 100); return new(await query.Skip((page - 1) * size).Take(size).ToArrayAsync(ct), await query.CountAsync(ct), page, size); }
-    private async Task UnitExists(string id, CancellationToken ct) { if (!await db.Units.AnyAsync(x => x.Id == id, ct)) throw new BusinessError(400, "Đơn vị không tồn tại."); }
-    private async Task<Room> RoomExists(Guid id, CancellationToken ct) => await db.Rooms.SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new BusinessError(404, "Không tìm thấy phòng.");
-    private async Task<Asset> AssetExists(Guid id, CancellationToken ct) => await db.Assets.SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new BusinessError(404, "Không tìm thấy tài sản.");
-    private IQueryable<Asset> AssetQuery(CurrentAccess a, string permission, ReportFilter filter)
-    {
-        var scope = Scope(a, permission); var query = db.Assets.AsNoTracking().Where(x => scope.AllUnits || scope.UnitIds.Contains(x.UnitId));
-        if (!string.IsNullOrEmpty(filter.UnitId)) query = query.Where(x => x.UnitId == filter.UnitId);
-        if (!string.IsNullOrEmpty(filter.Status)) query = query.Where(x => x.Status == filter.Status);
-        if (filter.RoomId is { } room) query = query.Where(x => x.RoomId == room);
-        if (!string.IsNullOrWhiteSpace(filter.Search)) { var term = filter.Search.Trim().ToUpperInvariant(); query = query.Where(x => x.Code.Contains(term) || EF.Functions.Collate(x.Name, SearchCollation).ToUpper().Contains(term)); }
-        return query;
-    }
     public async Task<Unit> SaveUnit(CurrentAccess a, string? id, UnitInput input, CancellationToken ct)
     {
         Global(a, id is null ? "units.create" : "units.update");

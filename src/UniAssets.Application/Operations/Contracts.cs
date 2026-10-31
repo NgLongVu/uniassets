@@ -89,6 +89,10 @@ public interface IOperations
     Task<Guid> Attach(CurrentAccess actor, Guid itemId, Guid version, string contentType, byte[] data, CancellationToken ct);
     Task<InventoryAttachment> Attachment(CurrentAccess actor, Guid id, CancellationToken ct);
     Task RemoveAttachment(CurrentAccess actor, Guid id, Guid version, CancellationToken ct);
+}
+
+public interface IReportOperations
+{
     Task<ReportSummary> Summary(CurrentAccess actor, ReportFilter filter, CancellationToken ct);
     Task<byte[]> Export(CurrentAccess actor, ReportFilter filter, CancellationToken ct);
 }

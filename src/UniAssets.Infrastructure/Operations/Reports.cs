@@ -10,7 +10,7 @@ using UniAssets.Domain.Operations;
 
 namespace UniAssets.Infrastructure.Operations;
 
-public sealed partial class OperationsService
+public sealed class ReportOperations(UniAssets.Infrastructure.Persistence.UniAssetsDbContext db, UniAssets.Application.Caching.IReadCache cache) : OperationModule(db, cache), IReportOperations
 {
     private IQueryable<RepairTicket> ReportTickets(CurrentAccess a,string permission,ReportFilter filter)
     {

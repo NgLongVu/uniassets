@@ -107,8 +107,5 @@ public sealed class OperationsController(IOperations service) : ControllerBase
     public async Task<IActionResult> Attachment(Guid id, CancellationToken ct) { var file = await service.Attachment(CurrentActor.Get(HttpContext), id, ct); return File(file.Content, file.ContentType, $"{file.Id}.{(file.ContentType == "image/png" ? "png" : "jpg")}"); }
     [HttpDelete("attachments/{id:guid}"), Authorize(Policy = "permission:inventories.record")]
     public async Task<IActionResult> RemoveAttachment(Guid id, Guid version, CancellationToken ct) { await service.RemoveAttachment(CurrentActor.Get(HttpContext), id, version, ct); return NoContent(); }
-    [HttpGet("reports/summary"), Authorize(Policy = "permission:reports.read")]
-    public async Task<IActionResult> Summary([FromQuery] ReportFilter filter, CancellationToken ct) => Ok(await service.Summary(CurrentActor.Get(HttpContext), filter, ct));
-    [HttpGet("reports/export"), Authorize(Policy = "permission:reports.export")]
-    public async Task<IActionResult> Export([FromQuery] ReportFilter filter, CancellationToken ct) => File(await service.Export(CurrentActor.Get(HttpContext), filter, ct), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "UniAssets.xlsx");
+
 }

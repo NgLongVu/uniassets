@@ -5,9 +5,9 @@ using UniAssets.Application.Caching;
 
 namespace UniAssets.Infrastructure.Operations;
 
-public sealed partial class OperationsService
+public abstract partial class OperationModule
 {
-    private async Task<T> CachedRead<T>(CurrentAccess actor, string permission, string kind, object filter,
+    protected async Task<T> CachedRead<T>(CurrentAccess actor, string permission, string kind, object filter,
         TimeSpan ttl, Func<Task<T>> load, CancellationToken ct) where T : class
     {
         if (!actor.HasPermission(permission)) throw new UniAssets.Application.BusinessError(403, "Chưa có quyền xem dữ liệu.");

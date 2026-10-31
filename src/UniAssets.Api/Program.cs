@@ -30,6 +30,7 @@ builder.Services.AddDbContext<UniAssetsDbContext>(options => { DatabaseProvider.
 builder.Services.AddScoped<IAccessService, AccessService>();
 builder.Services.AddScoped<IUserAdministration, UserAdministration>();
 builder.Services.AddScoped<UniAssets.Application.Operations.IOperations, UniAssets.Infrastructure.Operations.OperationsService>();
+builder.Services.AddScoped<UniAssets.Application.Operations.IReportOperations, UniAssets.Infrastructure.Operations.ReportOperations>();
 var redisOptions = builder.Configuration.GetSection("Redis").Get<UniAssets.Infrastructure.Caching.RedisCacheOptions>() ?? new();
 if (builder.Configuration["Redis:Namespace"] is null) redisOptions.Namespace = "uniassets:" + builder.Environment.EnvironmentName;
 var sqlIdentity = new SqlConnectionStringBuilder(connection);

@@ -5,11 +5,11 @@ using UniAssets.Application;
 
 namespace UniAssets.Infrastructure.Operations;
 
-public sealed partial class OperationsService
+public abstract partial class OperationModule
 {
     // Structure changes take the exclusive gate. Routine writes share the gate,
     // then take only their affected asset/room/document locks in a stable order.
-    private async Task<IDbContextTransaction> Begin(CancellationToken ct, Func<Task<string[]>>? resolve = null)
+    protected async Task<IDbContextTransaction> Begin(CancellationToken ct, Func<Task<string[]>>? resolve = null)
     {
         var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         try
@@ -29,7 +29,7 @@ public sealed partial class OperationsService
         catch { await tx.DisposeAsync(); throw; }
     }
 
-    private Task Lock(string key, string mode, CancellationToken ct)
+    protected Task Lock(string key, string mode, CancellationToken ct)
     {
         var resource = "UniAssets:" + key;
         return db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -38,19 +38,19 @@ public sealed partial class OperationsService
             IF @result < 0 THROW 51001, 'Khong lay duoc khoa giao dich.', 1;
             """, ct);
     }
-    private static string[] NormalizeLocks(IEnumerable<string> keys) => keys.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-    private static string RoomKey(Guid id) => "room:" + id.ToString("N");
-    private static string AssetKey(Guid id) => "asset:" + id.ToString("N");
-    private static void AddRoom(List<string> keys, Guid? id) { if (id is { } value) keys.Add(RoomKey(value)); }
-    private static Task<string[]> NewAssetLocks(string code, Guid? request = null) => Task.FromResult(
+    protected static string[] NormalizeLocks(IEnumerable<string> keys) => keys.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+    protected static string RoomKey(Guid id) => "room:" + id.ToString("N");
+    protected static string AssetKey(Guid id) => "asset:" + id.ToString("N");
+    protected static void AddRoom(List<string> keys, Guid? id) { if (id is { } value) keys.Add(RoomKey(value)); }
+    protected static Task<string[]> NewAssetLocks(string code, Guid? request = null) => Task.FromResult(
         request is { } id ? new[] { "asset-code:" + Code(code), "intake:" + id.ToString("N") } : ["asset-code:" + Code(code)]);
 
-    private async Task<string[]> AssetLocks(Guid id, CancellationToken ct)
+    protected async Task<string[]> AssetLocks(Guid id, CancellationToken ct)
     {
         var room = await db.Assets.AsNoTracking().Where(x => x.Id == id).Select(x => x.RoomId).SingleOrDefaultAsync(ct);
         var keys = new List<string> { AssetKey(id) }; AddRoom(keys, room); return keys.ToArray();
     }
-    private async Task<string[]> TransferLocks(Guid? id, Guid? assetId, Guid? destination, CancellationToken ct)
+    protected async Task<string[]> TransferLocks(Guid? id, Guid? assetId, Guid? destination, CancellationToken ct)
     {
         var keys = new List<string>();
         if (id is { } value)
@@ -62,7 +62,7 @@ public sealed partial class OperationsService
         if (assetId is { } asset) keys.AddRange(await AssetLocks(asset, ct));
         AddRoom(keys, destination); return keys.ToArray();
     }
-    private async Task<string[]> TicketLocks(Guid? id, Guid? assetId, Guid? roomId, CancellationToken ct)
+    protected async Task<string[]> TicketLocks(Guid? id, Guid? assetId, Guid? roomId, CancellationToken ct)
     {
         var keys = new List<string>();
         if (id is { } value)
@@ -74,7 +74,7 @@ public sealed partial class OperationsService
         if (assetId is { } asset) keys.AddRange(await AssetLocks(asset, ct));
         AddRoom(keys, roomId); return keys.ToArray();
     }
-    private async Task<string[]> InventoryLocks(Guid? id, Guid? room, CancellationToken ct)
+    protected async Task<string[]> InventoryLocks(Guid? id, Guid? room, CancellationToken ct)
     {
         var keys = new List<string>();
         if (id is { } value)
@@ -85,13 +85,13 @@ public sealed partial class OperationsService
         }
         AddRoom(keys, room); return keys.ToArray();
     }
-    private async Task<string[]> ItemLocks(Guid id, CancellationToken ct)
+    protected async Task<string[]> ItemLocks(Guid id, CancellationToken ct)
     {
         var inventory = await db.InventoryItems.AsNoTracking().Where(x => x.Id == id).Select(x => (Guid?)x.InventoryId).SingleOrDefaultAsync(ct)
             ?? throw new BusinessError(404, "Không tìm thấy dòng kiểm kê.");
         return await InventoryLocks(inventory, null, ct);
     }
-    private async Task<string[]> AttachmentLocks(Guid id, CancellationToken ct)
+    protected async Task<string[]> AttachmentLocks(Guid id, CancellationToken ct)
     {
         var item = await db.InventoryAttachments.AsNoTracking().Where(x => x.Id == id).Select(x => (Guid?)x.ItemId).SingleOrDefaultAsync(ct)
             ?? throw new BusinessError(404, "Không tìm thấy ảnh.");

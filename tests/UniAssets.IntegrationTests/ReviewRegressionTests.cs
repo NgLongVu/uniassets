@@ -66,7 +66,7 @@ public sealed partial class AuthenticationTests
         DatabaseProvider.Configure(options, fixture.Connection, "SqlServer"); options.AddInterceptors(interceptor);
         await using var db = new UniAssetsDbContext(options.Options);
         await using var scope = fixture.Factory.Services.CreateAsyncScope();
-        var service = new OperationsService(db, scope.ServiceProvider.GetRequiredService<RedisReadCache>());
+        var service = new ReportOperations(db, scope.ServiceProvider.GetRequiredService<RedisReadCache>());
         var actor = new CurrentAccess(Guid.NewGuid().ToString(), "", "", Guid.NewGuid(), [], [new("reports.export", false, [own.Unit.Id])]);
         var bytes = await service.Export(actor, new ReportFilter(own.Unit.Id), default);
         Assert.True(interceptor.Fired);
