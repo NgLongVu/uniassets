@@ -34,6 +34,6 @@ description: "Build or review ASP.NET Core APIs for UniAssets using policy autho
 
 ## Xác minh
 
-- Unit test cho chuyển trạng thái và quyết định quyền; integration test API với PostgreSQL thật hoặc DB test cô lập.
-- Kiểm tra gọi trực tiếp API ngoài quyền, tài khoản nhiều vai trò, phiên bị thu hồi, rollback và cập nhật đồng thời. Mock không chứng minh được khóa/constraint PostgreSQL.
+- Unit test cho chuyển trạng thái và quyết định quyền; integration test API với SQL Server thật hoặc DB test cô lập.
+- Kiểm tra gọi trực tiếp API ngoài quyền, tài khoản nhiều vai trò, phiên bị thu hồi, rollback và cập nhật đồng thời. Mock không chứng minh được khóa/constraint SQL Server.
 - Chạy build và test phù hợp. Báo rõ phần nào chưa chạy vì thiếu dịch vụ; không gọi kiểm tra cú pháp là kiểm thử nghiệp vụ.

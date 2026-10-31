@@ -24,7 +24,8 @@ Kế hoạch áp dụng stack và triển khai từng chức năng: [03-ke-hoach
 | [uniassets-domain](skills/uniassets-domain/SKILL.md) | Phân quyền, tài sản, bàn giao, sửa chữa, kiểm kê, báo cáo và kế hoạch chuyển đổi | Nghiệp vụ dự án + tổng hợp kiểm thử |
 | [dotnet-api](skills/dotnet-api/SKILL.md) | API, xác thực, application service, transaction | awesome-cursorrules, đã bỏ phụ thuộc ABP |
 | [angular-app](skills/angular-app/SKILL.md) | Component, form, routing, HTTP, state | Cả hai repo |
-| [postgresql-data](skills/postgresql-data/SKILL.md) | Schema, EF Core/Npgsql, migration, truy vấn, cạnh tranh cập nhật | awesome-cursorrules + điều chỉnh PostgreSQL |
+| [sqlserver-data](skills/sqlserver-data/SKILL.md) | EF Core SQL Server, migration, giao dịch và cạnh tranh | Điều chỉnh cho stack hiện hành |
+| [postgresql-data](skills/postgresql-data/SKILL.md) | Chỉ nguồn PostgreSQL cũ/phục hồi | Lưu trữ |
 | [redis-cache](skills/redis-cache/SKILL.md) | Cache, invalidation, lỗi Redis, rate limit | Bổ sung cho stack; không phải skill Redis chép từ hai repo |
 | [admin-ui-ux](skills/admin-ui-ux/SKILL.md) | Dashboard, bảng dữ liệu, biểu mẫu, responsive, accessibility | ui-ux-pro-max-skill |
 | [supabase-studio-ui](skills/supabase-studio-ui/SKILL.md) | Thiết kế lại UI quản trị: layout, bảng, panel chi tiết, form chưa lưu và lỗi tải/lưu | Supabase Studio, chuyển thể sang Angular |
@@ -38,7 +39,7 @@ Ví dụ prompt, tính đường dẫn từ thư mục gốc dự án:
 ```text
 Đọc Repoagentai/skills/uniassets-domain/SKILL.md,
 Repoagentai/skills/dotnet-api/SKILL.md và
-Repoagentai/skills/postgresql-data/SKILL.md.
+Repoagentai/skills/sqlserver-data/SKILL.md.
 Triển khai API bàn giao bằng ASP.NET Core + PostgreSQL;
 áp dụng kiểm tra quyền theo đơn vị và kiểm thử xác nhận/hủy đồng thời.
 ```

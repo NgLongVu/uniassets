@@ -1,9 +1,11 @@
 ---
 name: postgresql-data
-description: "Design or migrate UniAssets PostgreSQL schemas and EF Core/Npgsql persistence with scoped queries, constraints, transactions and concurrency control. Use for SQL, migrations and data access changes."
+description: "Design or migrate UniAssets PostgreSQL schemas and EF Core/Npgsql persistence with scoped queries, constraints, transactions and concurrency control. Use only for archived PostgreSQL source inspection and migration recovery; current persistence uses sqlserver-data."
 ---
 
-# PostgreSQL — rút gọn
+# PostgreSQL — chỉ dùng cho nguồn lưu trữ
+
+Dự án hiện dùng SQL Server. Với code/schema mới, đọc [sqlserver-data](../sqlserver-data/SKILL.md). Các hướng dẫn bên dưới chỉ áp dụng khi xử lý nguồn PostgreSQL cũ.
 
 ## Schema và migration
 

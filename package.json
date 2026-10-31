@@ -1,27 +1,14 @@
 {
-    "name": "uniassets",
-    "version": "2.0.0",
-    "private": true,
-    "description": "Hệ thống quản lý cơ sở vật chất và thiết bị trường đại học",
-    "scripts": {
-        "start": "node backend/server.cjs",
-        "test": "node --test backend/tests/system.test.cjs && node backend/tests/sqlserver.integration.cjs && node backend/tests/sqlserver-browser.integration.cjs && node backend/tests/ssms-connection.integration.cjs && node backend/tests/inventory-attachments.integration.cjs && node backend/tests/reports.integration.cjs",
-        "seed": "node backend/seed.cjs",
-        "init-admin": "node backend/init-admin.cjs",
-        "check": "node --check frontend/app.js && node --check frontend/inventory-attachments.js && node --check backend/server.cjs && node --check backend/src/api.cjs && node --check backend/src/sqlserver.cjs && node --check backend/src/services/inventoryAttachmentService.cjs && node --check backend/src/services/inventoryService.cjs",
-        "db:check": "node backend/scripts/check-db.cjs",
-        "db:migrate": "node backend/scripts/migrate-inventory-attachments.cjs",
-        "test:attachments": "node backend/tests/inventory-attachments.integration.cjs",
-        "test:reports": "node backend/tests/reports.integration.cjs"
-    },
-    "overrides": {
-        "exceljs": { "uuid": "^11.1.1" }
-    },
-    "dependencies": {
-        "dotenv": "^18.0.8",
-        "exceljs": "^4.4.0",
-        "msnodesqlv8": "^5.6.0",
-        "mssql": "^12.7.10",
-        "sharp": "^0.35.5"
-    }
+  "name": "uniassets",
+  "version": "3.0.0",
+  "private": true,
+  "description": "UniAssets .NET / Angular / SQL Server / Redis",
+  "scripts": {
+    "start": "pwsh -NoProfile -File tools/start-development.ps1",
+    "test": "pwsh -NoProfile -File tools/test-dotnet.ps1",
+    "seed": "node tools/seed-development-data.cjs",
+    "db:migrate": "pwsh -NoProfile -File tools/manage-db.ps1 -Action migrate",
+    "db:backup": "pwsh -NoProfile -File tools/backup-sqlserver.ps1 -VerifyRestore",
+    "build": "dotnet build UniAssets.sln && npm --prefix web run build"
+  }
 }

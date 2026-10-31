@@ -1,6 +1,6 @@
 ---
 name: uniassets-domain
-description: "Implement or review UniAssets authorization and asset, transfer, repair, inventory and reporting workflows, including migration to .NET, Angular, PostgreSQL and Redis. Use for business logic and cross-module changes."
+description: "Implement or review UniAssets authorization and asset, transfer, repair, inventory and reporting workflows, including migration to .NET, Angular, SQL Server and Redis. Use for business logic and cross-module changes."
 ---
 
 # UniAssets — quy tắc nghiệp vụ và kiểm thử
@@ -43,13 +43,13 @@ Nội dung đặc thù được tổng hợp từ yêu cầu và review dự án
 | Sửa role/khóa user rồi request tiếp theo, cache còn dữ liệu | Quyền mới áp dụng, không dùng cache để vượt quyền |
 | Cùng filter cho summary, danh sách và export | Tổng, scope và bản ghi đối chiếu được |
 
-Chọn test liên quan tác động thực tế; dùng PostgreSQL/Redis test riêng cho race, transaction và cache, không chạm dữ liệu thật. Giữ một số E2E API thật cho đăng nhập → thao tác → tải lại → kiểm tra dữ liệu lưu.
+Chọn test liên quan tác động thực tế; dùng SQL Server/Redis test riêng cho race, transaction và cache, không chạm dữ liệu thật. Giữ một số E2E API thật cho đăng nhập → thao tác → tải lại → kiểm tra dữ liệu lưu.
 
 ## Khi chuyển stack
 
 1. Lập mapping bảng/ID, role-permission-scope và contract API; phân loại hành vi cần giữ và lỗi cần sửa.
-2. Xây ASP.NET Core + PostgreSQL từ xác thực/cơ cấu đến từng module, có kiểm thử scope/trạng thái và transaction trước nối UI.
+2. Xây ASP.NET Core + SQL Server từ xác thực/cơ cấu đến từng module, có kiểm thử scope/trạng thái và transaction trước nối UI.
 3. Chuyển Angular theo feature, kết nối API thật; không dùng dữ liệu mock/localStorage làm nguồn tài khoản, quyền hoặc nghiệp vụ.
 4. Thêm Redis cho truy vấn đã đo; không phụ thuộc Redis để bảo đảm chốt/bàn giao đúng.
 5. Diễn tập import trên bản sao, đối chiếu số bản ghi, FK, trạng thái, tổng tiền, ảnh và quyền. Giữ hash hiện có nếu có cơ chế verifier chuyển tiếp an toàn hoặc dùng reset flow; không lấy mật khẩu thuần làm dữ liệu chuyển đổi.
-6. Cutover có backup/khả năng phục hồi; không dual-write tự phát và không thay DB thật khi chưa có yêu cầu triển khai. Chuyển sang PostgreSQL đồng nghĩa thiết kế mới không cần Object Explorer SSMS để cấp quyền dữ liệu.
+6. Cutover có backup/khả năng phục hồi; không dual-write tự phát và không thay DB thật khi chưa có yêu cầu triển khai. Ứng dụng kết nối SQL Server độc lập với cửa sổ SSMS; SSMS chỉ là công cụ quản trị.

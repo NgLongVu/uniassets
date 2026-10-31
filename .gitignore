@@ -35,3 +35,13 @@ __pycache__/
 *.log
 .vs/
 coverage/
+
+# Archived runtime data remains private
+legacy/backend/data/
+legacy/backend/storage/
+*.db
+*.db-*
+*.sqlite*
+*.mdf
+*.ldf
+*.ndf
