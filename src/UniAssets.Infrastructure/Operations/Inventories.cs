@@ -7,7 +7,7 @@ using UniAssets.Domain.Operations;
 
 namespace UniAssets.Infrastructure.Operations;
 
-public sealed partial class OperationsService
+public sealed class InventoryOperations(UniAssets.Infrastructure.Persistence.UniAssetsDbContext db, UniAssets.Application.Caching.IReadCache cache) : OperationModule(db, cache), IInventoryOperations
 {
     public Task<PageResult<InventoryRow>> Inventories(CurrentAccess a,int page,int size,CancellationToken ct)
     {var scope=Scope(a,"inventories.read");return Page(db.Inventories.AsNoTracking().Where(x=>scope.AllUnits||scope.UnitIds.Contains(x.UnitId)).OrderByDescending(x=>x.CreatedAt)
