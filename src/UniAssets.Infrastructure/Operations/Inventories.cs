@@ -69,6 +69,7 @@ public sealed partial class OperationsService
     {
         await using var tx=await Begin(ct);var inv=await InventoryExists(a,id,"inventories.update",ct);Version(inv,input.Version);Open(inv);InventoryScope(a,inv,"inventories.update");
         var assets=await db.Assets.Where(x=>x.RoomId==inv.RoomId&&inv.UnitIds.Contains(x.UnitId)).ToArrayAsync(ct);
+        if(assets.Length>1000)throw new BusinessError(400,"Đợt kiểm kê vượt 1.000 tài sản. Hãy chia theo đơn vị nhỏ hơn; kết quả cũ được giữ nguyên.");
         await NoOverlap(assets.Select(x=>x.Id).ToArray(),id,ct);
         var items=await db.InventoryItems.Where(x=>x.InventoryId==id).ToArrayAsync(ct);var ids=assets.Select(x=>x.Id).ToHashSet();
         foreach(var item in items){var active=ids.Contains(item.AssetId);if(item.IsActive!=active)Audit(a,"Inventory",id,"archive_line",new{item.Id,previous=item.IsActive,next=active});item.IsActive=active;}
