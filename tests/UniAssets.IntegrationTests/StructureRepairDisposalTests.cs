@@ -41,6 +41,16 @@ public sealed partial class AuthenticationTests
         await Posted<Transfer>(admin, $"transfers/{transfer.Id}/confirm", new VersionInput(transfer.Version));
         var scopedContents = (await centerOnly.GetFromJsonAsync<RoomContents>($"/api/v1/rooms/{room.Id}/contents"))!;
         Assert.DoesNotContain(scopedContents.Assets.Items, x => x.Id == foreignAsset.Id);
+        var tree = (await centerOnly.GetFromJsonAsync<StructureUnit[]>("/api/v1/structure/tree"))!;
+        Assert.Contains(tree, x => x.Id == own.Unit.Id && x.IsContext && x.SubtreeRooms == 1);
+        Assert.Contains(tree, x => x.Id == center.Id && !x.IsContext && x.DirectRooms == 1);
+        Assert.DoesNotContain(tree, x => x.Id == other.Unit.Id);
+        var directory = (await centerOnly.GetFromJsonAsync<PageResult<RoomDirectoryRow>>("/api/v1/structure/rooms?unitId=" + center.Id))!;
+        var row = Assert.Single(directory.Items);
+        Assert.Equal(person.FullName, row.ResponsiblePerson!.FullName);
+        Assert.Equal(1, row.AssetCount);
+        var restrictedDirectory = (await outside.GetFromJsonAsync<PageResult<RoomDirectoryRow>>("/api/v1/structure/rooms?includeDescendants=true&unitId=" + own.Unit.Id))!;
+        Assert.Empty(restrictedDirectory.Items);
     }
 
     [Fact]

@@ -51,3 +51,5 @@ public sealed record BuildingInput([Required, MaxLength(80)] string Code, [Requi
 public sealed record StaffInput([Required, MaxLength(80)] string Code, [Required, StringLength(150, MinimumLength = 2)] string FullName, [Required] string UnitId, [Required, StringLength(150, MinimumLength = 2)] string JobTitle, string? UserId, Guid Version);
 public sealed record RoomContact(string Code, string FullName, string JobTitle, string? Email);
 public sealed record RoomContents(Room Room, RoomContact? ResponsiblePerson, bool CanViewAssets, PageResult<AssetRow> Assets);
+public sealed record StructureUnit(string Id, string Name, string Type, string? ParentId, Guid Version, bool IsContext, int DirectRooms, int SubtreeRooms);
+public sealed record RoomDirectoryRow(Room Room, RoomContact? ResponsiblePerson, int? AssetCount);

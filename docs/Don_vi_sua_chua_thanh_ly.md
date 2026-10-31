@@ -4,6 +4,8 @@
 
 - Có các loại đơn vị: trường, khoa, bộ môn, trung tâm trực thuộc khoa, phòng ban và nhóm. Trung tâm phải có khoa làm cha; phòng ban có đơn vị cấp trên. Không đổi loại một khoa còn trung tâm trực thuộc thành loại khác.
 - Chọn khoa trong Đơn vị & phòng để xem phòng của khoa và các bộ môn/trung tâm bên dưới. Backend vẫn lọc phạm vi được xem trước khi phân trang. Những màn hình khác giữ bộ lọc đơn vị chính xác mặc định.
+- Cây có nút mở/thu gọn từng cấp và tải phòng trực thuộc khi mở nhánh. Mỗi phòng hiện người phụ trách và số thiết bị được phép xem; nhấp phòng để mở chi tiết. Bảng phòng có cột riêng cho người chịu trách nhiệm và thiết bị. Các nút Thêm trung tâm/Thêm phòng ban điền trước loại đơn vị.
+- API `GET /api/v1/structure/tree` bổ sung tổ tiên để thể hiện đường dẫn cho người dùng phạm vi hẹp; tổ tiên chỉ là ngữ cảnh, không cấp thêm quyền và không lộ số phòng ngoài phạm vi. `GET /api/v1/structure/rooms` phân trang phòng cùng người phụ trách và số thiết bị theo quyền riêng của người xem; số thiết bị trả về null nếu không có quyền đọc tài sản.
 - Form phòng có bộ lọc khoa/khối quản lý, sau đó chọn đơn vị phụ trách với đường dẫn phân cấp. Thay đơn vị sẽ xóa lựa chọn người phụ trách cũ để tránh lưu nhầm người của đơn vị khác.
 - Mỗi phòng có thể gắn một người phụ trách: mã nhân sự, họ tên, chức trách và tài khoản liên hệ nếu đã liên kết. Nếu chưa phân công, giao diện ghi rõ. Người phụ trách phòng khác kỹ thuật viên xử lý phiếu sửa chữa.
 - Nút **Xem thiết bị / phụ trách** đọc danh sách tài sản hiện có trong phòng và thông tin người phụ trách. Quyền đọc phòng không tự cấp quyền đọc tài sản của đơn vị khác đang đặt chung phòng. Bố trí thiết bị vẫn qua phiếu bàn giao và xác nhận, không sửa vị trí trực tiếp.

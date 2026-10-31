@@ -68,6 +68,8 @@ public interface IRepairOperations
 
 public interface IStructureOperations
 {
+    Task<StructureUnit[]> Tree(CurrentAccess actor, CancellationToken ct);
+    Task<PageResult<RoomDirectoryRow>> Directory(CurrentAccess actor, ReportFilter filter, int page, int size, CancellationToken ct);
     Task<RoomContents> RoomContents(CurrentAccess actor, Guid id, int page, int size, CancellationToken ct);
     Task<Building[]> Buildings(CurrentAccess actor, CancellationToken ct);
     Task<StaffMember[]> Staff(CurrentAccess actor, CancellationToken ct);

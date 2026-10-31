@@ -87,8 +87,12 @@ module.exports = async function structureDisposalFlow(page, images, token) {
     version: zero,
   });
   await post('transfers/' + transfer.id + '/confirm', { version: transfer.version }, 200);
-  await page.locator('.unit-tree button').filter({ hasText: faculty.name }).click();
+  await page.locator('.org-unit-select').filter({ hasText: faculty.name }).click();
+  await page.getByRole('button', { name: 'Mở rộng Trung tâm thực hành ' + suffix, exact: true }).click();
+  await expect(page.locator('.org-tree')).toContainText(person.fullName);
   const roomRow = page.getByRole('row').filter({ hasText: room.code });
+  await expect(roomRow).toContainText(person.fullName);
+  await expect(roomRow.locator('.room-device-count')).toHaveText('1');
   await roomRow.getByRole('button', { name: 'Xem thiết bị / phụ trách', exact: true }).click();
   const details = page.getByRole('dialog', { name: 'Phòng và thiết bị', exact: true });
   await expect(details).toContainText(person.fullName);

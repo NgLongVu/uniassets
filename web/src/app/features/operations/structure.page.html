@@ -27,40 +27,27 @@
     <section class="panel">
       <div class="toolbar">
         <h2>Cơ cấu đơn vị</h2>
-        @if (auth.has('units.create')) {
+        @if (globalUnitPermission('units.create')) {
           <button class="primary" (click)="editUnit(null)" [disabled]="busy() || loading()">
             Thêm đơn vị
           </button>
         }
       </div>
       <button class="unit-all" (click)="selectUnit('')">Tất cả phòng</button>
-      <ul class="unit-tree" [hidden]="loading() || failedLoad()">
-        @for (entry of treeUnits(); track entry.unit.id) {
-          <li [style.margin-left.px]="entry.depth * 14">
-            <button
-              [class.active]="selectedUnit() === entry.unit.id"
-              (click)="selectUnit(entry.unit.id)"
-            >
-              <strong>{{ entry.unit.name }}</strong
-              ><small class="cell-subtitle"
-                >{{ entry.unit.id }} · {{ unitType(entry.unit.type) }}</small
-              >
-            </button>
-            <div class="row-actions">
-              @if (auth.has('units.update')) {
-                <button (click)="editUnit(entry.unit)" [disabled]="busy() || loading()">Sửa</button>
-              }
-              @if (auth.has('units.delete')) {
-                <button (click)="remove('units', entry.unit)" [disabled]="busy() || loading()">
-                  Xóa
-                </button>
-              }
-            </div>
-          </li>
-        } @empty {
-          <li>Chưa có đơn vị được phép xem.</li>
+      <div class="unit-create-actions">
+        @if (globalUnitPermission('units.create')) {
+          <button (click)="addUnit('center')" [disabled]="busy() || loading()">Thêm trung tâm</button>
+          <button (click)="addUnit('office')" [disabled]="busy() || loading()">Thêm phòng ban</button>
         }
-      </ul>
+      </div>
+      <p class="room-guidance">Mở dấu + để xem bộ môn, trung tâm và các phòng trực thuộc. Nhấp tên phòng để xem thiết bị và người chịu trách nhiệm.</p>
+      <app-structure-tree [units]="units()" [selectedId]="selectedUnit()" [disabled]="busy() || loading()" (unitSelected)="selectUnit($event)" (roomSelected)="viewingRoom.set($event)" />
+      @if (selectedOrgUnit(); as unit) {
+        <div class="selected-unit-actions">
+          @if (globalUnitPermission('units.update') && !unit.isContext) { <button (click)="editUnit(unit)" [disabled]="busy() || loading()">Sửa đơn vị đang chọn</button> }
+          @if (globalUnitPermission('units.delete') && !unit.isContext) { <button (click)="remove('units',unit)" [disabled]="busy() || loading()">Xóa đơn vị đang chọn</button> }
+        </div>
+      }
     </section>
     <section class="panel">
       <div class="toolbar">
@@ -92,6 +79,8 @@
             <tr>
               <th>Phòng</th>
               <th>Đơn vị phụ trách</th>
+              <th>Người chịu trách nhiệm</th>
+              <th>Thiết bị</th>
               <th>Thao tác</th>
             </tr>
           </thead>
@@ -103,9 +92,18 @@
                   ><small>{{ room.code }}</small>
                 </td>
                 <td>
-                  {{ unitPath(room.unitId) }}<small>{{ buildingName(room.buildingId) }}</small
+                  <span class="room-path">{{ unitPath(room.unitId) }}</span><small>{{ buildingName(room.buildingId) }}</small
                   ><small>{{ roomKind(room.kind) }} · Tối đa {{ room.capacity }} tài sản</small
-                  ><small>Người phụ trách: {{ staffName(room.responsibleStaffId) }}</small>
+                  >
+                </td>
+                <td>
+                  @if (room.responsiblePerson; as person) {
+                    <strong>{{ person.fullName }}</strong><small>{{ person.code }} · {{ person.jobTitle }}</small>
+                    @if (person.email) { <a class="responsible-contact" [href]="'mailto:' + person.email">{{ person.email }}</a> }
+                  } @else { <span class="muted">Chưa phân công</span> }
+                </td>
+                <td>
+                  <span class="room-device-count">{{ room.assetCount ?? '—' }}</span><small>thiết bị được xem</small>
                 </td>
                 <td>
                   <div class="row-actions">
@@ -123,7 +121,7 @@
               </tr>
             } @empty {
               <tr>
-                <td colspan="3" class="empty-state">Chưa có phòng trong đơn vị này.</td>
+                <td colspan="5" class="empty-state">Chưa có phòng trong đơn vị này.</td>
               </tr>
             }
           </tbody>
@@ -181,7 +179,10 @@
             }
           }
         </select></label
-      ><button [disabled]="busy() || unitForm.invalid || !unitForm.dirty">Lưu đơn vị</button
+      >
+      @if (unitForm.controls.type.value === 'center') { <p class="room-guidance">Trung tâm trực thuộc một khoa. Chọn khoa tại Đơn vị cha.</p> }
+      @if (unitForm.controls.type.value === 'office') { <p class="room-guidance">Phòng ban là đơn vị quản lý. Thêm các phòng sử dụng thiết bị bên trong đơn vị này.</p> }
+      <button [disabled]="busy() || unitForm.invalid || !unitForm.dirty || ((unitForm.controls.type.value === 'center' || unitForm.controls.type.value === 'office') && !unitForm.controls.parentId.value)">Lưu đơn vị</button
       ><button type="button" (click)="sheet.requestClose()" [disabled]="busy() || loading()">
         Đóng
       </button>
@@ -205,15 +206,13 @@
         >Tên phòng<input aria-label="Tên phòng" formControlName="name" maxlength="200" /></label
       ><label
         >Khoa / khối quản lý<select aria-label="Khoa / khối quản lý" [formControl]="roomFaculty" (change)="selectRoomFaculty()">
-          <option value="">Tất cả cấp quản lý</option>
-          @for (unit of units(); track unit.id) {
-            @if (unit.type === 'faculty' || unit.type === 'office' || unit.type === 'school') {
+          <option value="">Bước 1: Chọn khoa / phòng ban</option>
+          @for (unit of roomRoots(); track unit.id) {
               <option [value]="unit.id">{{ unit.name }}</option>
-            }
           }
         </select></label><label
         >Đơn vị phụ trách<select aria-label="Đơn vị phụ trách" formControlName="unitId" (change)="clearRoomStaff()">
-          <option value="">Chọn đơn vị</option>
+          <option value="">Bước 2: Chọn bộ môn / trung tâm / đơn vị</option>
           @for (entry of roomUnitOptions(); track entry.unit.id) {
             <option [value]="entry.unit.id">{{ unitType(entry.unit.type) }} · {{ unitPath(entry.unit.id) }}</option>
           }
@@ -249,7 +248,8 @@
           }
         </select></label
       >
-      <button [disabled]="busy() || roomForm.invalid || !roomForm.dirty">Lưu phòng</button
+      <p class="room-guidance">Người phụ trách được chọn từ nhân sự của đơn vị quản lý phòng. Sau khi tạo phòng, dùng Bàn giao để đưa thiết bị vào phòng.</p>
+      <button [disabled]="busy() || roomForm.invalid || roomFaculty.invalid || !roomForm.dirty">Lưu phòng</button
       ><button type="button" (click)="sheet.requestClose()" [disabled]="busy() || loading()">
         Đóng
       </button>

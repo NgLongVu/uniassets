@@ -3,6 +3,7 @@ import { FieldFeedback } from '../../shared/field-feedback';
 import { SidePanel } from '../../shared/side-panel';
 import { Component, OnInit, signal } from '@angular/core';
 import { RoomContents } from './room-contents';
+import { StructureTree } from './structure-tree';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { OperationState } from '../../shared/operation-state';
 import {
@@ -12,16 +13,40 @@ import {
   Room,
   Building,
   StaffMember,
+  RoomDirectoryRow,
 } from './operations.api';
 
 @Component({
   selector: 'app-structure-page',
-  imports: [FieldFeedback, SidePanel, OperationState, ReactiveFormsModule, RoomContents],
+  imports: [FieldFeedback, SidePanel, OperationState, ReactiveFormsModule, RoomContents, StructureTree],
   templateUrl: './structure.page.html',
+  styleUrl: './structure.page.scss',
 })
 export class StructurePage extends OperationPage implements OnInit {
   readonly viewingRoom = signal<Room | null>(null);
-  readonly roomFaculty = new FormControl('', { nonNullable: true });
+  readonly roomFaculty = new FormControl('', { nonNullable: true, validators: Validators.required });
+  selectedOrgUnit() { return this.units().find(x => x.id === this.selectedUnit()); }
+  globalUnitPermission(permission: string) { return this.auth.actor()?.permissions.some(x => x.permission === permission && x.allUnits) ?? false; }
+  roomRoots() {
+    return this.units().filter(x => ['school','faculty','office'].includes(x.type) || x.type === 'department' && /^Phòng\s/i.test(x.name));
+  }
+  private roomRoot(id: string) {
+    const seen = new Set<string>();
+    while (id && !seen.has(id)) {
+      seen.add(id);
+      const unit = this.units().find(x => x.id === id);
+      if (!unit) return '';
+      if (this.roomRoots().some(x => x.id === id)) return id;
+      id = unit.parentId ?? '';
+    }
+    return '';
+  }
+  addUnit(type: 'center' | 'office') {
+    this.editUnit(null);
+    const root = this.roomRoot(this.selectedUnit());
+    const faculty = this.units().find(x => x.id === root && x.type === 'faculty');
+    this.unitForm.patchValue({type,parentId:type === 'center' ? faculty?.id ?? '' : this.selectedUnit() || 'TRUONG'});
+  }
   unitPath(id: string): string {
     const names: string[] = [];
     const seen = new Set<string>();
@@ -37,7 +62,7 @@ export class StructurePage extends OperationPage implements OnInit {
   roomUnitOptions() {
     const root = this.roomFaculty.value;
     return this.treeUnits().filter(entry => {
-      if (!root) return true;
+      if (!root || entry.unit.isContext) return false;
       let unit: OrgUnit | undefined = entry.unit;
       const seen = new Set<string>();
       while (unit && !seen.has(unit.id)) {
@@ -241,12 +266,12 @@ export class StructurePage extends OperationPage implements OnInit {
     this.failedLoad.set(false);
     this.error.set('');
     try {
-      await this.references();
+      this.units.set(await this.api.get<OrgUnit[]>('structure/tree'));
       this.buildings.set(await this.api.get<Building[]>('buildings'));
       this.staff.set(await this.api.get<StaffMember[]>('staff'));
-      const data = await this.api.get<Page<Room>>('rooms', params);
+      const data = await this.api.get<Page<RoomDirectoryRow>>('structure/rooms', params);
       if (request !== this.roomRequest) return;
-      this.rooms.set(data.items);
+      this.rooms.set(data.items.map(row => ({...row.room,responsiblePerson:row.responsiblePerson,assetCount:row.assetCount})));
       this.roomTotal.set(data.total);
     } catch (e) {
       if (request === this.roomRequest) {
@@ -268,7 +293,7 @@ export class StructurePage extends OperationPage implements OnInit {
     this.unitOpen.set(true);
   }
   editRoom(room: Room | null) {
-    this.roomFaculty.setValue('');
+    this.roomFaculty.setValue(this.roomRoot(room?.unitId ?? this.selectedUnit()));
     this.roomEdit.set(room);
     this.roomForm.reset({
       buildingId: room?.buildingId ?? '',
@@ -277,7 +302,7 @@ export class StructurePage extends OperationPage implements OnInit {
       capacity: room?.capacity ?? 150,
       code: room?.code ?? '',
       name: room?.name ?? '',
-      unitId: room?.unitId ?? this.selectedUnit(),
+      unitId: room?.unitId ?? (this.selectedOrgUnit()?.isContext ? '' : this.selectedUnit()),
     });
     this.roomOpen.set(true);
   }
@@ -293,7 +318,7 @@ export class StructurePage extends OperationPage implements OnInit {
     }, 'Đã lưu đơn vị.');
   }
   async saveRoom() {
-    if (this.roomForm.invalid) return;
+    if (this.roomForm.invalid || this.roomFaculty.invalid) return;
     const row = this.roomEdit();
     await this.perform(async () => {
       const v = this.roomForm.getRawValue();

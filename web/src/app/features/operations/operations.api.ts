@@ -12,6 +12,9 @@ export interface Versioned {
   updatedAt: string;
 }
 export interface OrgUnit {
+  isContext?: boolean;
+  directRooms?: number;
+  subtreeRooms?: number;
   id: string;
   name: string;
   type: string;
@@ -32,6 +35,8 @@ export interface StaffMember extends Versioned {
   userId: string | null;
 }
 export interface Room extends Versioned {
+  responsiblePerson?: { code: string; fullName: string; jobTitle: string; email: string | null } | null;
+  assetCount?: number | null;
   buildingId?: string | null;
   responsibleStaffId?: string | null;
   kind?: string;
@@ -39,6 +44,11 @@ export interface Room extends Versioned {
   code: string;
   name: string;
   unitId: string;
+}
+export interface RoomDirectoryRow {
+  room: Room;
+  responsiblePerson: Room['responsiblePerson'];
+  assetCount: number | null;
 }
 export interface Asset extends Versioned {
   kind?: string;

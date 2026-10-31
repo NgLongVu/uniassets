@@ -59,6 +59,7 @@ module.exports = async function operationsFlow(page, images) {
     await button('Thêm phòng').click();
     await page.getByLabel('Mã phòng', { exact: true }).fill(room);
     await page.getByLabel('Tên phòng', { exact: true }).fill('Phòng E2E ' + suffix);
+    await page.getByLabel('Khoa / khối quản lý', { exact: true }).selectOption(unit);
     await page.getByLabel('Đơn vị phụ trách', { exact: true }).selectOption(unit);
     await button('Lưu phòng').click();
     await saved('Đã lưu phòng');
