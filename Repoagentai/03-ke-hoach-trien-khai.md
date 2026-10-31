@@ -18,6 +18,6 @@ Hồ sơ công khai giữ giá trị gốc và provenance, không tự trở th�
 
 ## Triển khai
 
-Code hiện hành: `src/`, `web/`, `tests/`, `tools/`, `deploy/`. Code cũ ở `legacy/`. Entry point gốc npm chạy bản hiện hành. Dùng các skill nghiệp vụ, dotnet-api, angular-app, sqlserver-data và redis-cache theo phần thay đổi. Khi hoàn thành chức năng: review logic, kiểm thử phù hợp và commit tiếng Việt theo hai luật đầu thư mục Repoagentai.
+Code hiện hành: `src/`, `web/`, `tests/`, `tools/`, `deploy/`. Code Node.js cũ đã gỡ khỏi cây mã nguồn; tra cứu lịch sử Git khi cần. Entry point gốc npm chạy bản hiện hành. Dùng các skill nghiệp vụ, dotnet-api, angular-app, sqlserver-data và redis-cache theo phần thay đổi. Khi hoàn thành chức năng: review logic, kiểm thử phù hợp và commit tiếng Việt theo hai luật đầu thư mục Repoagentai.
 
 Chưa triển khai production; LocalDB chỉ phục vụ máy hiện tại. Chọn SQL Server production, secret/certificate, backup và giám sát theo môi trường trước khi công bố.

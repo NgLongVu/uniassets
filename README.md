@@ -25,6 +25,6 @@ Mở http://127.0.0.1:4200/. Lệnh start khởi động LocalDB, Redis, cập n
 
 ## Cấu trúc
 
-`src/` backend .NET, `web/` Angular, `tests/` kiểm thử, `tools/` công cụ hiện hành, `deploy/` Compose tùy chọn. `legacy/` giữ bản Node.js cũ để tham khảo, không được lệnh gốc khởi chạy. PostgreSQL và công cụ chuyển đổi chỉ giữ cho phục hồi nguồn, không phải DB vận hành.
+`src/` backend .NET, `web/` Angular, `tests/` kiểm thử, `tools/` công cụ hiện hành, `deploy/` Compose tùy chọn. Bản Node.js cũ đã được gỡ khỏi cây mã nguồn; có thể tra cứu trong lịch sử Git. PostgreSQL và công cụ chuyển đổi chỉ giữ cho phục hồi nguồn, không phải DB vận hành.
 
 Không commit `.local`, `.tools`, dữ liệu, certificate, mật khẩu hoặc token.

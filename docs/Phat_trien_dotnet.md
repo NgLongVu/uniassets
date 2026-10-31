@@ -11,4 +11,4 @@ Stack: .NET 10, Angular 22, SQL Server, Redis. [README](../README.md) là điể
 
 Môi trường local dùng Windows Authentication và LocalDB theo tài khoản Windows hiện tại. Cấu hình DB/Redis ở `.local`, không commit. Biến môi trường `Database__Provider=SqlServer` và `ConnectionStrings__Main` dùng cho server riêng. Compose tùy chọn chưa được kiểm chứng trên máy hiện tại do chưa có Docker.
 
-Tài liệu giai đoạn PostgreSQL ở `docs/archive`; mã Node.js và hướng dẫn cũ ở `legacy`. Không dùng các lệnh trong tài liệu lưu trữ để chạy bản hiện hành.
+Tài liệu giai đoạn PostgreSQL ở `docs/archive`; bản Node.js và hướng dẫn của bản đó đã gỡ khỏi cây mã nguồn, còn trong lịch sử Git. Không dùng các lệnh trong tài liệu lưu trữ để chạy bản hiện hành.
