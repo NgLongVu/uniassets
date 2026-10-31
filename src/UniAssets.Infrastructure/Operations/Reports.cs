@@ -64,7 +64,7 @@ public sealed class ReportOperations(UniAssetsDbContext db, IReadCache cache) : 
             inventories = inventories.Where(x => x.Name.ToUpper().Contains(term));
         }
 
-        return new(await q.CountAsync(ct), await q.SumAsync(x => x.Price, ct), await q.CountAsync(x => x.Status == "broken", ct), await q.CountAsync(x => x.Status == "repair", ct), await q.CountAsync(x => x.Status == "retired", ct), await tickets.CountAsync(x => x.Status != "done" && x.Status != "rejected", ct), await tickets.Where(x => x.Status != "done" && x.Status != "rejected").SumAsync(x => x.Cost, ct), await tickets.Where(x => x.Status == "done").SumAsync(x => x.Cost, ct), await transfers.CountAsync(ct), await inventories.CountAsync(ct));
+        return new(await q.CountAsync(ct), await q.SumAsync(x => x.Price, ct), await q.CountAsync(x => x.Status == "broken", ct), await q.CountAsync(x => x.Status == "repair", ct), await q.CountAsync(x => x.Status == "retired", ct), await tickets.CountAsync(x => x.Status != "done" && x.Status != "rejected", ct), await tickets.Where(x => x.Status != "done" && x.Status != "rejected").SumAsync(x => x.Cost, ct), await tickets.Where(x => x.Status == "done").SumAsync(x => x.Cost, ct), await transfers.CountAsync(ct), await inventories.CountAsync(ct), await q.CountAsync(x => x.Status == "liquidated", ct), await q.CountAsync(x => x.Status == "good", ct), await q.CountAsync(x => x.Status == "unverified", ct));
     }
 
     public async Task<ReportSummary> Summary(CurrentAccess a, ReportFilter filter, CancellationToken ct)
@@ -96,7 +96,7 @@ public sealed class ReportOperations(UniAssetsDbContext db, IReadCache cache) : 
         await tx.CommitAsync(ct);
         var sheets = new (string Name, object? [][] Rows)[]
         {
-            ("Tổng hợp", [["Chỉ số", "Giá trị"], ["Tài sản", sum.Assets], ["Nguyên giá", sum.AssetValue], ["Hỏng", sum.Broken], ["Đang sửa", sum.Repair], ["Ngừng sử dụng", sum.Retired], ["Sự cố đang mở", sum.OpenTickets], ["Chi phí dự kiến", sum.EstimatedRepairCost], ["Chi phí đã xác nhận", sum.ConfirmedRepairCost], ["Bàn giao chờ nhận", sum.PendingTransfers], ["Kiểm kê đang mở", sum.OpenInventories]]),
+            ("Tổng hợp", [["Chỉ số", "Giá trị"], ["Tài sản", sum.Assets], ["Nguyên giá", sum.AssetValue], ["Hỏng", sum.Broken], ["Đang sửa", sum.Repair], ["Ngừng sử dụng", sum.Retired], ["Đã thanh lý", sum.Liquidated], ["Sự cố đang mở", sum.OpenTickets], ["Chi phí dự kiến", sum.EstimatedRepairCost], ["Chi phí đã xác nhận", sum.ConfirmedRepairCost], ["Bàn giao chờ nhận", sum.PendingTransfers], ["Kiểm kê đang mở", sum.OpenInventories]]),
             ("Tài sản", new object? [][] { ["Mã", "Tên", "Loại", "Đơn vị", "Phòng ID", "Tình trạng", "Nguyên giá", "Ngày mua", "Bảo hành", "Ghi chú"] }.Concat(assets.Select(x => new object? [] { x.Code, x.Name, x.Category, x.UnitId, x.RoomId?.ToString(), x.Status, x.Price, x.Bought?.ToString("yyyy-MM-dd"), x.Warranty?.ToString("yyyy-MM-dd"), x.Note })).ToArray()),
             ("Sửa chữa", new object? [][] { ["ID", "Đơn vị", "Tài sản ID", "Phòng ID", "Mô tả", "Trạng thái", "Chi phí", "Kết quả"] }.Concat(tickets.Select(x => new object? [] { x.Id.ToString(), x.UnitId, x.AssetId?.ToString(), x.RoomId?.ToString(), x.Description, x.Status, x.Cost, x.Result })).ToArray())
         };

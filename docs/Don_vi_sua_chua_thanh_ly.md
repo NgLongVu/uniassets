@@ -1,0 +1,34 @@
+# Đơn vị, phòng, sửa chữa và thanh lý
+
+## Cơ cấu và thiết bị trong phòng
+
+- Có các loại đơn vị: trường, khoa, bộ môn, trung tâm trực thuộc khoa, phòng ban và nhóm. Trung tâm phải có khoa làm cha; phòng ban có đơn vị cấp trên. Không đổi loại một khoa còn trung tâm trực thuộc thành loại khác.
+- Chọn khoa trong Đơn vị & phòng để xem phòng của khoa và các bộ môn/trung tâm bên dưới. Backend vẫn lọc phạm vi được xem trước khi phân trang. Những màn hình khác giữ bộ lọc đơn vị chính xác mặc định.
+- Form phòng có bộ lọc khoa/khối quản lý, sau đó chọn đơn vị phụ trách với đường dẫn phân cấp. Thay đơn vị sẽ xóa lựa chọn người phụ trách cũ để tránh lưu nhầm người của đơn vị khác.
+- Mỗi phòng có thể gắn một người phụ trách: mã nhân sự, họ tên, chức trách và tài khoản liên hệ nếu đã liên kết. Nếu chưa phân công, giao diện ghi rõ. Người phụ trách phòng khác kỹ thuật viên xử lý phiếu sửa chữa.
+- Nút **Xem thiết bị / phụ trách** đọc danh sách tài sản hiện có trong phòng và thông tin người phụ trách. Quyền đọc phòng không tự cấp quyền đọc tài sản của đơn vị khác đang đặt chung phòng. Bố trí thiết bị vẫn qua phiếu bàn giao và xác nhận, không sửa vị trí trực tiếp.
+
+## Kỹ thuật viên tiếp nhận và xử lý
+
+1. Người dùng báo sự cố; tài sản chuyển sang Hỏng nếu chưa có việc sửa đang xử lý.
+2. Kỹ thuật viên thấy các phiếu mới chưa phân công trong phạm vi của mình. **Tiếp nhận sửa chữa** tự gán người đang đăng nhập, chuyển phiếu sang Đã phân công và tài sản sang Đang sửa. Người quản lý vẫn có thể phân công qua chức năng hiện có.
+3. Trong **Xem / xử lý**, kỹ thuật viên chọn Đang xử lý, ghi kết quả/chi phí, sau đó gửi Chờ xác nhận. Chỉ người được giao hoặc người có quyền quản lý sửa chữa tương ứng được cập nhật. Không được sửa phiếu người khác bằng cách biết ID.
+4. Người có `repairs.confirm` xác nhận Hoàn tất. Tài sản về Hoạt động tốt chỉ khi không còn phiếu mở khác; nếu còn, tình trạng tiếp tục phản ánh công việc chưa kết thúc. Phiếu kết thúc không mở lại.
+
+Tiếp nhận dùng transaction và khóa phiếu/tài sản/phòng. Hai kỹ thuật viên cùng nhận một phiếu chỉ có một người thành công; người còn lại nhận HTTP 409 để tải lại. Danh sách có nút Làm mới, chưa có thông báo đẩy thời gian thực.
+
+## Thanh lý
+
+- Có menu và bảng `AssetDisposals`, tách khỏi tình trạng Ngừng sử dụng.
+- Quyền: admin/manager đọc, lập, xác nhận và hủy; cán bộ bộ môn đọc/lập/hủy trong phạm vi; trưởng khoa đọc trong phạm vi. Không suy rộng quyền đọc thành quyền xác nhận.
+- Lập đề nghị chọn tài sản và lý do, giữ phiên bản tài sản tại thời điểm lập. Chỉ tài sản đã đối soát, không đang sửa hoặc đã thanh lý mới hợp lệ; chặn khi còn sửa chữa, bàn giao hoặc kiểm kê mở. Mỗi tài sản chỉ có một đề nghị pending.
+- Xác nhận cần số quyết định và giá trị thu hồi không âm. Kiểm tra lại phiên bản và điều kiện nghiệp vụ trong cùng transaction. Tài sản chuyển sang **Đã thanh lý**, gỡ vị trí phòng, giữ đơn vị, nguyên giá, hồ sơ và lịch sử. Không thể mở lại, sửa hồ sơ hoặc tạo báo hỏng qua các API thông thường.
+- Đề nghị pending có thể hủy, không thay đổi tình trạng/vị trí tài sản. Đề nghị đã xử lý không được xác nhận/hủy lại. Khi tài sản đã thay đổi sau lúc lập, hủy và lập lại để đối chiếu trước khi xác nhận.
+- Đề nghị pending chặn bàn giao mới, báo hỏng mới và đổi tình trạng. Nếu phát sinh kiểm kê sau lúc lập thì bước xác nhận tiếp tục kiểm tra và từ chối; không tự chốt hoặc sửa kết quả kiểm kê.
+- Tổng quan, báo cáo và Excel hiển thị riêng Đã thanh lý; không cộng trạng thái này vào Hoạt động tốt. Nguyên giá báo cáo là tổng hồ sơ theo bộ lọc, có thể bao gồm hồ sơ thanh lý khi không lọc tình trạng.
+
+## Cập nhật database
+
+Migration `StructureRepairsAndDisposals` bổ sung bảng, ràng buộc, trigger generation và quyền thanh lý cho các vai trò chuẩn đang có; không reset tài khoản, sửa grant hiện có hoặc tự tạo phiếu thanh lý. Tạo bản sao lưu trước khi migration database dùng chung. Kiểm thử dùng database `uniassets_test_<GUID>` riêng.
+
+Server máy hiện tại được chọn qua `.local/sqlserver-development.json`: `DESKTOP-RT1K5NV\SQLEXPRESS`, database `UniAssets`. Không đưa cấu hình riêng hoặc thông tin đăng nhập vào Git.

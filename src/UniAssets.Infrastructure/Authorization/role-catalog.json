@@ -44,7 +44,11 @@
       "users.delete",
       "users.assign_role",
       "roles.manage",
-      "permissions.manage"
+      "permissions.manage",
+      "disposals.read",
+      "disposals.create",
+      "disposals.confirm",
+      "disposals.cancel"
     ]
   },
   {
@@ -88,7 +92,11 @@
       "users.read",
       "users.create",
       "users.update",
-      "users.disable"
+      "users.disable",
+      "disposals.read",
+      "disposals.create",
+      "disposals.confirm",
+      "disposals.cancel"
     ]
   },
   {
@@ -102,7 +110,8 @@
       "tickets.read",
       "inventories.read",
       "reports.read",
-      "reports.export"
+      "reports.export",
+      "disposals.read"
     ]
   },
   {
@@ -127,7 +136,10 @@
       "tickets.update",
       "tickets.delete",
       "reports.read",
-      "reports.export"
+      "reports.export",
+      "disposals.read",
+      "disposals.create",
+      "disposals.cancel"
     ]
   },
   {

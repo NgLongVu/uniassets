@@ -17,7 +17,7 @@ public sealed class AssetOperations(UniAssetsDbContext db, IReadCache cache) : O
         var query = AssetQuery(a, "assets.read", filter);
         if (id is { } key)
             query = query.Where(x => x.Id == key);
-        return Page(query.OrderBy(x => x.Code).ThenBy(x => x.Id).Select(x => new LookupOption(x.Id.ToString().ToLower(), x.Code + " · " + x.Name, x.UnitId, x.RoomId, x.Status)), page, Math.Clamp(size, 1, 50), ct);
+        return Page(query.OrderBy(x => x.Code).ThenBy(x => x.Id).Select(x => new LookupOption(x.Id.ToString().ToLower(), x.Code + " · " + x.Name, x.UnitId, x.RoomId, x.Status, x.Version)), page, Math.Clamp(size, 1, 50), ct);
     }
 
     public Task<PageResult<AssetRow>> Assets(CurrentAccess a, ReportFilter filter, int page, int size, CancellationToken ct) => Page(AssetQuery(a, "assets.read", filter).OrderBy(x => x.Code).Select(x => new AssetRow(x.Id, x.Version, x.CreatedAt, x.UpdatedAt, x.Code, x.Name, x.Category, x.UnitId, x.RoomId, x.Status, x.Price, x.Bought, x.Warranty, x.Note, db.Rooms.Where(room => room.Id == x.RoomId).Select(room => room.Code + " · " + room.Name).FirstOrDefault(), x.Kind)), page, size, ct);
@@ -36,6 +36,7 @@ public sealed class AssetOperations(UniAssetsDbContext db, IReadCache cache) : O
         if (id is not null)
         {
             Permit(a, permission, asset.UnitId);
+            if (asset.Status == "liquidated") throw new BusinessError(409, "Tài sản đã thanh lý, hồ sơ được giữ để tra cứu.");
             Version(asset, input.Version);
             if (asset.UnitId != input.UnitId || asset.RoomId != input.RoomId)
                 throw new BusinessError(409, "Đổi đơn vị hoặc vị trí tài sản phải qua phiếu bàn giao.");
@@ -55,6 +56,9 @@ public sealed class AssetOperations(UniAssetsDbContext db, IReadCache cache) : O
         var asset = await AssetExists(id, ct);
         Permit(a, "assets.update_status", asset.UnitId);
         Version(asset, input.Version);
+        if (asset.Status == "liquidated") throw new BusinessError(409, "Không được mở lại tài sản đã thanh lý.");
+        if (await db.AssetDisposals.AnyAsync(x => x.AssetId == id && x.Status == "pending", ct))
+            throw new BusinessError(409, "Hủy hồ sơ thanh lý chờ xác nhận trước khi đổi tình trạng.");
         if (input.Status is not ("good" or "broken" or "retired"))
             throw new BusinessError(400, "Trạng thái không hợp lệ; trạng thái đang sửa được quản lý qua phiếu sửa chữa.");
         var reason = Text(input.Reason, 3, 2000, "Lý do");

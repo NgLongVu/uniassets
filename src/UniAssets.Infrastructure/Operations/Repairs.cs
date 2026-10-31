@@ -15,7 +15,7 @@ public sealed class RepairOperations(UniAssetsDbContext db, IReadCache cache) : 
         var unit = a.RecordScope(permission, "unit");
         var owner = a.RecordScope(permission, "owner");
         var assigned = a.RecordScope(permission, "assigned");
-        return db.RepairTickets.AsNoTracking().Where(x => (scope.AllUnits || scope.UnitIds.Contains(x.UnitId)) && (unit.AllUnits || unit.UnitIds.Contains(x.UnitId) || x.CreatorId == a.UserId && (owner.AllUnits || owner.UnitIds.Contains(x.UnitId)) || x.TechnicianId == a.UserId && (assigned.AllUnits || assigned.UnitIds.Contains(x.UnitId))));
+        return db.RepairTickets.AsNoTracking().Where(x => (scope.AllUnits || scope.UnitIds.Contains(x.UnitId)) && (unit.AllUnits || unit.UnitIds.Contains(x.UnitId) || x.CreatorId == a.UserId && (owner.AllUnits || owner.UnitIds.Contains(x.UnitId)) || (x.TechnicianId == a.UserId || x.TechnicianId == null && x.Status == "new") && (assigned.AllUnits || assigned.UnitIds.Contains(x.UnitId))));
     }
 
     public Task<PageResult<TicketRow>> Tickets(CurrentAccess a, int page, int size, Guid? assetId, CancellationToken ct)
@@ -23,7 +23,33 @@ public sealed class RepairOperations(UniAssetsDbContext db, IReadCache cache) : 
         var query = TicketQuery(a, "tickets.read");
         if (assetId is { } filter)
             query = query.Where(x => x.AssetId == filter);
-        return Page(query.OrderByDescending(x => x.CreatedAt).Select(x => new TicketRow(x.Id, x.Version, x.CreatedAt, x.UpdatedAt, x.UnitId, x.AssetId, x.RoomId, x.Description, x.CreatorId, x.TechnicianId, x.Status, x.Cost, x.Result, db.Assets.Where(asset => asset.Id == x.AssetId).Select(asset => asset.Code + " · " + asset.Name).FirstOrDefault(), db.Rooms.Where(room => room.Id == x.RoomId).Select(room => room.Code + " · " + room.Name).FirstOrDefault(), db.Units.Where(unit => unit.Id == x.UnitId).Select(unit => unit.Name).FirstOrDefault(), db.Users.Where(user => user.Id == x.TechnicianId).Select(user => user.FullName).FirstOrDefault())), page, size, ct);
+        return Page(query.OrderByDescending(x => x.CreatedAt).Select(x => new TicketRow(x.Id, x.Version, x.CreatedAt, x.UpdatedAt, x.UnitId, x.AssetId, x.RoomId, x.Description, x.CreatorId, x.TechnicianId, x.Status, x.Cost, x.Result, db.Assets.Where(asset => asset.Id == x.AssetId).Select(asset => asset.Code + " · " + asset.Name).FirstOrDefault(), db.Rooms.Where(room => room.Id == x.RoomId).Select(room => room.Code + " · " + room.Name).FirstOrDefault(), db.Units.Where(unit => unit.Id == x.UnitId).Select(unit => unit.Name).FirstOrDefault(), db.Users.Where(user => user.Id == x.TechnicianId).Select(user => user.FullName).FirstOrDefault(), db.Assets.Where(asset => asset.Id == x.AssetId).Select(asset => asset.Status).FirstOrDefault())), page, size, ct);
+    }
+
+    public async Task<RepairTicket> ClaimTicket(CurrentAccess actor, Guid id, VersionInput input, CancellationToken ct)
+    {
+        await using var tx = await Begin(ct, () => TicketLocks(id, null, null, ct));
+        var ticket = await db.RepairTickets.SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new BusinessError(404, "Không tìm thấy phiếu sửa chữa.");
+        Permit(actor, "repairs.update", ticket.UnitId);
+        Permit(actor, "tickets.read", ticket.UnitId);
+        if (!actor.RecordScope("repairs.update", "assigned").Allows(ticket.UnitId) && !Scope(actor, "repairs.assign").Allows(ticket.UnitId))
+            throw new BusinessError(403, "Chỉ kỹ thuật viên trong phạm vi hoặc người phân công được tiếp nhận công việc.");
+        Version(ticket, input.Version);
+        if (ticket.Status != "new" || ticket.TechnicianId is not null)
+            throw new BusinessError(409, "Phiếu đã được tiếp nhận hoặc phân công. Hãy tải lại.");
+        await ValidateTechnician(actor.UserId, ticket.UnitId, ct);
+        ticket.TechnicianId = actor.UserId;
+        ticket.Status = "received";
+        Touch(ticket);
+        if (ticket.AssetId is { } assetId)
+        {
+            var asset = await AssetExists(assetId, ct);
+            asset.Status = "repair";
+            Touch(asset);
+            Audit(actor, "Asset", asset.Id, "repair_assigned", new { ticket.Id, ticket.TechnicianId });
+        }
+        Audit(actor, "Ticket", id, "claim", new { ticket.TechnicianId });
+        return await Finish(tx, ticket, ct);
     }
 
     private async Task<RepairTicket> TicketExists(CurrentAccess a, Guid id, string permission, CancellationToken ct)
@@ -60,8 +86,10 @@ public sealed class RepairOperations(UniAssetsDbContext db, IReadCache cache) : 
         Permit(a, "tickets.create", unit);
         if (asset?.Status == "unverified")
             throw new BusinessError(409, "Tài sản chưa đối soát; xác minh hồ sơ và hiện trạng trước khi báo hỏng.");
-        if (asset?.Status == "retired")
+        if (asset?.Status is "retired" or "liquidated")
             throw new BusinessError(409, "Tài sản ngừng sử dụng không được mở yêu cầu sửa chữa.");
+        if (asset is not null && await db.AssetDisposals.AnyAsync(x => x.AssetId == asset.Id && x.Status == "pending", ct))
+            throw new BusinessError(409, "Tài sản đang có hồ sơ thanh lý chờ xác nhận.");
         var ticket = new RepairTicket
         {
             UnitId = unit,

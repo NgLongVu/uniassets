@@ -51,6 +51,8 @@ public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) 
         }
 
         var asset = await AssetExists(input.AssetId, ct);
+        if (await db.AssetDisposals.AnyAsync(x => x.AssetId == asset.Id && x.Status == "pending", ct))
+            throw new BusinessError(409, "Tài sản đang có hồ sơ thanh lý chờ xác nhận.");
         if (asset.Kind is not ("equipment" or "furniture") && input.ToRoomId is not null) throw new BusinessError(400, "Loại tài sản này không bố trí vào phòng.");
         Permit(a, permission, asset.UnitId);
         if (asset.Status != "good" || await db.RepairTickets.AnyAsync(x => x.AssetId == asset.Id && x.Status != "done" && x.Status != "rejected", ct))

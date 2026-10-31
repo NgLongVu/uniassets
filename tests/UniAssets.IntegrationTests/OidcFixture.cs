@@ -52,7 +52,7 @@ public sealed class OidcFixture : IAsyncLifetime
         previousRateLimit = Environment.GetEnvironmentVariable("RateLimits__LoginPerMinute");
         Environment.SetEnvironmentVariable("ConnectionStrings__Main", Connection);
         Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Development");
-        Environment.SetEnvironmentVariable("RateLimits__LoginPerMinute", "100");
+        Environment.SetEnvironmentVariable("RateLimits__LoginPerMinute", "1000");
         foreach (var key in new[] { "Redis__Enabled", "Redis__Connection", "Redis__Namespace" }) previousRedis[key] = Environment.GetEnvironmentVariable(key);
         Redis = new RedisTestServer(root!.FullName); await Redis.Start();
         Environment.SetEnvironmentVariable("Redis__Enabled", "true");

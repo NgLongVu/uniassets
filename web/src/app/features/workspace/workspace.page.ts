@@ -242,12 +242,14 @@ export class WorkspacePage implements OnInit {
       {
         key: 'good',
         label: 'Hoạt động tốt',
-        count: Math.max(0, value.assets - value.broken - value.repair - value.retired),
+        count: value.good ?? Math.max(0, value.assets - value.broken - value.repair - value.retired - (value.liquidated ?? 0) - (value.unverified ?? 0)),
         color: '#4880ff',
       },
       { key: 'broken', label: 'Hỏng', count: value.broken, color: '#f17878' },
       { key: 'repair', label: 'Đang sửa', count: value.repair, color: '#ffb84d' },
       { key: 'retired', label: 'Ngừng sử dụng', count: value.retired, color: '#8a8ea6' },
+      { key: 'liquidated', label: 'Đã thanh lý', count: value.liquidated ?? 0, color: '#64748b' },
+      { key: 'unverified', label: 'Chưa đối soát', count: value.unverified ?? 0, color: '#94a3b8' },
     ];
   }
   healthGradient() {

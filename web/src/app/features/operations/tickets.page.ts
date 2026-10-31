@@ -25,6 +25,18 @@ import { emptyVersion, OperationPage, Ticket } from './operations.api';
   templateUrl: './tickets.page.html',
 })
 export class TicketsPage extends OperationPage implements OnInit {
+  canClaim(row: Ticket) {
+    return row.status === 'new' && !row.technicianId && this.can('repairs.update', row.unitId) &&
+      (this.can('repairs.assign', row.unitId) || !!this.auth.actor()?.recordScopes?.some(grant =>
+        grant.mode === 'assigned' && grant.scope.permission === 'repairs.update' &&
+        (grant.scope.allUnits || grant.scope.unitIds.includes(row.unitId))));
+  }
+  async claim(row: Ticket) {
+    await this.perform(async () => {
+      await this.api.post('tickets/' + row.id + '/claim', { version: row.version });
+      this.editing.set(false);
+    }, 'Đã tiếp nhận công việc. Mở Xem / xử lý để bắt đầu sửa chữa.');
+  }
   private readonly panels = inject(PanelState);
   private readonly destroyRef = inject(DestroyRef);
   readonly rows = signal<Ticket[]>([]);

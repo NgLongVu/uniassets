@@ -2,6 +2,7 @@ import { errorMessage, Page } from '../users/users.api';
 import { FieldFeedback } from '../../shared/field-feedback';
 import { SidePanel } from '../../shared/side-panel';
 import { Component, OnInit, signal } from '@angular/core';
+import { RoomContents } from './room-contents';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { OperationState } from '../../shared/operation-state';
 import {
@@ -15,10 +16,44 @@ import {
 
 @Component({
   selector: 'app-structure-page',
-  imports: [FieldFeedback, SidePanel, OperationState, ReactiveFormsModule],
+  imports: [FieldFeedback, SidePanel, OperationState, ReactiveFormsModule, RoomContents],
   templateUrl: './structure.page.html',
 })
 export class StructurePage extends OperationPage implements OnInit {
+  readonly viewingRoom = signal<Room | null>(null);
+  readonly roomFaculty = new FormControl('', { nonNullable: true });
+  unitPath(id: string): string {
+    const names: string[] = [];
+    const seen = new Set<string>();
+    while (id && !seen.has(id)) {
+      seen.add(id);
+      const unit = this.units().find(x => x.id === id);
+      if (!unit) break;
+      names.unshift(unit.name);
+      id = unit.parentId ?? '';
+    }
+    return names.join(' → ');
+  }
+  roomUnitOptions() {
+    const root = this.roomFaculty.value;
+    return this.treeUnits().filter(entry => {
+      if (!root) return true;
+      let unit: OrgUnit | undefined = entry.unit;
+      const seen = new Set<string>();
+      while (unit && !seen.has(unit.id)) {
+        if (unit.id === root) return true;
+        seen.add(unit.id);
+        unit = this.units().find(x => x.id === unit!.parentId);
+      }
+      return false;
+    });
+  }
+  selectRoomFaculty() {
+    this.roomForm.controls.unitId.setValue('');
+    this.roomForm.controls.responsibleStaffId.setValue('');
+    this.roomForm.markAsDirty();
+  }
+  clearRoomStaff() { this.roomForm.controls.responsibleStaffId.setValue(''); }
   readonly catalog = signal<'rooms' | 'buildings' | 'staff'>('rooms');
   readonly staffPage = signal(1);
   readonly staffSearch = new FormControl('', { nonNullable: true });
@@ -124,7 +159,7 @@ export class StructurePage extends OperationPage implements OnInit {
   unitType(type: string) {
     return (
       (
-        { school: 'Trường', faculty: 'Khoa', department: 'Bộ môn', group: 'Nhóm' } as Record<
+        { school: 'Trường', faculty: 'Khoa', department: 'Bộ môn', center: 'Trung tâm trực thuộc khoa', office: 'Phòng ban', group: 'Phòng ban / nhóm' } as Record<
           string,
           string
         >
@@ -199,6 +234,7 @@ export class StructurePage extends OperationPage implements OnInit {
       page: this.roomPage(),
       pageSize: 20,
       unitId: this.selectedUnit(),
+      includeDescendants: 'true',
       search: this.roomSearch.value,
     };
     this.loading.set(true);
@@ -227,11 +263,12 @@ export class StructurePage extends OperationPage implements OnInit {
       id: unit?.id ?? '',
       name: unit?.name ?? '',
       type: unit?.type ?? 'department',
-      parentId: unit?.parentId ?? '',
+      parentId: unit?.parentId ?? this.selectedUnit(),
     });
     this.unitOpen.set(true);
   }
   editRoom(room: Room | null) {
+    this.roomFaculty.setValue('');
     this.roomEdit.set(room);
     this.roomForm.reset({
       buildingId: room?.buildingId ?? '',
@@ -240,7 +277,7 @@ export class StructurePage extends OperationPage implements OnInit {
       capacity: room?.capacity ?? 150,
       code: room?.code ?? '',
       name: room?.name ?? '',
-      unitId: room?.unitId ?? '',
+      unitId: room?.unitId ?? this.selectedUnit(),
     });
     this.roomOpen.set(true);
   }

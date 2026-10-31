@@ -559,7 +559,82 @@ namespace UniAssets.SqlServer.Migrations.Migrations
 
                             t.HasCheckConstraint("CK_Asset_Price", "\"Price\" >= 0");
 
-                            t.HasCheckConstraint("CK_Asset_Status", "\"Status\" IN ('unverified','good','broken','repair','retired')");
+                            t.HasCheckConstraint("CK_Asset_Status", "\"Status\" IN ('unverified','good','broken','repair','retired','liquidated')");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("UniAssets.Domain.Operations.AssetDisposal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DecisionNumber")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("ExpectedAssetVersion")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Proceeds")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTimeOffset?>("ProcessedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ProcessedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("RequestedBy")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("UnitId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetId")
+                        .IsUnique()
+                        .HasFilter("[Status] = 'pending'");
+
+                    b.HasIndex("UnitId", "Status");
+
+                    b.ToTable("AssetDisposals", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Disposal_Proceeds", "[Proceeds] >= 0");
+
+                            t.HasCheckConstraint("CK_Disposal_Status", "[Status] IN ('pending','completed','cancelled')");
                         });
 
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
@@ -1427,6 +1502,21 @@ namespace UniAssets.SqlServer.Migrations.Migrations
                         .WithMany()
                         .HasForeignKey("RoomId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("UniAssets.Domain.Authorization.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("UniAssets.Domain.Operations.AssetDisposal", b =>
+                {
+                    b.HasOne("UniAssets.Domain.Operations.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.HasOne("UniAssets.Domain.Authorization.Unit", null)
                         .WithMany()

@@ -1,0 +1,149 @@
+<h1>Thanh lý tài sản</h1>
+<p class="page-description">
+  Lập đề nghị, xác nhận theo quyết định và ghi nhận giá trị thu hồi. Giữ nguyên hồ sơ và lịch sử tài
+  sản đã thanh lý.
+</p>
+<app-operation-state
+  [loadFailed]="failedLoad()"
+  (retry)="load()"
+  [error]="creating() || selected() ? '' : error()"
+  [notice]="notice()"
+  [loading]="loading()"
+  [busy]="busy()"
+  [confirmation]="confirmation()?.message ?? ''"
+  (confirmed)="confirm()"
+  (cancelled)="confirmation.set(null)"
+/>
+<section class="panel">
+  <div class="toolbar">
+    <h2>Hồ sơ thanh lý</h2>
+    @if (auth.has('disposals.create')) {
+      <button (click)="openCreate()" [disabled]="busy() || loading()">Đề nghị thanh lý</button>
+    }
+  </div>
+  <div class="table-scroll" [hidden]="loading() || failedLoad()">
+    <table>
+      <thead>
+        <tr>
+          <th>Tài sản / Đơn vị</th>
+          <th>Lý do / Người lập</th>
+          <th>Trạng thái</th>
+          <th>Quyết định / Giá trị thu hồi</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.id) {
+          <tr>
+            <td>
+              <strong>{{ row.assetCode }}</strong
+              ><br />{{ row.assetName }}<br />{{ unitName(row.unitId) }}
+            </td>
+            <td>
+              {{ row.reason }}<br /><small
+                >{{ row.requestedByName }} · {{ row.createdAt | date: 'dd/MM/yyyy HH:mm' }}</small
+              >
+            </td>
+            <td>
+              {{ label(row.status) }}
+              @if (row.processedByName) {
+                <small
+                  >{{ row.processedByName }} ·
+                  {{ row.processedAt | date: 'dd/MM/yyyy HH:mm' }}</small
+                >
+              }
+            </td>
+            <td>
+              {{ row.decisionNumber || 'Chưa có quyết định' }}<br />{{
+                row.proceeds | currency: 'VND' : 'symbol' : '1.0-0'
+              }}
+            </td>
+            <td>
+              <div class="row-actions">
+                @if (row.status === 'pending') {
+                  @if (can('disposals.confirm', row.unitId)) {
+                    <button (click)="openCompletion(row)" [disabled]="busy()">
+                      Xác nhận thanh lý
+                    </button>
+                  }
+                  @if (can('disposals.cancel', row.unitId)) {
+                    <button (click)="cancel(row)" [disabled]="busy()">Hủy đề nghị</button>
+                  }
+                }
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5">Chưa có hồ sơ thanh lý trong phạm vi.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="toolbar">
+    <button [disabled]="page() <= 1 || loading() || busy()" (click)="paginate(-1)">
+      Trang trước</button
+    ><span>Trang {{ page() }} · {{ total() }} hồ sơ</span
+    ><button [disabled]="page() * 20 >= total() || loading() || busy()" (click)="paginate(1)">
+      Trang sau
+    </button>
+  </div>
+</section>
+@if (creating()) {
+  <app-side-panel
+    #sheet
+    title="Đề nghị thanh lý"
+    [dirty]="form.dirty"
+    [busy]="busy()"
+    [error]="error()"
+    (closed)="creating.set(false)"
+  >
+    <form class="form-grid" [formGroup]="form" (ngSubmit)="create()">
+      <app-lookup-select
+        kind="assets"
+        [control]="form.controls.assetId"
+        label="Tài sản đề nghị thanh lý"
+        (chosen)="chosen.set($event)"
+      />
+      <p>
+        Tài sản phải được đối soát, không còn sửa chữa, bàn giao hoặc kiểm kê đang mở. Đề nghị cần
+        người có quyền xác nhận thanh lý phê duyệt.
+      </p>
+      <label>Lý do thanh lý<textarea formControlName="reason" maxlength="2000"></textarea></label>
+      <button [disabled]="busy() || form.invalid || !chosen()?.version">Lưu đề nghị</button>
+      <button type="button" (click)="sheet.requestClose()" [disabled]="busy()">Đóng</button>
+    </form>
+  </app-side-panel>
+}
+@if (selected(); as row) {
+  <app-side-panel
+    #sheet
+    title="Xác nhận thanh lý"
+    [dirty]="completion.dirty"
+    [busy]="busy()"
+    [error]="error()"
+    (closed)="selected.set(null)"
+  >
+    <p><strong>{{ row.assetCode }} · {{ row.assetName }}</strong></p>
+    <p>{{ row.reason }}</p>
+    <app-operation-state
+      [confirmation]="confirmation()?.message ?? ''"
+      (confirmed)="confirm()"
+      (cancelled)="confirmation.set(null)"
+      [busy]="busy()"
+    />
+    <form class="form-grid" [formGroup]="completion" (ngSubmit)="complete()">
+      <label>Số quyết định<input formControlName="decisionNumber" maxlength="100" /></label>
+      <label
+        >Giá trị thu hồi (VND)<input formControlName="proceeds" type="number" min="0" step="0.01"
+      /></label>
+      <p>
+        Sau xác nhận, tài sản chuyển sang Đã thanh lý và không thể mở lại qua thao tác đổi tình
+        trạng.
+      </p>
+      <button [disabled]="busy() || completion.invalid">Xác nhận thanh lý</button>
+      <button type="button" (click)="sheet.requestClose()" [disabled]="busy()">Đóng</button>
+    </form>
+  </app-side-panel>
+}

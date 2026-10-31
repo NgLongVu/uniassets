@@ -1,5 +1,8 @@
 <h1>Sự cố & sửa chữa</h1>
 <p class="page-description">Tiếp nhận sự cố, phân công người xử lý và xác nhận kết quả sửa chữa.</p>
+@if (auth.has('repairs.update')) {
+  <p class="panel">Phiếu mới chưa phân công trong phạm vi sẽ xuất hiện tại đây. Chọn Tiếp nhận sửa chữa, bắt đầu xử lý rồi gửi kết quả chờ xác nhận. Thiết bị được cập nhật tình trạng tự động theo phiếu.</p>
+}
 <app-operation-state
   [loadFailed]="failedLoad()"
   (retry)="load()"
@@ -14,6 +17,7 @@
 <section class="panel">
   <div class="toolbar">
     <h2>Yêu cầu sửa chữa</h2>
+    <button (click)="load()" [disabled]="busy() || loading()">Làm mới yêu cầu</button>
     @if (auth.has('tickets.create')) {
       <button (click)="edit(null)" [disabled]="busy() || loading()">Báo sự cố</button>
     }
@@ -45,7 +49,9 @@
               }
             </td>
             <td>{{ row.technicianName || 'Chưa phân công' }}</td>
-            <td><app-status-badge [status]="row.status" /></td>
+            <td><app-status-badge [status]="row.status" />
+              @if (row.assetStatus) { <small>Thiết bị: {{ statusLabel(row.assetStatus) }}</small> }
+            </td>
             <td class="numeric">
               {{ row.cost | currency: 'VND' : 'symbol' : '1.0-2' }}<br /><small>{{
                 row.status === 'done'
@@ -57,6 +63,9 @@
             </td>
             <td>
               <div class="row-actions">
+                @if (canClaim(row)) {
+                  <button (click)="claim(row)" [disabled]="busy() || loading()">Tiếp nhận sửa chữa</button>
+                }
                 <button (click)="edit(row)" [disabled]="busy() || loading()">Xem / xử lý</button>
                 @if (row.status === 'new' && canRecord('tickets.delete', row.unitId, row.creatorId, row.technicianId)) {
                   <button (click)="remove(row)" [disabled]="busy() || loading()">Xóa</button>
@@ -141,6 +150,13 @@
       </dl>
       <p>{{ selected()!.description }}</p>
       <p class="muted">Người phụ trách: {{ selected()!.technicianName || 'Chưa phân công' }}</p>
+      @if (selected()!.assetStatus) { <p>Tình trạng thiết bị: {{ statusLabel(selected()!.assetStatus!) }}</p> }
+      @if (canClaim(selected()!)) {
+        <button (click)="claim(selected()!)" [disabled]="busy()">Tiếp nhận sửa chữa</button>
+      }
+      @if (selected()!.technicianId === auth.actor()?.userId) {
+        <p>Chọn Đang xử lý khi bắt đầu sửa. Sau khi ghi kết quả và chi phí, chọn Chờ xác nhận. Người quản lý xác nhận hoàn tất sẽ chuyển thiết bị về Hoạt động tốt nếu không còn sự cố mở.</p>
+      }
       <p>
         Trạng thái: {{ statusLabel(selected()!.status) }} · Kết quả:
         {{ selected()!.result || 'Chưa ghi nhận' }}

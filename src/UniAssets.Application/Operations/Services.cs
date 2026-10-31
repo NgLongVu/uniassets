@@ -56,6 +56,7 @@ public interface ITransferOperations
 
 public interface IRepairOperations
 {
+    Task<RepairTicket> ClaimTicket(CurrentAccess actor, Guid id, VersionInput input, CancellationToken ct);
     Task<PageResult<TicketRow>> Tickets(CurrentAccess actor, int page, int size, Guid? assetId, CancellationToken ct);
     Task<RepairTicket> SaveTicket(CurrentAccess actor, Guid? id, TicketInput input, CancellationToken ct);
     Task<RepairTicket> AssignTicket(CurrentAccess actor, Guid id, AssignmentInput input, CancellationToken ct);
@@ -66,6 +67,7 @@ public interface IRepairOperations
 
 public interface IStructureOperations
 {
+    Task<RoomContents> RoomContents(CurrentAccess actor, Guid id, int page, int size, CancellationToken ct);
     Task<Building[]> Buildings(CurrentAccess actor, CancellationToken ct);
     Task<StaffMember[]> Staff(CurrentAccess actor, CancellationToken ct);
     Task<Building> SaveBuilding(CurrentAccess actor, Guid? id, BuildingInput input, CancellationToken ct);

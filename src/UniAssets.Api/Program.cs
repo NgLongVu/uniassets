@@ -28,6 +28,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 var connection = builder.Configuration.GetConnectionString("Main") ?? throw new InvalidOperationException("Thiếu ConnectionStrings__Main. Xem docs/Phat_trien_dotnet.md.");
 builder.Services.AddDbContext<UniAssetsDbContext>(options => { DatabaseProvider.Configure(options, connection, builder.Configuration["Database:Provider"]); });
 builder.Services.AddScoped<IAccessService, AccessService>();
+builder.Services.AddScoped<UniAssets.Application.Operations.IDisposalOperations, UniAssets.Infrastructure.Operations.DisposalOperations>();
 builder.Services.AddScoped<IUserAdministration, UserAdministration>();
 builder.Services.AddScoped<UniAssets.Application.Operations.IAssetOperations, UniAssets.Infrastructure.Operations.AssetOperations>();
 builder.Services.AddScoped<UniAssets.Application.Operations.IReportOperations, UniAssets.Infrastructure.Operations.ReportOperations>();

@@ -28,19 +28,19 @@ public sealed record InventoryRecordInput(Guid Version, [Required, MaxLength(100
 public sealed record ItemView(Guid Id, Guid AssetId, string UnitId, string Name, string ExpectedStatus, bool IsActive, string? Result, string? ActualStatus, Guid? ObservedRoomId, string Note, Guid[] Attachments, string? ObservedRoomName = null);
 public sealed record InventoryDetail(Inventory Header, ItemView[] Items, InventoryExtra[] Extras, string? RoomName = null);
 public sealed record ExtraInput(Guid Version, [Required, StringLength(2000, MinimumLength = 5)] string Description);
-public sealed record ReportFilter(string? UnitId = null, [MaxLength(150)] string? Search = null, string? Status = null, Guid? RoomId = null);
-public sealed record ReportSummary(int Assets, decimal AssetValue, int Broken, int Repair, int Retired, int OpenTickets, decimal EstimatedRepairCost, decimal ConfirmedRepairCost, int PendingTransfers, int OpenInventories);
+public sealed record ReportFilter(string? UnitId = null, [MaxLength(150)] string? Search = null, string? Status = null, Guid? RoomId = null, bool IncludeDescendants = false);
+public sealed record ReportSummary(int Assets, decimal AssetValue, int Broken, int Repair, int Retired, int OpenTickets, decimal EstimatedRepairCost, decimal ConfirmedRepairCost, int PendingTransfers, int OpenInventories, int Liquidated = 0, int Good = 0, int Unverified = 0);
 
 // Read models include only names needed to identify an already-authorized operation.
 public sealed record TicketRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
     string UnitId, Guid? AssetId, Guid? RoomId, string Description, string CreatorId, string? TechnicianId,
-    string Status, decimal Cost, string Result, string? AssetName, string? RoomName, string? UnitName, string? TechnicianName);
+    string Status, decimal Cost, string Result, string? AssetName, string? RoomName, string? UnitName, string? TechnicianName, string? AssetStatus = null);
 public sealed record TransferRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
     Guid AssetId, string FromUnitId, Guid? FromRoomId, string ToUnitId, Guid? ToRoomId, string Receiver,
     string Reason, string Status, string CreatorId, string? ProcessedBy, DateTimeOffset? ProcessedAt,
     string? AssetName, string? FromUnitName, string? FromRoomName, string? ToUnitName, string? ToRoomName);
 
-public sealed record LookupOption(string Id, string Label, string UnitId, Guid? RoomId = null, string? Status = null);
+public sealed record LookupOption(string Id, string Label, string UnitId, Guid? RoomId = null, string? Status = null, Guid? Version = null);
 public sealed record AssetRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string Code, string Name,
     string Category, string UnitId, Guid? RoomId, string Status, decimal Price, DateOnly? Bought, DateOnly? Warranty, string Note, string? RoomName, string Kind = "equipment");
 public sealed record InventoryRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string[] UnitIds, string Name,
@@ -48,3 +48,5 @@ public sealed record InventoryRow(Guid Id, Guid Version, DateTimeOffset CreatedA
 
 public sealed record BuildingInput([Required, MaxLength(80)] string Code, [Required, StringLength(200, MinimumLength = 2)] string Name, [Required] string UnitId, [MaxLength(300)] string Address, Guid Version);
 public sealed record StaffInput([Required, MaxLength(80)] string Code, [Required, StringLength(150, MinimumLength = 2)] string FullName, [Required] string UnitId, [Required, StringLength(150, MinimumLength = 2)] string JobTitle, string? UserId, Guid Version);
+public sealed record RoomContact(string Code, string FullName, string JobTitle, string? Email);
+public sealed record RoomContents(Room Room, RoomContact? ResponsiblePerson, bool CanViewAssets, PageResult<AssetRow> Assets);

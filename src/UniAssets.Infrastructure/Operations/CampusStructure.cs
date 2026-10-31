@@ -8,6 +8,18 @@ namespace UniAssets.Infrastructure.Operations;
 
 public sealed partial class StructureOperations
 {
+    public async Task<RoomContents> RoomContents(CurrentAccess actor, Guid id, int page, int size, CancellationToken ct)
+    {
+        var room = await RoomExists(id, ct);
+        Permit(actor, "rooms.read", room.UnitId);
+        var contact = await db.StaffMembers.AsNoTracking().Where(x => x.Id == room.ResponsibleStaffId)
+            .Select(x => new RoomContact(x.Code, x.FullName, x.JobTitle, db.Users.Where(u => u.Id == x.UserId && u.IsActive).Select(u => u.Email).FirstOrDefault())).SingleOrDefaultAsync(ct);
+        var canRead = actor.HasPermission("assets.read");
+        var assets = canRead ? await Page(AssetQuery(actor, "assets.read", new(RoomId: id)).OrderBy(x => x.Code)
+            .Select(x => new AssetRow(x.Id, x.Version, x.CreatedAt, x.UpdatedAt, x.Code, x.Name, x.Category, x.UnitId, x.RoomId, x.Status, x.Price, x.Bought, x.Warranty, x.Note, room.Name, x.Kind)), page, size, ct)
+            : new PageResult<AssetRow>([], 0, Math.Clamp(page, 1, 100000), Math.Clamp(size, 1, 100));
+        return new(room, contact, canRead, assets);
+    }
     public async Task<Building[]> Buildings(CurrentAccess actor, CancellationToken ct)
     {
         var scope = Scope(actor, "rooms.read");

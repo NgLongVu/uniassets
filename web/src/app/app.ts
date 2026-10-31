@@ -37,6 +37,7 @@ export class App {
               '/tickets': 'Sửa chữa',
               '/inventories': 'Kiểm kê',
               '/reports': 'Báo cáo',
+              '/disposals': 'Thanh lý',
               '/structure': 'Đơn vị & phòng',
               '/users': 'Tài khoản',
             } as Record<string, string>

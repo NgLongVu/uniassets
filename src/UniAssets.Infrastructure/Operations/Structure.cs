@@ -44,8 +44,14 @@ public sealed partial class StructureOperations(UniAssetsDbContext db, IReadCach
 
         if (id == "TRUONG" && input.ParentId is not null)
             throw new BusinessError(409, "Đơn vị trường phải là gốc.");
-        if (input.Type is not ("school" or "faculty" or "department" or "group"))
+        if (input.Type is not ("school" or "faculty" or "department" or "group" or "center" or "office"))
             throw new BusinessError(400, "Loại đơn vị không hợp lệ.");
+        if (input.Type == "center" && !await db.Units.AnyAsync(x => x.Id == input.ParentId && x.Type == "faculty", ct))
+            throw new BusinessError(400, "Trung tâm trực thuộc phải chọn khoa làm đơn vị cha.");
+        if (input.Type == "office" && input.ParentId is null)
+            throw new BusinessError(400, "Phòng ban phải có đơn vị cấp trên.");
+        if (id is not null && input.Type != "faculty" && await db.Units.AnyAsync(x => x.ParentId == id && x.Type == "center", ct))
+            throw new BusinessError(409, "Chuyển các trung tâm trực thuộc sang khoa khác trước khi đổi loại đơn vị.");
         entity.Name = Text(input.Name, 2, 200, "Tên đơn vị");
         entity.Type = input.Type;
         entity.ParentId = input.ParentId;
@@ -68,12 +74,20 @@ public sealed partial class StructureOperations(UniAssetsDbContext db, IReadCach
         await Finish(tx, true, ct);
     }
 
-    private IQueryable<Room> RoomQuery(CurrentAccess a, ReportFilter filter)
+    private async Task<IQueryable<Room>> RoomQuery(CurrentAccess a, ReportFilter filter, CancellationToken ct)
     {
         var scope = Scope(a, "rooms.read");
         var query = db.Rooms.AsNoTracking().Where(x => scope.AllUnits || scope.UnitIds.Contains(x.UnitId));
         if (!string.IsNullOrEmpty(filter.UnitId))
-            query = query.Where(x => x.UnitId == filter.UnitId);
+        {
+            var selected = new HashSet<string> { filter.UnitId };
+            if (filter.IncludeDescendants)
+            {
+                var tree = await db.Units.AsNoTracking().Select(x => new UnitNode(x.Id, x.ParentId)).ToArrayAsync(ct);
+                selected.UnionWith(AccessPolicy.Resolve([new("rooms", filter.UnitId, ScopeType.Subtree, ["rooms"])], tree).SelectMany(x => x.UnitIds));
+            }
+            query = query.Where(x => selected.Contains(x.UnitId));
+        }
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
             var term = filter.Search.Trim().ToUpperInvariant();
@@ -83,13 +97,13 @@ public sealed partial class StructureOperations(UniAssetsDbContext db, IReadCach
         return query;
     }
 
-    public Task<PageResult<Room>> Rooms(CurrentAccess a, ReportFilter filter, int page, int size, CancellationToken ct) => Page(RoomQuery(a, filter).OrderBy(x => x.Code).ThenBy(x => x.Id), page, size, ct);
-    public Task<PageResult<LookupOption>> RoomLookup(CurrentAccess a, ReportFilter filter, Guid? id, int page, int size, CancellationToken ct)
+    public async Task<PageResult<Room>> Rooms(CurrentAccess a, ReportFilter filter, int page, int size, CancellationToken ct) => await Page((await RoomQuery(a, filter, ct)).OrderBy(x => x.Code).ThenBy(x => x.Id), page, size, ct);
+    public async Task<PageResult<LookupOption>> RoomLookup(CurrentAccess a, ReportFilter filter, Guid? id, int page, int size, CancellationToken ct)
     {
-        var query = RoomQuery(a, filter);
+        var query = await RoomQuery(a, filter, ct);
         if (id is { } key)
             query = query.Where(x => x.Id == key);
-        return Page(query.OrderBy(x => x.Code).ThenBy(x => x.Id).Select(x => new LookupOption(x.Id.ToString().ToLower(), x.Code + " · " + x.Name, x.UnitId, null, null)), page, Math.Clamp(size, 1, 50), ct);
+        return await Page(query.OrderBy(x => x.Code).ThenBy(x => x.Id).Select(x => new LookupOption(x.Id.ToString().ToLower(), x.Code + " · " + x.Name, x.UnitId, null, null)), page, Math.Clamp(size, 1, 50), ct);
     }
 
     public async Task<Room> SaveRoom(CurrentAccess a, Guid? id, RoomInput input, CancellationToken ct)

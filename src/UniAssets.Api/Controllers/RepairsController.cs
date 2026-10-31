@@ -7,6 +7,8 @@ namespace UniAssets.Api.Controllers;
 [ApiController, Authorize, Route("api/v1")]
 public sealed class RepairsController(IRepairOperations service) : ControllerBase
 {
+    [HttpPost("tickets/{id:guid}/claim"), Authorize(Policy = "permission:repairs.update")]
+    public async Task<IActionResult> Claim(Guid id, VersionInput input, CancellationToken ct) => Ok(await service.ClaimTicket(CurrentActor.Get(HttpContext), id, input, ct));
     [HttpGet("tickets"), Authorize(Policy = "permission:tickets.read")]
     public async Task<IActionResult> Tickets(int page = 1, int pageSize = 20, Guid? assetId = null, CancellationToken ct = default) => Ok(await service.Tickets(CurrentActor.Get(HttpContext), page, pageSize, assetId, ct));
     [HttpPost("tickets"), Authorize(Policy = "permission:tickets.create")]

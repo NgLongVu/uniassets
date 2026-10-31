@@ -8,6 +8,8 @@ namespace UniAssets.Api.Controllers;
 [ApiController, Authorize, Route("api/v1")]
 public sealed class StructureController(IStructureOperations service) : ControllerBase
 {
+    [HttpGet("rooms/{id:guid}/contents"), Authorize(Policy = "permission:rooms.read")]
+    public async Task<IActionResult> Contents(Guid id, int page = 1, int pageSize = 20, CancellationToken ct = default) => Ok(await service.RoomContents(CurrentActor.Get(HttpContext), id, page, pageSize, ct));
     [HttpGet("buildings"), Authorize(Policy = "permission:rooms.read")]
     public async Task<IActionResult> Buildings(CancellationToken ct) => Ok(await service.Buildings(CurrentActor.Get(HttpContext), ct));
     [HttpPost("buildings"), Authorize(Policy = "permission:rooms.create")]

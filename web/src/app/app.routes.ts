@@ -78,5 +78,11 @@ export const routes: Routes = [
     canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./features/operations/reports.page').then((m) => m.ReportsPage),
   },
+  {
+    path: 'disposals',
+    canActivate: [authGuard],
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () => import('./features/operations/disposals.page').then(m => m.DisposalsPage),
+  },
   { path: '**', redirectTo: '' },
 ];

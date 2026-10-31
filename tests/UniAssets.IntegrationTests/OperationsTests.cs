@@ -74,7 +74,7 @@ public sealed partial class AuthenticationTests
         var tech = await fixture.CreateUserAsync("technician", unit.Id, ScopeType.Self); using var technician = fixture.Client(); var t = await fixture.LoginAsync(technician, tech.Email, tech.Password); OidcFixture.Bearer(technician, t.GetProperty("access_token").GetString()!);
         Assert.Equal(HttpStatusCode.Forbidden, (await technician.PostAsJsonAsync($"/api/v1/tickets/{ticket.Id}/progress", new ProgressInput("progress", "", 0, ticket.Version))).StatusCode);
         var unassigned = await technician.GetFromJsonAsync<PageResult<TicketRow>>($"/api/v1/tickets?assetId={asset.Id}");
-        Assert.Empty(unassigned!.Items);
+        Assert.Contains(unassigned!.Items, x => x.Id == ticket.Id);
         ticket = await Posted<RepairTicket>(admin, $"tickets/{ticket.Id}/assign", new AssignmentInput(tech.UserId, ticket.Version));
         var assigned = await technician.GetFromJsonAsync<PageResult<TicketRow>>($"/api/v1/tickets?assetId={asset.Id}");
         var display = Assert.Single(assigned!.Items);

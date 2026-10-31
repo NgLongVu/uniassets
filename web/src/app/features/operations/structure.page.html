@@ -83,7 +83,7 @@
         <button [disabled]="loading() || busy()">Tìm phòng</button>
       </form>
       <p class="muted">
-        {{ selectedUnit() ? unitName(selectedUnit()) : 'Tất cả đơn vị trong phạm vi' }} ·
+        {{ selectedUnit() ? unitPath(selectedUnit()) + ' và các đơn vị trực thuộc' : 'Tất cả đơn vị trong phạm vi' }} ·
         {{ roomTotal() }} phòng
       </p>
       <div class="table-scroll" [hidden]="loading() || failedLoad()">
@@ -103,12 +103,13 @@
                   ><small>{{ room.code }}</small>
                 </td>
                 <td>
-                  {{ unitName(room.unitId) }}<small>{{ buildingName(room.buildingId) }}</small
+                  {{ unitPath(room.unitId) }}<small>{{ buildingName(room.buildingId) }}</small
                   ><small>{{ roomKind(room.kind) }} · Tối đa {{ room.capacity }} tài sản</small
-                  ><small>{{ staffName(room.responsibleStaffId) }}</small>
+                  ><small>Người phụ trách: {{ staffName(room.responsibleStaffId) }}</small>
                 </td>
                 <td>
                   <div class="row-actions">
+                    <button (click)="viewingRoom.set(room)" [disabled]="busy() || loading()">Xem thiết bị / phụ trách</button>
                     @if (can('rooms.update', room.unitId)) {
                       <button (click)="editRoom(room)" [disabled]="busy() || loading()">Sửa</button>
                     }
@@ -167,13 +168,15 @@
           <option value="school">Trường</option>
           <option value="faculty">Khoa</option>
           <option value="department">Bộ môn</option>
+          <option value="center">Trung tâm trực thuộc khoa</option>
+          <option value="office">Phòng ban</option>
           <option value="group">Nhóm</option>
         </select></label
       ><label
         >Đơn vị cha<select aria-label="Đơn vị cha" formControlName="parentId">
           <option value="">Không có</option>
           @for (unit of units(); track unit.id) {
-            @if (unit.id !== unitEdit()?.id) {
+            @if (unit.id !== unitEdit()?.id && (unitForm.controls.type.value !== 'center' || unit.type === 'faculty')) {
               <option [value]="unit.id">{{ unit.name }}</option>
             }
           }
@@ -201,10 +204,18 @@
       ><label
         >Tên phòng<input aria-label="Tên phòng" formControlName="name" maxlength="200" /></label
       ><label
-        >Đơn vị phụ trách<select aria-label="Đơn vị phụ trách" formControlName="unitId">
-          <option value="">Chọn đơn vị</option>
+        >Khoa / khối quản lý<select aria-label="Khoa / khối quản lý" [formControl]="roomFaculty" (change)="selectRoomFaculty()">
+          <option value="">Tất cả cấp quản lý</option>
           @for (unit of units(); track unit.id) {
-            <option [value]="unit.id">{{ unit.name }}</option>
+            @if (unit.type === 'faculty' || unit.type === 'office' || unit.type === 'school') {
+              <option [value]="unit.id">{{ unit.name }}</option>
+            }
+          }
+        </select></label><label
+        >Đơn vị phụ trách<select aria-label="Đơn vị phụ trách" formControlName="unitId" (change)="clearRoomStaff()">
+          <option value="">Chọn đơn vị</option>
+          @for (entry of roomUnitOptions(); track entry.unit.id) {
+            <option [value]="entry.unit.id">{{ unitType(entry.unit.type) }} · {{ unitPath(entry.unit.id) }}</option>
           }
         </select></label
       ><label
@@ -229,11 +240,11 @@
         >Sức chứa tài sản<input formControlName="capacity" type="number" min="1" max="2000"
       /></label>
       <label
-        >Người phụ trách<select formControlName="responsibleStaffId">
+        >Người phụ trách<select aria-label="Người phụ trách" formControlName="responsibleStaffId">
           <option value="">Chưa phân công</option>
           @for (row of staff(); track row.id) {
             @if (row.unitId === roomForm.controls.unitId.value) {
-              <option [value]="row.id">{{ row.fullName }}</option>
+              <option [value]="row.id">{{ row.fullName }} · {{ row.code }} · {{ row.jobTitle }}</option>
             }
           }
         </select></label
@@ -244,6 +255,9 @@
       </button>
     </form></app-side-panel
   >
+}
+@if (viewingRoom(); as room) {
+  <app-room-contents [roomId]="room.id" [unitPath]="unitPath(room.unitId)" (closed)="viewingRoom.set(null)" />
 }
 
 @if (catalog() === 'buildings') {

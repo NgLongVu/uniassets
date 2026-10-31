@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { RUNTIME_CONFIG } from '../core/config/runtime-config';
 import { Page } from '../features/users/users.api';
 export interface LookupOption {
+  version?: string;
   id: string;
   label: string;
   unitId: string;

@@ -54,6 +54,7 @@
         <option value="broken">Hỏng</option>
         <option value="repair">Đang sửa</option>
         <option value="retired">Ngừng sử dụng</option>
+        <option value="liquidated">Đã thanh lý</option>
       </select></label
     >
     <div class="filter-actions">
@@ -106,7 +107,7 @@
             </td>
             <td>
               <div class="row-actions">
-                @if (can('assets.update', row.unitId) || can('assets.update_status', row.unitId)) {
+                @if (row.status !== 'liquidated' && (can('assets.update', row.unitId) || can('assets.update_status', row.unitId))) {
                   <button (click)="edit(row)" [disabled]="busy() || loading()">Sửa</button>
                 }
                 <button (click)="viewHistory(row)" [disabled]="busy() || loading()">Lịch sử</button>
@@ -226,7 +227,7 @@
       <p class="muted">
         Tài sản mới chưa có phòng. Đổi đơn vị hoặc phòng sử dụng phải lập phiếu bàn giao.
       </p>
-      @if (selected() ? can('assets.update', selected()!.unitId) : auth.has('assets.create')) {
+      @if (selected() ? selected()!.status !== 'liquidated' && can('assets.update', selected()!.unitId) : auth.has('assets.create')) {
         <form [formGroup]="form" (ngSubmit)="save()" class="form-grid">
           <label
             >Mã tài sản<input
@@ -277,7 +278,7 @@
           ><button [disabled]="busy() || form.invalid || !form.dirty">Lưu tài sản</button>
         </form>
       }
-      @if (selected() && can('assets.update_status', selected()!.unitId)) {
+      @if (selected() && selected()!.status !== 'liquidated' && can('assets.update_status', selected()!.unitId)) {
         <h3>Đổi tình trạng</h3>
         <form [formGroup]="state" (ngSubmit)="changeStatus()" class="toolbar">
           <label

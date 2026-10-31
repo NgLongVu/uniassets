@@ -57,7 +57,7 @@ public sealed partial class AuthenticationTests
     }
 
     [Fact]
-    public async Task TechnicianManagementGrantElsewhereDoesNotExposeUnassignedTickets()
+    public async Task TechnicianCanSeeUnassignedQueueButCannotUpdateBeforeClaiming()
     {
         using var admin = await LoginAs(); var own = await SetupAssets(admin); var other = await SetupAssets(admin);
         var person = await fixture.CreateUserAsync("technician", own.Unit.Id, ScopeType.Self);
@@ -69,7 +69,7 @@ public sealed partial class AuthenticationTests
         var assigned = await Created<RepairTicket>(admin, "tickets", new TicketInput(null, own.Room.Id, "Công việc được giao cho tôi", Guid.Empty));
         assigned = await Posted<RepairTicket>(admin, $"tickets/{assigned.Id}/assign", new AssignmentInput(person.UserId, assigned.Version));
         var visible = (await client.GetFromJsonAsync<PageResult<TicketRow>>("/api/v1/tickets?pageSize=100"))!;
-        Assert.DoesNotContain(visible.Items, x => x.Id == hidden.Id);
+        Assert.Contains(visible.Items, x => x.Id == hidden.Id);
         Assert.Contains(visible.Items, x => x.Id == assigned.Id);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"/api/v1/tickets/{hidden.Id}/progress", new ProgressInput("progress", "Không được cập nhật", 0, hidden.Version))).StatusCode);
         await Posted<RepairTicket>(client, $"tickets/{assigned.Id}/progress", new ProgressInput("progress", "Đang sửa công việc được giao", 0, assigned.Version));

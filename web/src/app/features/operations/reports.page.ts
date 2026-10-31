@@ -69,6 +69,10 @@ import { OperationPage, Summary } from './operations.api';
           <strong>{{ summary()!.retired }}</strong>
         </section>
         <section class="panel metric">
+          <h2>Đã thanh lý</h2>
+          <strong>{{ summary()!.liquidated ?? 0 }}</strong>
+        </section>
+        <section class="panel metric">
           <h2>Sự cố đang mở</h2>
           <strong>{{ summary()!.openTickets }}</strong>
         </section>

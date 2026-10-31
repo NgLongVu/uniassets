@@ -8,6 +8,24 @@ internal static class OperationsModel
 {
     public static void Configure(ModelBuilder model)
     {
+        ConfigureVersion<AssetDisposal>(model);
+        model.Entity<AssetDisposal>(b =>
+        {
+            b.HasOne<Asset>().WithMany().HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Restrict);
+            Unit<AssetDisposal>(model, nameof(AssetDisposal.UnitId));
+            b.Property(x => x.Reason).HasMaxLength(2000).IsRequired();
+            b.Property(x => x.DecisionNumber).HasMaxLength(100).IsRequired();
+            b.Property(x => x.Proceeds).HasPrecision(18, 2);
+            b.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            b.Property(x => x.RequestedBy).HasMaxLength(450).IsRequired();
+            b.Property(x => x.ProcessedBy).HasMaxLength(450);
+            b.HasIndex(x => x.AssetId).IsUnique().HasFilter("[Status] = 'pending'");
+            b.HasIndex(x => new { x.UnitId, x.Status });
+            b.ToTable("AssetDisposals", t => {
+                t.HasCheckConstraint("CK_Disposal_Status", "[Status] IN ('pending','completed','cancelled')");
+                t.HasCheckConstraint("CK_Disposal_Proceeds", "[Proceeds] >= 0");
+            });
+        });
         ConfigureVersion<Room>(model); ConfigureVersion<Asset>(model); ConfigureVersion<Transfer>(model);
         ConfigureVersion<RepairTicket>(model); ConfigureVersion<Inventory>(model);
         ConfigureVersion<Building>(model); ConfigureVersion<StaffMember>(model);
@@ -43,7 +61,7 @@ internal static class OperationsModel
             b.Property(x => x.Note).HasMaxLength(2000).IsRequired(); b.Property(x => x.Status).HasMaxLength(20).IsRequired(); b.Property(x => x.Price).HasPrecision(18, 2);
             Unit<Asset>(model, nameof(Asset.UnitId)); RoomForeignKey<Asset>(model, nameof(Asset.RoomId));
             b.HasIndex(x => new { x.UnitId, x.Status });
-            b.ToTable("Assets", t => { t.HasCheckConstraint("CK_Asset_Price", "\"Price\" >= 0"); t.HasCheckConstraint("CK_Asset_Status", "\"Status\" IN ('unverified','good','broken','repair','retired')"); t.HasCheckConstraint("CK_Asset_Dates", "\"Warranty\" IS NULL OR \"Bought\" IS NULL OR \"Warranty\" >= \"Bought\""); });
+            b.ToTable("Assets", t => { t.HasCheckConstraint("CK_Asset_Price", "\"Price\" >= 0"); t.HasCheckConstraint("CK_Asset_Status", "\"Status\" IN ('unverified','good','broken','repair','retired','liquidated')"); t.HasCheckConstraint("CK_Asset_Dates", "\"Warranty\" IS NULL OR \"Bought\" IS NULL OR \"Warranty\" >= \"Bought\""); });
         });
         model.Entity<Transfer>(b =>
         {

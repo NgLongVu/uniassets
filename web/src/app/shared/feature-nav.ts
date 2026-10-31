@@ -36,6 +36,7 @@ export class FeatureNav {
     { path: '/transfers', label: 'Bàn giao', permission: 'transfers.read', icon: 'transfer' },
     { path: '/tickets', label: 'Sửa chữa', permission: 'tickets.read', icon: 'wrench' },
     { path: '/inventories', label: 'Kiểm kê', permission: 'inventories.read', icon: 'clipboard' },
+    { path: '/disposals', label: 'Thanh lý', permission: 'disposals.read', icon: 'box' },
     { path: '/reports', label: 'Báo cáo', permission: 'reports.read', icon: 'chart' },
   ];
   readonly administration = [

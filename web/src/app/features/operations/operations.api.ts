@@ -72,6 +72,7 @@ export interface Transfer extends Versioned {
   processedBy: string | null;
 }
 export interface Ticket extends Versioned {
+  assetStatus?: string;
   assetName?: string;
   roomName?: string;
   unitName?: string;
@@ -115,6 +116,9 @@ export interface InventoryDetail {
   extras: { id: string; description: string; resolved: boolean; resolution: string }[];
 }
 export interface Summary {
+  liquidated?: number;
+  good?: number;
+  unverified?: number;
   assets: number;
   assetValue: number;
   broken: number;
@@ -142,6 +146,8 @@ export const statusLabel = (value: string) =>
       broken: 'Hỏng',
       repair: 'Đang sửa',
       retired: 'Ngừng sử dụng',
+      liquidated: 'Đã thanh lý',
+      completed: 'Đã thanh lý',
       pending: 'Chờ nhận',
       confirmed: 'Đã nhận',
       cancelled: 'Đã hủy',
