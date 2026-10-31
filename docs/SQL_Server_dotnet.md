@@ -29,13 +29,13 @@ Kết nối local lưu ở `.local/sqlserver-development.json`, đã ignore. Win
 
 Sao lưu SQL Server và thử phục hồi vào DB riêng bằng `./tools/backup-sqlserver.ps1 -VerifyRestore`; file `.bak` ở `.local/backups`, không commit. Quy trình chạy RESTORE, đối chiếu số bản ghi và DBCC CHECKDB, rồi xóa DB phục hồi riêng.
 
-Nguồn PostgreSQL được giữ nguyên và đã backup trong `.local/backups`; backup được phục hồi trên DB riêng trước cutover. Không chạy hai API cùng ghi hai nguồn. Sau khi bắt đầu ghi SQL Server, quay về PostgreSQL cần chuyển phần dữ liệu phát sinh và đối chiếu lại, không chỉ đổi connection string.
+Nguồn PostgreSQL đã backup và phục hồi thử thành công; file dump giữ trong `.local/backups`. Theo yêu cầu dọn dẹp, đã gỡ bộ cài PostgreSQL/pgAdmin, cluster DB và cấu hình PostgreSQL local. Không chạy hai API cùng ghi hai nguồn. Sau khi bắt đầu ghi SQL Server, quay về PostgreSQL cần chuyển phần dữ liệu phát sinh và đối chiếu lại, không chỉ đổi connection string.
 
 `tools/UniAssets.DatabaseTransfer` nhận `UNIASSETS_TRANSFER_SOURCE` (PostgreSQL) và `UNIASSETS_TRANSFER_TARGET` (SQL Server), chỉ nhập vào database có tất cả bảng dữ liệu trống. Chạy với `--verify` chỉ đối chiếu; không import lại vào database đã có dữ liệu. Tạm dừng các tiến trình ghi nguồn trong lúc chuyển. Việc copy, kiểm tra và bật lại FK/CHECK nằm cùng transaction đích. Không copy bảng migration PostgreSQL; SQL Server có lịch sử migration riêng.
 
 ## Logic SQL Server và Redis
 
-- Migration riêng ở `src/UniAssets.SqlServer.Migrations`, không chạy migration PostgreSQL lên SQL Server. Provider PostgreSQL được giữ để đọc nguồn/phục hồi và không phải nguồn đang dùng.
+- Migration riêng ở `src/UniAssets.SqlServer.Migrations`, không chạy migration PostgreSQL lên SQL Server. Provider PostgreSQL và lịch sử migration cũ chỉ giữ cho công cụ đối chiếu/phục hồi trên server nguồn riêng, không cần PostgreSQL local để chạy ứng dụng.
 - Unicode `nvarchar`, decimal chính xác, `datetimeoffset`, collation `Latin1_General_100_BIN2` giữ phân biệt hoa/thường và dấu như dữ liệu nguồn. Unique grant không bỏ qua NULL; unique phiếu pending, FK và CHECK vẫn bảo vệ dữ liệu.
 - `sp_getapplock` theo transaction thay advisory lock cho bảo mật, nghiệp vụ và đổi token; khóa có thời gian chờ hữu hạn. Xung đột/khóa thất bại trả 409.
 - Redis vẫn cache báo cáo và hồ sơ theo principal/scope/filter. Key tách theo provider/server/database. Trigger DML SQL Server đổi generation trong cùng transaction; rollback không làm thay đổi generation.
@@ -65,3 +65,5 @@ Các thao tác tài sản, bàn giao, sửa chữa và kiểm kê chia sẻ gate
 Tập khóa được tính lại sau khi chờ; nếu tài sản hoặc phiếu đổi phòng làm tập khóa khác, request trả 409 để tải lại thay vì thao tác với thiếu khóa. Ghi SQL trực tiếp phải tuân thủ cùng quy trình hoặc chỉ chạy bảo trì khi app dừng. Trigger generation vẫn có một hàng chung trong giao dịch ghi; chưa có benchmark tải production và không khẳng định mọi thao tác ghi chạy song song hoàn toàn.
 
 Kiểm thử bổ sung: giữ khóa một tài sản rồi sửa tài sản độc lập; đổi phòng trong lúc request đợi; hai đợt kiểm kê cùng phòng; chốt kiểm kê đồng thời xác nhận bàn giao. Khóa có chủ sở hữu transaction, tự nhả khi commit/rollback, thời gian chờ 15 giây. [Quy tắc sp_getapplock của Microsoft](https://learn.microsoft.com/en-us/sql/relational-databases/system-stored-procedures/sp-getapplock-transact-sql).
+
+Muốn phục hồi dump PostgreSQL cũ về sau cần chuẩn bị PostgreSQL riêng và dùng pg_restore; bộ cài/công cụ local cũ đã được gỡ. Các script start/stop/backup PostgreSQL cũ đã xóa khỏi cây mã nguồn; có thể tra cứu trong lịch sử Git.
