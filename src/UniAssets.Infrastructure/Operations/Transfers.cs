@@ -1,0 +1,110 @@
+using Microsoft.EntityFrameworkCore;
+using UniAssets.Application;
+using UniAssets.Application.Authorization;
+using UniAssets.Application.Operations;
+using UniAssets.Domain.Operations;
+
+namespace UniAssets.Infrastructure.Operations;
+
+public sealed class TransferOperations(UniAssets.Infrastructure.Persistence.UniAssetsDbContext db, UniAssets.Application.Caching.IReadCache cache) : OperationModule(db, cache), ITransferOperations
+{
+    public Task<PageResult<TransferRow>> Transfers(CurrentAccess a, int page, int size, Guid? assetId, CancellationToken ct)
+    {
+        var scope = Scope(a,"transfers.read");
+        var unit = a.RecordScope("transfers.read", "unit");
+        var owner = a.RecordScope("transfers.read", "owner");
+        var query = db.Transfers.AsNoTracking().Where(x => (scope.AllUnits || scope.UnitIds.Contains(x.FromUnitId) || scope.UnitIds.Contains(x.ToUnitId)) && (unit.AllUnits || unit.UnitIds.Contains(x.FromUnitId) || unit.UnitIds.Contains(x.ToUnitId) || x.CreatorId == a.UserId && (owner.AllUnits || owner.UnitIds.Contains(x.FromUnitId) || owner.UnitIds.Contains(x.ToUnitId))));
+        if (assetId is { } filter) query = query.Where(x => x.AssetId == filter);
+        return Page(query.OrderByDescending(x=>x.CreatedAt).Select(x => new TransferRow(x.Id,x.Version,x.CreatedAt,x.UpdatedAt,x.AssetId,x.FromUnitId,x.FromRoomId,x.ToUnitId,x.ToRoomId,x.Receiver,x.Reason,x.Status,x.CreatorId,x.ProcessedBy,x.ProcessedAt,
+            db.Assets.Where(asset=>asset.Id==x.AssetId).Select(asset=>asset.Code+" · "+asset.Name).FirstOrDefault(),
+            db.Units.Where(unit=>unit.Id==x.FromUnitId).Select(unit=>unit.Name).FirstOrDefault(),
+            db.Rooms.Where(room=>room.Id==x.FromRoomId).Select(room=>room.Code+" · "+room.Name).FirstOrDefault(),
+            db.Units.Where(unit=>unit.Id==x.ToUnitId).Select(unit=>unit.Name).FirstOrDefault(),
+            db.Rooms.Where(room=>room.Id==x.ToRoomId).Select(room=>room.Code+" · "+room.Name).FirstOrDefault())),page,size,ct);
+    }
+    private async Task<Transfer> TransferExists(Guid id, CancellationToken ct) => await db.Transfers.SingleOrDefaultAsync(x=>x.Id==id,ct) ?? throw new BusinessError(404,"Không tìm thấy phiếu bàn giao.");
+    public async Task<Transfer> SaveTransfer(CurrentAccess a, Guid? id, TransferInput input, CancellationToken ct)
+    {
+        await using var tx = await Begin(ct, () => TransferLocks(id, input.AssetId, input.ToRoomId, ct)); var permission = id is null?"transfers.create":"transfers.update";
+        if (id is { } existingId)
+        {
+            var processed = await TransferExists(existingId, ct);
+            Version(processed, input.Version); Permit(a, permission, processed.FromUnitId);
+            if (!a.CanAccessRecord(permission, processed.FromUnitId, processed.CreatorId)) throw new BusinessError(403, "Chỉ được sửa phiếu do mình lập.");
+            if (processed.Status == "confirmed")
+            {
+                if (input.AssetId != processed.AssetId || input.ToUnitId != processed.ToUnitId || input.ToRoomId != processed.ToRoomId)
+                    throw new BusinessError(409, "Đổi đích phiếu đã nhận phải dùng thao tác điều chỉnh có quyền xác nhận.");
+                var previous = new { processed.Receiver, processed.Reason };
+                processed.Receiver = Text(input.Receiver, 2, 150, "Người nhận"); processed.Reason = Text(input.Reason, 3, 2000, "Lý do"); Touch(processed);
+                Audit(a, "Transfer", processed.Id, "metadata", new { previous, processed.Receiver, processed.Reason });
+                return await Finish(tx, processed, ct);
+            }
+        }
+        var asset = await AssetExists(input.AssetId,ct); Permit(a,permission,asset.UnitId);
+        if (asset.Status!="good" || await db.RepairTickets.AnyAsync(x=>x.AssetId==asset.Id && x.Status!="done" && x.Status!="rejected",ct)) throw new BusinessError(409,"Chỉ bàn giao tài sản hoạt động tốt, không có sửa chữa đang mở.");
+        await UnitExists(input.ToUnitId,ct);
+        // A sender may propose a destination outside its scope; only the recipient can confirm it.
+        if (input.ToRoomId is { } roomId) await RoomExists(roomId,ct);
+        if (asset.UnitId==input.ToUnitId && asset.RoomId==input.ToRoomId) throw new BusinessError(400,"Vị trí nhận trùng vị trí hiện tại.");
+        var transfer = id is null ? new Transfer { AssetId=asset.Id, FromUnitId=asset.UnitId, FromRoomId=asset.RoomId, CreatorId=a.UserId } : await TransferExists(id.Value,ct);
+        if (id is not null)
+        {
+            Version(transfer,input.Version); Permit(a,permission,transfer.FromUnitId);
+            if (!a.CanAccessRecord(permission, transfer.FromUnitId, transfer.CreatorId)) throw new BusinessError(403,"Chỉ được sửa phiếu do mình lập.");
+            if (transfer.Status!="pending" || transfer.AssetId!=input.AssetId) throw new BusinessError(409,"Chỉ sửa phiếu chờ xử lý và không đổi tài sản.");
+        }
+        transfer.ToUnitId=input.ToUnitId; transfer.ToRoomId=input.ToRoomId; transfer.Receiver=Text(input.Receiver,2,150,"Người nhận"); transfer.Reason=Text(input.Reason,3,2000,"Lý do"); Touch(transfer);
+        if (id is null) db.Transfers.Add(transfer); Audit(a,"Transfer",transfer.Id,id is null?"create":"update",new {transfer.AssetId,transfer.FromUnitId,transfer.FromRoomId,transfer.ToUnitId,transfer.ToRoomId,transfer.Receiver,transfer.Reason});
+        return await Finish(tx,transfer,ct);
+    }
+    public async Task<Transfer> ProcessTransfer(CurrentAccess a, Guid id, VersionInput input, bool confirm, CancellationToken ct)
+    {
+        await using var tx = await Begin(ct, () => TransferLocks(id, null, null, ct)); var transfer=await TransferExists(id,ct); Version(transfer,input.Version);
+        Permit(a,confirm?"transfers.confirm":"transfers.cancel",confirm?transfer.ToUnitId:transfer.FromUnitId);
+        if (!a.CanAccessRecord(confirm ? "transfers.confirm" : "transfers.cancel", confirm ? transfer.ToUnitId : transfer.FromUnitId, transfer.CreatorId)) throw new BusinessError(403,"Không được xử lý phiếu của người khác.");
+        if (transfer.Status!="pending") throw new BusinessError(409,"Phiếu đã được xử lý.");
+        if (confirm)
+        {
+            var asset=await AssetExists(transfer.AssetId,ct);
+            if (asset.UnitId!=transfer.FromUnitId || asset.RoomId!=transfer.FromRoomId || asset.Status!="good" || await db.RepairTickets.AnyAsync(x=>x.AssetId==asset.Id && x.Status!="done" && x.Status!="rejected",ct)) throw new BusinessError(409,"Tài sản đã đổi vị trí/tình trạng hoặc còn sửa chữa đang mở.");
+            if (transfer.ToRoomId is { } roomId) await RoomExists(roomId,ct);
+            asset.UnitId=transfer.ToUnitId; asset.RoomId=transfer.ToRoomId; Touch(asset);
+            Audit(a,"Asset",asset.Id,"transfer",new {transfer.Id,transfer.FromUnitId,transfer.FromRoomId,transfer.ToUnitId,transfer.ToRoomId});
+        }
+        transfer.Status=confirm?"confirmed":"cancelled"; transfer.ProcessedBy=a.UserId; transfer.ProcessedAt=DateTimeOffset.UtcNow; Touch(transfer);
+        Audit(a,"Transfer",id,transfer.Status,new {transfer.AssetId}); return await Finish(tx,transfer,ct);
+    }
+    public async Task DeleteTransfer(CurrentAccess a, Guid id, Guid version, CancellationToken ct)
+    {
+        await using var tx=await Begin(ct, () => TransferLocks(id, null, null, ct)); var transfer=await TransferExists(id,ct); Permit(a,"transfers.delete",transfer.FromUnitId); Version(transfer,version);
+        if (transfer.Status!="pending") throw new BusinessError(409,"Phiếu đã xử lý phải giữ lịch sử.");
+        if (!a.CanAccessRecord("transfers.delete", transfer.FromUnitId, transfer.CreatorId)) throw new BusinessError(403,"Không được xóa phiếu của người khác.");
+        db.Transfers.Remove(transfer); Audit(a,"Transfer",id,"delete",new {transfer.AssetId}); await Finish(tx,true,ct);
+    }
+    public async Task<Transfer> CorrectTransfer(CurrentAccess a, Guid id, TransferCorrectionInput input, CancellationToken ct)
+    {
+        await using var tx = await Begin(ct, () => TransferLocks(id, null, input.ToRoomId, ct)); var transfer = await TransferExists(id, ct); Version(transfer, input.Version);
+        Permit(a, "transfers.update", transfer.FromUnitId); Permit(a, "transfers.confirm", transfer.ToUnitId); Permit(a, "transfers.confirm", input.ToUnitId);
+        if (!a.CanAccessRecord("transfers.update", transfer.FromUnitId, transfer.CreatorId) ||
+            !a.CanAccessRecord("transfers.confirm", transfer.ToUnitId, transfer.CreatorId) ||
+            !a.CanAccessRecord("transfers.confirm", input.ToUnitId, transfer.CreatorId))
+            throw new BusinessError(403, "Không được điều chỉnh phiếu của người khác.");
+        if (transfer.Status != "confirmed") throw new BusinessError(409, "Chỉ điều chỉnh đích phiếu đã nhận.");
+        var asset = await AssetExists(transfer.AssetId, ct);
+        if (asset.UnitId != transfer.ToUnitId || asset.RoomId != transfer.ToRoomId || asset.Status != "good" ||
+            await db.Transfers.AnyAsync(x => x.AssetId == asset.Id && x.Id != id && (x.Status == "pending" || x.Status == "confirmed" && x.ProcessedAt >= transfer.ProcessedAt), ct) ||
+            await db.RepairTickets.AnyAsync(x => x.AssetId == asset.Id && x.Status != "done" && x.Status != "rejected", ct))
+            throw new BusinessError(409, "Tài sản đã thay đổi hoặc có nghiệp vụ tiếp theo. Không được sửa đích của phiếu cũ.");
+        await UnitExists(input.ToUnitId, ct); if (input.ToRoomId is { } room) await RoomExists(room, ct);
+        if (input.ToUnitId == transfer.ToUnitId && input.ToRoomId == transfer.ToRoomId || input.ToUnitId == transfer.FromUnitId && input.ToRoomId == transfer.FromRoomId)
+            throw new BusinessError(400, "Đích điều chỉnh phải khác đích hiện tại và nơi giao ban đầu.");
+        var reason = Text(input.Reason, 5, 2000, "Lý do điều chỉnh");
+        var previous = new { transfer.ToUnitId, transfer.ToRoomId };
+        transfer.ToUnitId = input.ToUnitId; transfer.ToRoomId = input.ToRoomId; Touch(transfer);
+        asset.UnitId = input.ToUnitId; asset.RoomId = input.ToRoomId; Touch(asset);
+        Audit(a, "Transfer", id, "correct_destination", new { previous, transfer.ToUnitId, transfer.ToRoomId, reason });
+        Audit(a, "Asset", asset.Id, "correct_transfer", new { transfer.Id, previous, transfer.ToUnitId, transfer.ToRoomId, reason });
+        return await Finish(tx, transfer, ct);
+    }
+}

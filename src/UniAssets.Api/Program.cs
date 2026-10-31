@@ -31,6 +31,7 @@ builder.Services.AddScoped<IAccessService, AccessService>();
 builder.Services.AddScoped<IUserAdministration, UserAdministration>();
 builder.Services.AddScoped<UniAssets.Application.Operations.IOperations, UniAssets.Infrastructure.Operations.OperationsService>();
 builder.Services.AddScoped<UniAssets.Application.Operations.IReportOperations, UniAssets.Infrastructure.Operations.ReportOperations>();
+builder.Services.AddScoped<UniAssets.Application.Operations.ITransferOperations, UniAssets.Infrastructure.Operations.TransferOperations>();
 builder.Services.AddScoped<UniAssets.Application.Operations.IPublicationOperations, UniAssets.Infrastructure.Operations.PublicationOperations>();
 builder.Services.AddScoped<UniAssets.Application.Operations.IInventoryOperations, UniAssets.Infrastructure.Operations.InventoryOperations>();
 var redisOptions = builder.Configuration.GetSection("Redis").Get<UniAssets.Infrastructure.Caching.RedisCacheOptions>() ?? new();

@@ -40,20 +40,6 @@ public sealed class OperationsController(IOperations service) : ControllerBase
     public async Task<IActionResult> DeleteAsset(Guid id, Guid version, CancellationToken ct) { await service.DeleteAsset(CurrentActor.Get(HttpContext), id, version, ct); return NoContent(); }
     [HttpGet("assets/{id:guid}/history"), Authorize(Policy = "permission:assets.read")]
     public async Task<IActionResult> History(Guid id, CancellationToken ct) => Ok(await service.History(CurrentActor.Get(HttpContext), "Asset", id.ToString(), ct));
-    [HttpGet("transfers"), Authorize(Policy = "permission:transfers.read")]
-    public async Task<IActionResult> Transfers(int page = 1, int pageSize = 20, Guid? assetId = null, CancellationToken ct = default) => Ok(await service.Transfers(CurrentActor.Get(HttpContext), page, pageSize, assetId, ct));
-    [HttpPost("transfers"), Authorize(Policy = "permission:transfers.create")]
-    public async Task<IActionResult> CreateTransfer(TransferInput input, CancellationToken ct) => StatusCode(201, await service.SaveTransfer(CurrentActor.Get(HttpContext), null, input, ct));
-    [HttpPut("transfers/{id:guid}"), Authorize(Policy = "permission:transfers.update")]
-    public async Task<IActionResult> UpdateTransfer(Guid id, TransferInput input, CancellationToken ct) => Ok(await service.SaveTransfer(CurrentActor.Get(HttpContext), id, input, ct));
-    [HttpPost("transfers/{id:guid}/confirm"), Authorize(Policy = "permission:transfers.confirm")]
-    public async Task<IActionResult> Confirm(Guid id, VersionInput input, CancellationToken ct) => Ok(await service.ProcessTransfer(CurrentActor.Get(HttpContext), id, input, true, ct));
-    [HttpPost("transfers/{id:guid}/cancel"), Authorize(Policy = "permission:transfers.cancel")]
-    public async Task<IActionResult> Cancel(Guid id, VersionInput input, CancellationToken ct) => Ok(await service.ProcessTransfer(CurrentActor.Get(HttpContext), id, input, false, ct));
-    [HttpPost("transfers/{id:guid}/correction"), Authorize(Policy = "permission:transfers.confirm")]
-    public async Task<IActionResult> CorrectTransfer(Guid id, TransferCorrectionInput input, CancellationToken ct) => Ok(await service.CorrectTransfer(CurrentActor.Get(HttpContext), id, input, ct));
-    [HttpDelete("transfers/{id:guid}"), Authorize(Policy = "permission:transfers.delete")]
-    public async Task<IActionResult> DeleteTransfer(Guid id, Guid version, CancellationToken ct) { await service.DeleteTransfer(CurrentActor.Get(HttpContext), id, version, ct); return NoContent(); }
     [HttpGet("tickets"), Authorize(Policy = "permission:tickets.read")]
     public async Task<IActionResult> Tickets(int page = 1, int pageSize = 20, Guid? assetId = null, CancellationToken ct = default) => Ok(await service.Tickets(CurrentActor.Get(HttpContext), page, pageSize, assetId, ct));
     [HttpPost("tickets"), Authorize(Policy = "permission:tickets.create")]
