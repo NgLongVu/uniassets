@@ -11,6 +11,10 @@ public sealed record RoomInput([Required, MaxLength(80)] string Code, [Required,
 public sealed record AssetInput([Required, MaxLength(80)] string Code, [Required, StringLength(200, MinimumLength = 2)] string Name,
     [Required, MaxLength(100)] string Category, [Required] string UnitId, Guid? RoomId, [Range(typeof(decimal), "0", "9999999999999999.99")] decimal Price,
     DateOnly? Bought, DateOnly? Warranty, [MaxLength(2000)] string Note, Guid Version);
+public sealed record IntakeInput(Guid RequestId, [Required] AssetInput Asset, [Required] string Status,
+    [Required, StringLength(2000, MinimumLength = 5)] string ReviewNote, bool ConfirmedIndividual);
+public sealed record IntakeResult(Guid AssetId, string Code, bool AlreadyCreated);
+public sealed record IntakeView(Guid AssetId, string Code, string Name, string ReviewNote, DateTimeOffset CreatedAt);
 public sealed record StatusInput([Required] string Status, [Required, StringLength(2000, MinimumLength = 3)] string Reason, Guid Version);
 public sealed record VersionInput(Guid Version);
 public sealed record TransferCorrectionInput([Required] string ToUnitId, Guid? ToRoomId, [Required, StringLength(2000, MinimumLength = 5)] string Reason, Guid Version);
@@ -45,6 +49,9 @@ public sealed record InventoryRow(Guid Id, Guid Version, DateTimeOffset CreatedA
 
 public interface IOperations
 {
+    Task<IntakeResult> IntakePublication(CurrentAccess actor, Guid publicationId, IntakeInput input, CancellationToken ct);
+    Task<IntakeView[]> PublicationIntakes(CurrentAccess actor, Guid publicationId, CancellationToken ct);
+
     Task<PageResult<PublishedAsset>> PublishedAssets(CurrentAccess actor, string? search, int page, int size, CancellationToken ct);
     Task<PublishedAsset> PublishedAsset(CurrentAccess actor, Guid id, CancellationToken ct);
     Task<Unit> SaveUnit(CurrentAccess actor, string? id, UnitInput input, CancellationToken ct);

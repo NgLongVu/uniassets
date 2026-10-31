@@ -110,13 +110,17 @@ public sealed partial class OperationsService(UniAssetsDbContext db, UniAssets.A
     public async Task<Asset> SaveAsset(CurrentAccess a, Guid? id, AssetInput input, CancellationToken ct)
     {
         await using var tx = await Begin(ct); var permission = id is null ? "assets.create" : "assets.update"; Permit(a,permission,input.UnitId); await UnitExists(input.UnitId,ct);
-        if (input.Price < 0 || input.Price > 9999999999999999.99m || decimal.Round(input.Price,2) != input.Price || input.Bought is { } bought && input.Warranty < bought) throw new BusinessError(400,"Giá hoặc thời hạn bảo hành không hợp lệ.");
         var asset = id is null ? new Asset { UnitId = input.UnitId } : await AssetExists(id.Value,ct);
         if (id is not null) { Permit(a,permission,asset.UnitId); Version(asset,input.Version); if (asset.UnitId != input.UnitId || asset.RoomId != input.RoomId) throw new BusinessError(409,"Đổi đơn vị hoặc vị trí tài sản phải qua phiếu bàn giao."); }
         else if (input.RoomId is not null) throw new BusinessError(400,"Tài sản mới chưa bố trí phòng. Hãy lập bàn giao để đưa vào phòng.");
+        ApplyAssetInput(asset, input);
+        if (id is null) db.Assets.Add(asset); Audit(a,"Asset",asset.Id,id is null?"create":"update",new {asset.Code,asset.Name,asset.Price,asset.Category,asset.Bought,asset.Warranty,asset.Note}); return await Finish(tx,asset,ct);
+    }
+    private static void ApplyAssetInput(Asset asset, AssetInput input)
+    {
+        if (input.Price < 0 || input.Price > 9999999999999999.99m || decimal.Round(input.Price,2) != input.Price || input.Bought is { } bought && input.Warranty < bought) throw new BusinessError(400,"Giá hoặc thời hạn bảo hành không hợp lệ.");
         asset.Code = Code(input.Code); asset.Name = Text(input.Name,2,200,"Tên tài sản"); asset.Category = Text(input.Category,1,100,"Loại tài sản");
         asset.Price = input.Price; asset.Bought = input.Bought; asset.Warranty = input.Warranty; asset.Note = Text(input.Note,0,2000,"Ghi chú"); Touch(asset);
-        if (id is null) db.Assets.Add(asset); Audit(a,"Asset",asset.Id,id is null?"create":"update",new {asset.Code,asset.Name,asset.Price,asset.Category,asset.Bought,asset.Warranty,asset.Note}); return await Finish(tx,asset,ct);
     }
     public async Task<Asset> AssetStatus(CurrentAccess a, Guid id, StatusInput input, CancellationToken ct)
     {

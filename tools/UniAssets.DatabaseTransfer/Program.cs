@@ -13,7 +13,8 @@ var targetString = Environment.GetEnvironmentVariable("UNIASSETS_TRANSFER_TARGET
 var options = new DbContextOptionsBuilder<UniAssetsDbContext>();
 DatabaseProvider.Configure(options, targetString, "SqlServer");
 await using var context = new UniAssetsDbContext(options.Options);
-await context.Database.MigrateAsync();
+var verifyOnly = args.Contains("--verify");
+if (!verifyOnly) await context.Database.MigrateAsync();
 await using var source = new NpgsqlConnection(sourceString);
 await source.OpenAsync();
 await using var sourceTx = await source.BeginTransactionAsync(IsolationLevel.RepeatableRead);
@@ -22,7 +23,6 @@ await using var target = new SqlConnection(targetString);
 await target.OpenAsync();
 await using var targetTx = (SqlTransaction)await target.BeginTransactionAsync(IsolationLevel.Serializable);
 var tables = context.Model.GetEntityTypes().Select(x => x.GetTableName()!).Distinct().Where(x => x != "CacheGenerations").Order().ToArray();
-var verifyOnly = args.Contains("--verify");
 if (!verifyOnly)
 {
     // Refuse to overwrite even a partially populated destination.
@@ -36,6 +36,19 @@ if (!verifyOnly)
 }
 foreach (var table in tables)
 {
+    if (table == "PublishedAssetIntakes")
+    {
+        // This table was introduced after the archived PostgreSQL schema.
+        await using var exists = new NpgsqlCommand("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_name=@table", source, sourceTx);
+        exists.Parameters.AddWithValue("table", table);
+        if ((long)(await exists.ExecuteScalarAsync())! == 0)
+        {
+            await using var empty = new SqlCommand($"SELECT COUNT_BIG(*) FROM [dbo].[{table}]", target, targetTx);
+            if ((long)(await empty.ExecuteScalarAsync())! != 0) throw new InvalidOperationException("Destination has post-cutover intakes; cannot compare to archived source.");
+            Console.WriteLine("Verified PublishedAssetIntakes: empty, added after source snapshot.");
+            continue;
+        }
+    }
     await using var read = new NpgsqlCommand($"SELECT * FROM \"{table}\"", source, sourceTx);
     await using var reader = await read.ExecuteReaderAsync();
     var data = new DataTable(); data.Load(reader);

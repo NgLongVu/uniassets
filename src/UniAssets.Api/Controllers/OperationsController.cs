@@ -14,6 +14,12 @@ public sealed class OperationsController(IOperations service) : ControllerBase
     [HttpGet("published-assets/{id:guid}"), Authorize(Policy = "permission:assets.read")]
     public async Task<IActionResult> PublishedAsset(Guid id, CancellationToken ct)
         => Ok(await service.PublishedAsset(CurrentActor.Get(HttpContext), id, ct));
+    [HttpPost("published-assets/{id:guid}/intakes"), Authorize(Policy = "permission:assets.create")]
+    public async Task<IActionResult> IntakePublication(Guid id, IntakeInput input, CancellationToken ct)
+    { var result = await service.IntakePublication(CurrentActor.Get(HttpContext), id, input, ct); return StatusCode(result.AlreadyCreated ? 200 : 201, result); }
+    [HttpGet("published-assets/{id:guid}/intakes"), Authorize(Policy = "permission:assets.read")]
+    public async Task<IActionResult> PublicationIntakes(Guid id, CancellationToken ct)
+        => Ok(await service.PublicationIntakes(CurrentActor.Get(HttpContext), id, ct));
     [HttpPost("units"), Authorize(Policy = "permission:units.create")]
     public async Task<IActionResult> CreateUnit(UnitInput input, CancellationToken ct) => StatusCode(201, await service.SaveUnit(CurrentActor.Get(HttpContext), null, input, ct));
     [HttpPut("units/{id}"), Authorize(Policy = "permission:units.update")]

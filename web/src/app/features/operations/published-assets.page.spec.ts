@@ -1,3 +1,4 @@
+import { AuthService } from '../../core/auth/auth.service';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
@@ -10,7 +11,7 @@ describe('Published source browsing', () => {
     get.mockReset().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
     TestBed.configureTestingModule({
       imports: [PublishedAssetsPage],
-      providers: [provideRouter([]), { provide: OperationsApi, useValue: { get } }],
+      providers: [{ provide: AuthService, useValue: { has: () => false } }, provideRouter([]), { provide: OperationsApi, useValue: { get } }],
     });
   });
 

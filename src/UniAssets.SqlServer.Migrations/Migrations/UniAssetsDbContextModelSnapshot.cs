@@ -853,6 +853,46 @@ namespace UniAssets.SqlServer.Migrations.Migrations
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
+            modelBuilder.Entity("UniAssets.Domain.Operations.PublishedAssetIntake", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("PublishedAssetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("ReviewNote")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("ReviewedBy")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetId")
+                        .IsUnique();
+
+                    b.HasIndex("PublishedAssetId");
+
+                    b.ToTable("PublishedAssetIntakes");
+                });
+
             modelBuilder.Entity("UniAssets.Domain.Operations.RepairTicket", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1330,6 +1370,21 @@ namespace UniAssets.SqlServer.Migrations.Migrations
                     b.HasOne("UniAssets.Domain.Authorization.Unit", null)
                         .WithMany()
                         .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("UniAssets.Domain.Operations.PublishedAssetIntake", b =>
+                {
+                    b.HasOne("UniAssets.Domain.Operations.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("UniAssets.Domain.Operations.PublishedAsset", null)
+                        .WithMany()
+                        .HasForeignKey("PublishedAssetId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

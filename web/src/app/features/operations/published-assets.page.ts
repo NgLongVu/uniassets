@@ -1,3 +1,5 @@
+import { AuthService } from '../../core/auth/auth.service';
+import { PublicationIntake } from './publication-intake';
 import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -28,7 +30,7 @@ interface PublishedAsset {
 
 @Component({
   selector: 'app-published-assets-page',
-  imports: [ReactiveFormsModule, RouterLink, OperationState],
+  imports: [PublicationIntake,ReactiveFormsModule, RouterLink, OperationState],
   template: `
     <a routerLink="/assets">← Quản lý tài sản</a>
     <h1>Hồ sơ tài sản công khai</h1>
@@ -114,6 +116,7 @@ interface PublishedAsset {
                       >
                     }
                   </details>
+                  @if (auth.has('assets.create')) { <button type="button" (click)="intake.set(row)">Đối soát và tiếp nhận</button> }
                 </td>
               </tr>
             } @empty {
@@ -134,6 +137,7 @@ interface PublishedAsset {
         </button>
       </div>
     </section>
+    @if (intake(); as source) { <app-publication-intake [source]="source" (closed)="intake.set(null)" /> }
   `,
   styles: [
     `
@@ -174,6 +178,8 @@ interface PublishedAsset {
   ],
 })
 export class PublishedAssetsPage {
+  readonly auth = inject(AuthService);
+  readonly intake = signal<PublishedAsset | null>(null);
   private readonly api = inject(OperationsApi);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);

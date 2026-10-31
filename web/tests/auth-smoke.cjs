@@ -1,5 +1,5 @@
 'use strict';
-// Run by the .NET integration fixture: real Kestrel + isolated PostgreSQL, no mock API.
+// Run by the .NET integration fixture: real Kestrel + isolated SQL Server, no mock API.
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -124,6 +124,7 @@ const server = http.createServer((req, res) => {
     assert.doesNotMatch(storage, /access_token|refresh_token|id_token/);
     assert.equal(page.url().includes('code='), false);
     await require('./operations-flow.cjs')(page, images);
+    await require('./intake-flow.cjs')(page, images, process.env.UNIASSETS_E2E_INTAKE_SOURCE);
     await page.getByRole('link', { name: 'Tổng quan', exact: true }).click();
     await page.screenshot({ path: path.join(images, 'workspace-desktop.png'), fullPage: true });
     await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();

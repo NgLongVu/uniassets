@@ -18,6 +18,7 @@ public sealed partial class AuthenticationTests(OidcFixture fixture) : IClassFix
     public async Task BrowserLoginAndLogoutUseRealApiAndDoNotPersistTokens()
     {
         var user = await fixture.CreateUserAsync("admin", null, ScopeType.All);
+        var intakeSource = await IntakeSource("TRUONG");
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "UniAssets.sln"))) directory = directory.Parent;
         var root = directory!.FullName;
@@ -28,6 +29,7 @@ public sealed partial class AuthenticationTests(OidcFixture fixture) : IClassFix
             RedirectStandardOutput = true, RedirectStandardError = true
         };
         start.ArgumentList.Add(Path.Combine(root, "web", "tests", "auth-smoke.cjs"));
+        start.Environment["UNIASSETS_E2E_INTAKE_SOURCE"] = intakeSource.Name;
         start.Environment["UNIASSETS_E2E_EMAIL"] = user.Email;
         start.Environment["UNIASSETS_E2E_PASSWORD"] = user.Password;
         using var process = System.Diagnostics.Process.Start(start)!;

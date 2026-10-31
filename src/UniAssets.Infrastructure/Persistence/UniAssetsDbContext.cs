@@ -8,6 +8,7 @@ namespace UniAssets.Infrastructure.Persistence;
 
 public sealed class UniAssetsDbContext(DbContextOptions<UniAssetsDbContext> options) : IdentityUserContext<AppUser>(options)
 {
+    public DbSet<PublishedAssetIntake> PublishedAssetIntakes => Set<PublishedAssetIntake>();
     public DbSet<CacheGeneration> CacheGenerations => Set<CacheGeneration>();
     public DbSet<Unit> Units => Set<Unit>();
     public DbSet<RoleDefinition> Roles => Set<RoleDefinition>();
@@ -33,6 +34,15 @@ public sealed class UniAssetsDbContext(DbContextOptions<UniAssetsDbContext> opti
             b.HasKey(x => x.Id);
             b.HasData(new CacheGeneration { Id = 1, Token = Guid.Empty });
             b.ToTable("CacheGenerations", t => t.HasCheckConstraint("CK_CacheGeneration_Singleton", "\"Id\" = 1"));
+        });
+        model.Entity<PublishedAssetIntake>(b => {
+            b.HasKey(x => x.Id);
+            b.HasOne<PublishedAsset>().WithMany().HasForeignKey(x => x.PublishedAssetId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Asset>().WithMany().HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => x.AssetId).IsUnique();
+            b.Property(x => x.ReviewedBy).HasMaxLength(450).IsRequired();
+            b.Property(x => x.ReviewNote).HasMaxLength(2000).IsRequired();
+            b.Property(x => x.RequestHash).HasMaxLength(64).IsRequired();
         });
         model.Entity<PublishedAsset>(b =>
         {

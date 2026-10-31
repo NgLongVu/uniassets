@@ -49,3 +49,11 @@ Nguồn PostgreSQL được giữ nguyên và đã backup trong `.local/backups`
 Docker Compose dùng SQL Server Developer cho môi trường phát triển; cần chấp nhận điều khoản Microsoft qua `MSSQL_ACCEPT_EULA=Y` và tự đặt `MSSQL_SA_PASSWORD` mạnh. Compose không được kiểm chứng trên máy hiện tại vì chưa có Docker. Không dùng Developer edition cho production.
 
 Kết quả xác minh 31/10/2026: Angular build đạt, 20 Angular tests, 13 .NET unit tests và 41 integration/browser tests đạt trên SQL Server/Redis riêng. Đăng nhập bằng tài khoản đã chuyển và kiểm tra UI thực tế: admin thấy 4.402 hồ sơ, faculty ngoài scope thấy 0; tìm kiếm Unicode/phân trang đạt. Đích có 10 cache triggers, snapshot ON, tất cả FK/CHECK được bật và trusted. Backup SQL Server đã RESTORE vào DB riêng, đối chiếu 4.402 hồ sơ/7 tài khoản/7 grant và DBCC CHECKDB đạt.
+
+## Tiếp nhận hồ sơ công khai
+
+Tại Hồ sơ công khai → Đối soát và tiếp nhận, người dùng có quyền đọc nguồn và tạo tài sản ở đơn vị đích nhập thông tin của **một** tài sản đã kiểm chứng: mã, tên, loại, nguyên giá, tình trạng, đơn vị quản lý và căn cứ đối soát. Ngày mua/bảo hành không bắt buộc; tài sản mới chưa bố trí phòng. Không suy diễn số lượng/giá/tình trạng từ cột gốc của một nhóm.
+
+Tạo tài sản, liên kết `PublishedAssetIntakes` và audit trong cùng transaction. Mã yêu cầu giúp gửi lại không tạo trùng; mã tài sản unique. Một dòng nguồn có thể liên kết nhiều tài sản riêng biệt đã đối soát, không phải nhập cả nhóm tự động. Hồ sơ gốc giữ nguyên; lịch sử tiếp nhận chỉ trả các tài sản trong phạm vi được xem.
+
+Migration `PublishedAssetIntake` bổ sung bảng provenance, không tự tiếp nhận bất kỳ hồ sơ nào. Không seed dữ liệu minh họa vào UniAssets. Script seed cũ luôn từ chối; kiểm thử dùng fixture DB riêng.
