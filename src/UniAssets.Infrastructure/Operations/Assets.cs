@@ -20,7 +20,7 @@ public sealed class AssetOperations(UniAssetsDbContext db, IReadCache cache) : O
         return Page(query.OrderBy(x => x.Code).ThenBy(x => x.Id).Select(x => new LookupOption(x.Id.ToString().ToLower(), x.Code + " · " + x.Name, x.UnitId, x.RoomId, x.Status)), page, Math.Clamp(size, 1, 50), ct);
     }
 
-    public Task<PageResult<AssetRow>> Assets(CurrentAccess a, ReportFilter filter, int page, int size, CancellationToken ct) => Page(AssetQuery(a, "assets.read", filter).OrderBy(x => x.Code).Select(x => new AssetRow(x.Id, x.Version, x.CreatedAt, x.UpdatedAt, x.Code, x.Name, x.Category, x.UnitId, x.RoomId, x.Status, x.Price, x.Bought, x.Warranty, x.Note, db.Rooms.Where(room => room.Id == x.RoomId).Select(room => room.Code + " · " + room.Name).FirstOrDefault())), page, size, ct);
+    public Task<PageResult<AssetRow>> Assets(CurrentAccess a, ReportFilter filter, int page, int size, CancellationToken ct) => Page(AssetQuery(a, "assets.read", filter).OrderBy(x => x.Code).Select(x => new AssetRow(x.Id, x.Version, x.CreatedAt, x.UpdatedAt, x.Code, x.Name, x.Category, x.UnitId, x.RoomId, x.Status, x.Price, x.Bought, x.Warranty, x.Note, db.Rooms.Where(room => room.Id == x.RoomId).Select(room => room.Code + " · " + room.Name).FirstOrDefault(), x.Kind)), page, size, ct);
     public async Task<Asset> SaveAsset(CurrentAccess a, Guid? id, AssetInput input, CancellationToken ct)
     {
         await using var tx = await Begin(ct, () => id is { } key ? AssetLocks(key, ct) : NewAssetLocks(input.Code));

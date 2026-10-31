@@ -15,6 +15,8 @@ public sealed class UniAssetsDbContext(DbContextOptions<UniAssetsDbContext> opti
     public DbSet<RoleGrant> RoleGrants => Set<RoleGrant>();
     public DbSet<AuthSession> AuthSessions => Set<AuthSession>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    public DbSet<Building> Buildings => Set<Building>();
+    public DbSet<StaffMember> StaffMembers => Set<StaffMember>();
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<PublishedAsset> PublishedAssets => Set<PublishedAsset>();
     public DbSet<Asset> Assets => Set<Asset>();

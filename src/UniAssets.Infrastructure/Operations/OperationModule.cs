@@ -100,6 +100,10 @@ public abstract partial class OperationModule(UniAssetsDbContext context, IReadC
 
     protected static void ApplyAssetInput(Asset asset, AssetInput input)
     {
+        if (input.Kind is not ("equipment" or "furniture" or "software" or "vehicle" or "building" or "land") ||
+            asset.RoomId is not null && input.Kind is not ("equipment" or "furniture"))
+            throw new BusinessError(400,"Loại tài sản hoặc vị trí không phù hợp.");
+        asset.Kind=input.Kind;
         if (input.Price < 0 || input.Price > 9999999999999999.99m || decimal.Round(input.Price, 2) != input.Price || input.Bought is { } bought && input.Warranty < bought)
             throw new BusinessError(400, "Giá hoặc thời hạn bảo hành không hợp lệ.");
         asset.Code = Code(input.Code);

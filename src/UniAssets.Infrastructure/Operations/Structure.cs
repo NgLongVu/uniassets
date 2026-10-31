@@ -10,7 +10,8 @@ using UniAssets.Domain.Authorization;
 using UniAssets.Domain.Operations;
 
 namespace UniAssets.Infrastructure.Operations;
-public sealed class StructureOperations(UniAssetsDbContext db, IReadCache cache) : OperationModule(db, cache), IStructureOperations
+
+public sealed partial class StructureOperations(UniAssetsDbContext db, IReadCache cache) : OperationModule(db, cache), IStructureOperations
 {
     public async Task<Unit> SaveUnit(CurrentAccess a, string? id, UnitInput input, CancellationToken ct)
     {
@@ -103,13 +104,18 @@ public sealed class StructureOperations(UniAssetsDbContext db, IReadCache cache)
             Version(room, input.Version);
         }
 
+        if (input.Capacity is < 1 or > 2000 || input.Kind is not ("classroom" or "computer_lab" or "laboratory" or "office" or "warehouse" or "technical")) throw new BusinessError(400, "Loại phòng hoặc sức chứa không hợp lệ.");
+        if (input.BuildingId is { } building && !await db.Buildings.AnyAsync(x => x.Id == building, ct)) throw new BusinessError(400, "Không tìm thấy tòa nhà.");
+        if (input.ResponsibleStaffId is { } person && !await db.StaffMembers.AnyAsync(x => x.Id == person && x.UnitId == input.UnitId, ct)) throw new BusinessError(400, "Người phụ trách phải thuộc đơn vị phòng.");
+        if (id is not null && await db.Assets.CountAsync(x => x.RoomId == room.Id, ct) > input.Capacity) throw new BusinessError(409, "Sức chứa thấp hơn số tài sản đang bố trí.");
+        room.BuildingId = input.BuildingId; room.ResponsibleStaffId = input.ResponsibleStaffId; room.Kind = input.Kind; room.Capacity = input.Capacity;
         room.Code = Code(input.Code);
         room.Name = Text(input.Name, 2, 200, "Tên phòng");
         room.UnitId = input.UnitId;
         Touch(room);
         if (id is null)
             db.Rooms.Add(room);
-        Audit(a, "Room", room.Id, id is null ? "create" : "update", new { room.Code, room.UnitId });
+        Audit(a, "Room", room.Id, id is null ? "create" : "update", new { room.Code, room.UnitId, room.BuildingId, room.ResponsibleStaffId, room.Kind, room.Capacity });
         return await Finish(tx, room, ct);
     }
 

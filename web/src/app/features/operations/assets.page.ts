@@ -41,6 +41,7 @@ export class AssetsPage extends OperationPage implements OnInit {
     roomId: new FormControl('', { nonNullable: true }),
   });
   readonly form = new FormGroup({
+    kind: new FormControl('equipment', { nonNullable: true }),
     code: new FormControl('', { nonNullable: true, validators: Validators.required }),
     name: new FormControl('', {
       nonNullable: true,
@@ -176,6 +177,15 @@ export class AssetsPage extends OperationPage implements OnInit {
           delete: 'Xóa tài sản',
           transfer: 'Xác nhận bàn giao',
           correct_transfer: 'Điều chỉnh bàn giao',
+          simulation_profile: 'Bổ sung hồ sơ vận hành mô phỏng',
+          import_source_unverified: 'Nhập hồ sơ nguồn để đối chiếu',
+          repair_new: 'Ghi nhận báo hỏng',
+          repair_received: 'Tiếp nhận sửa chữa',
+          repair_progress: 'Thực hiện sửa chữa',
+          repair_waiting: 'Chờ nghiệm thu sửa chữa',
+          repair_done: 'Hoàn tất sửa chữa',
+          repair_rejected: 'Từ chối yêu cầu sửa chữa',
+          condition_review: 'Rà soát tình trạng tài sản',
         } as Record<string, string>
       )[action] ?? 'Cập nhật hồ sơ'
     );
@@ -195,14 +205,36 @@ export class AssetsPage extends OperationPage implements OnInit {
         Status: 'Trạng thái sau',
         reason: 'Lý do',
       };
-      return Object.entries(value)
+      const fields = Object.entries(value)
         .filter(([key]) => labels[key])
+        .filter(([, v]) => typeof v !== 'object' || v === null)
         .map(([key, v]) => ({
           label: labels[key],
           value: ['previous', 'Status'].includes(key)
             ? this.statusLabel(String(v))
             : String(v ?? '—'),
         }));
+      for (const key of ['previous', 'next']) {
+        const state = value[key];
+        if (!state || typeof state !== 'object') continue;
+        const record = state as Record<string, unknown>;
+        const label = key === 'previous' ? 'Trước' : 'Sau';
+        if (typeof record['Status'] === 'string')
+          fields.push({
+            label: label + ' · Tình trạng',
+            value: this.statusLabel(record['Status']),
+          });
+        if (typeof record['UnitId'] === 'string')
+          fields.push({ label: label + ' · Đơn vị', value: this.unitName(record['UnitId']) });
+        if ('RoomId' in record)
+          fields.push({
+            label: label + ' · Phòng',
+            value: this.roomName(record['RoomId'] as string | null),
+          });
+      }
+      if (value['simulation'])
+        fields.push({ label: 'Nguồn bổ sung', value: 'Dữ liệu vận hành mô phỏng để kiểm thử' });
+      return fields;
     } catch {
       return [];
     }
@@ -211,6 +243,7 @@ export class AssetsPage extends OperationPage implements OnInit {
     this.selected.set(row);
     this.form.enable();
     this.form.reset({
+      kind: row?.kind ?? 'equipment',
       code: row?.code ?? '',
       name: row?.name ?? '',
       category: row?.category ?? '',

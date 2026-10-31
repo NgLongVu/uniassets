@@ -10,14 +10,35 @@ internal static class OperationsModel
     {
         ConfigureVersion<Room>(model); ConfigureVersion<Asset>(model); ConfigureVersion<Transfer>(model);
         ConfigureVersion<RepairTicket>(model); ConfigureVersion<Inventory>(model);
+        ConfigureVersion<Building>(model); ConfigureVersion<StaffMember>(model);
+        model.Entity<Building>(b =>
+        {
+            b.Property(x => x.Code).HasMaxLength(80).IsRequired(); b.HasIndex(x => x.Code).IsUnique();
+            b.Property(x => x.Name).HasMaxLength(200).IsRequired(); b.Property(x => x.Address).HasMaxLength(300).IsRequired();
+            Unit<Building>(model, nameof(Building.UnitId));
+        });
+        model.Entity<StaffMember>(b =>
+        {
+            b.Property(x => x.Code).HasMaxLength(80).IsRequired(); b.HasIndex(x => x.Code).IsUnique();
+            b.Property(x => x.FullName).HasMaxLength(150).IsRequired(); b.Property(x => x.JobTitle).HasMaxLength(150).IsRequired();
+            Unit<StaffMember>(model, nameof(StaffMember.UnitId));
+            b.HasOne<UniAssets.Infrastructure.Identity.AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => x.UserId).IsUnique().HasFilter("[UserId] IS NOT NULL");
+        });
         model.Entity<Room>(b =>
         {
             b.Property(x => x.Code).HasMaxLength(80).IsRequired(); b.HasIndex(x => x.Code).IsUnique();
+            b.HasOne<Building>().WithMany().HasForeignKey(x => x.BuildingId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<StaffMember>().WithMany().HasForeignKey(x => x.ResponsibleStaffId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(x => x.Kind).HasMaxLength(30).IsRequired();
+            b.ToTable("Rooms", t => { t.HasCheckConstraint("CK_Room_Capacity", "[Capacity] BETWEEN 1 AND 2000"); t.HasCheckConstraint("CK_Room_Kind", "[Kind] IN ('classroom','computer_lab','laboratory','office','warehouse','technical')"); });
             b.Property(x => x.Name).HasMaxLength(200).IsRequired(); Unit<Room>(model, nameof(Room.UnitId));
         });
         model.Entity<Asset>(b =>
         {
             b.Property(x => x.Code).HasMaxLength(80).IsRequired(); b.HasIndex(x => x.Code).IsUnique();
+            b.Property(x => x.Kind).HasMaxLength(30).IsRequired();
+            b.ToTable("Assets", t => { t.HasCheckConstraint("CK_Asset_Kind", "[Kind] IN ('equipment','furniture','software','vehicle','building','land')"); t.HasCheckConstraint("CK_Asset_LocationKind", "[Kind] NOT IN ('software','vehicle','building','land') OR [RoomId] IS NULL"); });
             b.Property(x => x.Name).HasMaxLength(200).IsRequired(); b.Property(x => x.Category).HasMaxLength(100).IsRequired();
             b.Property(x => x.Note).HasMaxLength(2000).IsRequired(); b.Property(x => x.Status).HasMaxLength(20).IsRequired(); b.Property(x => x.Price).HasPrecision(18, 2);
             Unit<Asset>(model, nameof(Asset.UnitId)); RoomForeignKey<Asset>(model, nameof(Asset.RoomId));

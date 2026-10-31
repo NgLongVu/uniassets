@@ -499,6 +499,11 @@ namespace UniAssets.SqlServer.Migrations.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -548,12 +553,61 @@ namespace UniAssets.SqlServer.Migrations.Migrations
                         {
                             t.HasCheckConstraint("CK_Asset_Dates", "\"Warranty\" IS NULL OR \"Bought\" IS NULL OR \"Warranty\" >= \"Bought\"");
 
+                            t.HasCheckConstraint("CK_Asset_Kind", "[Kind] IN ('equipment','furniture','software','vehicle','building','land')");
+
+                            t.HasCheckConstraint("CK_Asset_LocationKind", "[Kind] NOT IN ('software','vehicle','building','land') OR [RoomId] IS NULL");
+
                             t.HasCheckConstraint("CK_Asset_Price", "\"Price\" >= 0");
 
                             t.HasCheckConstraint("CK_Asset_Status", "\"Status\" IN ('unverified','good','broken','repair','retired')");
                         });
 
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("UniAssets.Domain.Operations.Building", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("UnitId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("UnitId");
+
+                    b.ToTable("Buildings");
                 });
 
             modelBuilder.Entity("UniAssets.Domain.Operations.Inventory", b =>
@@ -973,6 +1027,12 @@ namespace UniAssets.SqlServer.Migrations.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("BuildingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Capacity")
+                        .HasColumnType("int");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -981,10 +1041,18 @@ namespace UniAssets.SqlServer.Migrations.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("ResponsibleStaffId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("UnitId")
                         .IsRequired()
@@ -999,14 +1067,75 @@ namespace UniAssets.SqlServer.Migrations.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BuildingId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("ResponsibleStaffId");
+
+                    b.HasIndex("UnitId");
+
+                    b.ToTable("Rooms", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Room_Capacity", "[Capacity] BETWEEN 1 AND 2000");
+
+                            t.HasCheckConstraint("CK_Room_Kind", "[Kind] IN ('classroom','computer_lab','laboratory','office','warehouse','technical')");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("UniAssets.Domain.Operations.StaffMember", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("JobTitle")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("UnitId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
                     b.HasIndex("Code")
                         .IsUnique();
 
                     b.HasIndex("UnitId");
 
-                    b.ToTable("Rooms", (string)null);
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasFilter("[UserId] IS NOT NULL");
 
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                    b.ToTable("StaffMembers");
                 });
 
             modelBuilder.Entity("UniAssets.Domain.Operations.Transfer", b =>
@@ -1306,6 +1435,15 @@ namespace UniAssets.SqlServer.Migrations.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("UniAssets.Domain.Operations.Building", b =>
+                {
+                    b.HasOne("UniAssets.Domain.Authorization.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("UniAssets.Domain.Operations.Inventory", b =>
                 {
                     b.HasOne("UniAssets.Domain.Operations.Room", null)
@@ -1410,11 +1548,35 @@ namespace UniAssets.SqlServer.Migrations.Migrations
 
             modelBuilder.Entity("UniAssets.Domain.Operations.Room", b =>
                 {
+                    b.HasOne("UniAssets.Domain.Operations.Building", null)
+                        .WithMany()
+                        .HasForeignKey("BuildingId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("UniAssets.Domain.Operations.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("ResponsibleStaffId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("UniAssets.Domain.Authorization.Unit", null)
                         .WithMany()
                         .HasForeignKey("UnitId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("UniAssets.Domain.Operations.StaffMember", b =>
+                {
+                    b.HasOne("UniAssets.Domain.Authorization.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("UniAssets.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("UniAssets.Domain.Operations.Transfer", b =>

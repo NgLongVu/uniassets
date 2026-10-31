@@ -18,12 +18,30 @@ export interface OrgUnit {
   parentId: string | null;
   version: string;
 }
+export interface Building extends Versioned {
+  code: string;
+  name: string;
+  unitId: string;
+  address: string;
+}
+export interface StaffMember extends Versioned {
+  code: string;
+  fullName: string;
+  unitId: string;
+  jobTitle: string;
+  userId: string | null;
+}
 export interface Room extends Versioned {
+  buildingId?: string | null;
+  responsibleStaffId?: string | null;
+  kind?: string;
+  capacity?: number;
   code: string;
   name: string;
   unitId: string;
 }
 export interface Asset extends Versioned {
+  kind?: string;
   roomName?: string;
   code: string;
   name: string;

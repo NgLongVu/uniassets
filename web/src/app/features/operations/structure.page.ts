@@ -4,7 +4,14 @@ import { SidePanel } from '../../shared/side-panel';
 import { Component, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { OperationState } from '../../shared/operation-state';
-import { emptyVersion, OperationPage, OrgUnit, Room } from './operations.api';
+import {
+  emptyVersion,
+  OperationPage,
+  OrgUnit,
+  Room,
+  Building,
+  StaffMember,
+} from './operations.api';
 
 @Component({
   selector: 'app-structure-page',
@@ -12,6 +19,90 @@ import { emptyVersion, OperationPage, OrgUnit, Room } from './operations.api';
   templateUrl: './structure.page.html',
 })
 export class StructurePage extends OperationPage implements OnInit {
+  readonly catalog = signal<'rooms' | 'buildings' | 'staff'>('rooms');
+  readonly staffPage = signal(1);
+  readonly staffSearch = new FormControl('', { nonNullable: true });
+  readonly staffFilter = new FormGroup({ search: this.staffSearch });
+  filteredStaff() {
+    const search = this.staffSearch.value.trim().toLocaleLowerCase('vi');
+    return this.staff().filter((row) =>
+      `${row.code} ${row.fullName} ${row.jobTitle} ${this.unitName(row.unitId)}`
+        .toLocaleLowerCase('vi')
+        .includes(search),
+    );
+  }
+  visibleStaff() {
+    return this.filteredStaff().slice((this.staffPage() - 1) * 15, this.staffPage() * 15);
+  }
+  readonly buildings = signal<Building[]>([]);
+  readonly staff = signal<StaffMember[]>([]);
+  readonly campusEdit = signal<'building' | 'staff' | null>(null);
+  readonly campusRow = signal<Building | StaffMember | null>(null);
+  readonly campusForm = new FormGroup({
+    code: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    name: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    unitId: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    detail: new FormControl('', { nonNullable: true }),
+  });
+  buildingName(id: string | null | undefined) {
+    return this.buildings().find((x) => x.id === id)?.name ?? 'Chưa chọn tòa nhà';
+  }
+  staffName(id: string | null | undefined) {
+    return this.staff().find((x) => x.id === id)?.fullName ?? 'Chưa phân công';
+  }
+  roomKind(kind: string | undefined) {
+    return (
+      (
+        {
+          classroom: 'Phòng học',
+          computer_lab: 'Phòng máy',
+          laboratory: 'Phòng thí nghiệm',
+          office: 'Văn phòng',
+          warehouse: 'Kho',
+          technical: 'Phòng kỹ thuật',
+        } as Record<string, string>
+      )[kind ?? ''] ?? 'Phòng học'
+    );
+  }
+  editCampus(type: 'building' | 'staff', row: Building | StaffMember | null) {
+    this.campusEdit.set(type);
+    this.campusRow.set(row);
+    this.campusForm.reset({
+      code: row?.code ?? '',
+      name: row ? ('name' in row ? row.name : row.fullName) : '',
+      unitId: row?.unitId ?? '',
+      detail: row ? ('address' in row ? row.address : row.jobTitle) : '',
+    });
+  }
+  async saveCampus() {
+    if (this.campusForm.invalid) return;
+    const kind = this.campusEdit();
+    const row = this.campusRow();
+    const v = this.campusForm.getRawValue();
+    await this.perform(async () => {
+      const data =
+        kind === 'building'
+          ? {
+              code: v.code,
+              name: v.name,
+              unitId: v.unitId,
+              address: v.detail,
+              version: row?.version ?? emptyVersion,
+            }
+          : {
+              code: v.code,
+              fullName: v.name,
+              unitId: v.unitId,
+              jobTitle: v.detail,
+              userId: row && 'userId' in row ? row.userId : null,
+              version: row?.version ?? emptyVersion,
+            };
+      const url = kind === 'building' ? 'buildings' : 'staff';
+      if (row) await this.api.put(url + '/' + row.id, data);
+      else await this.api.post(url, data);
+      this.campusEdit.set(null);
+    }, 'Đã lưu danh mục.');
+  }
   readonly selectedUnit = signal('');
   readonly roomPage = signal(1);
   readonly roomTotal = signal(0);
@@ -82,6 +173,13 @@ export class StructurePage extends OperationPage implements OnInit {
     parentId: new FormControl('', { nonNullable: true }),
   });
   readonly roomForm = new FormGroup({
+    buildingId: new FormControl('', { nonNullable: true }),
+    responsibleStaffId: new FormControl('', { nonNullable: true }),
+    kind: new FormControl('classroom', { nonNullable: true }),
+    capacity: new FormControl(150, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(1), Validators.max(2000)],
+    }),
     code: new FormControl('', {
       nonNullable: true,
       validators: [Validators.required, Validators.maxLength(80)],
@@ -108,6 +206,8 @@ export class StructurePage extends OperationPage implements OnInit {
     this.error.set('');
     try {
       await this.references();
+      this.buildings.set(await this.api.get<Building[]>('buildings'));
+      this.staff.set(await this.api.get<StaffMember[]>('staff'));
       const data = await this.api.get<Page<Room>>('rooms', params);
       if (request !== this.roomRequest) return;
       this.rooms.set(data.items);
@@ -134,6 +234,10 @@ export class StructurePage extends OperationPage implements OnInit {
   editRoom(room: Room | null) {
     this.roomEdit.set(room);
     this.roomForm.reset({
+      buildingId: room?.buildingId ?? '',
+      responsibleStaffId: room?.responsibleStaffId ?? '',
+      kind: room?.kind ?? 'classroom',
+      capacity: room?.capacity ?? 150,
       code: room?.code ?? '',
       name: room?.name ?? '',
       unitId: room?.unitId ?? '',
@@ -155,7 +259,13 @@ export class StructurePage extends OperationPage implements OnInit {
     if (this.roomForm.invalid) return;
     const row = this.roomEdit();
     await this.perform(async () => {
-      const input = { ...this.roomForm.getRawValue(), version: row?.version ?? emptyVersion };
+      const v = this.roomForm.getRawValue();
+      const input = {
+        ...v,
+        buildingId: v.buildingId || null,
+        responsibleStaffId: v.responsibleStaffId || null,
+        version: row?.version ?? emptyVersion,
+      };
       if (row) await this.api.put('rooms/' + row.id, input);
       else await this.api.post('rooms', input);
       this.roomOpen.set(false);

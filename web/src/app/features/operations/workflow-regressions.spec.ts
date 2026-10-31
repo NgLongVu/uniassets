@@ -102,6 +102,30 @@ describe('Operation draft and permission regressions', () => {
   function create<T>(type: new () => T) {
     return TestBed.runInInjectionContext(() => new type());
   }
+  it('renders historical state objects and simulation provenance as readable fields', () => {
+    const page = create(AssetsPage);
+    page.units.set([
+      {
+        id: 'B',
+        name: 'Bộ môn Hệ thống thông tin',
+        type: 'department',
+        parentId: null,
+        version: 'v',
+      },
+    ]);
+    const fields = page.historyFields(
+      JSON.stringify({
+        simulation: 'university-simulation-v1',
+        previous: { Status: 'good', UnitId: 'B', RoomId: null },
+        next: { Status: 'repair', UnitId: 'B', RoomId: null },
+      }),
+    );
+    expect(fields).toContainEqual({ label: 'Trước · Tình trạng', value: page.statusLabel('good') });
+    expect(fields).toContainEqual({ label: 'Sau · Tình trạng', value: page.statusLabel('repair') });
+    expect(fields).toContainEqual({ label: 'Sau · Đơn vị', value: 'Bộ môn Hệ thống thông tin' });
+    expect(fields.some((x) => x.value.includes('[object Object]'))).toBe(false);
+    expect(fields.some((x) => x.value.includes('mô phỏng'))).toBe(true);
+  });
   it('chooses a waiting transition using the ticket unit, not a confirmation grant elsewhere', async () => {
     const page = create(TicketsPage);
     await page.edit(ticket);
@@ -128,11 +152,17 @@ describe('Operation draft and permission regressions', () => {
     expect(page.progress.valid).toBe(true);
   });
   it('keeps lecturer writes owner-only when faculty can read the same unit', () => {
-    actor.update(a => ({ ...a,
-      roles: [{ roleCode: 'lecturer', roleName: '', unitId: 'B', scopeType: 'self' }, { roleCode: 'faculty', roleName: '', unitId: 'B', scopeType: 'self' }],
+    actor.update((a) => ({
+      ...a,
+      roles: [
+        { roleCode: 'lecturer', roleName: '', unitId: 'B', scopeType: 'self' },
+        { roleCode: 'faculty', roleName: '', unitId: 'B', scopeType: 'self' },
+      ],
       permissions: [{ permission: 'tickets.update', allUnits: false, unitIds: ['B'] }],
-      recordScopes: [{ mode: 'owner', scope: { permission: 'tickets.update', allUnits: false, unitIds: ['B'] } },
-        { mode: 'unit', scope: { permission: 'tickets.read', allUnits: false, unitIds: ['B'] } }],
+      recordScopes: [
+        { mode: 'owner', scope: { permission: 'tickets.update', allUnits: false, unitIds: ['B'] } },
+        { mode: 'unit', scope: { permission: 'tickets.read', allUnits: false, unitIds: ['B'] } },
+      ],
     }));
     const page = create(TicketsPage);
     expect(page.canEdit({ ...ticket, status: 'new', creatorId: 'other' })).toBe(false);

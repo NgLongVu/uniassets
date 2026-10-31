@@ -6,10 +6,10 @@ namespace UniAssets.Application.Operations;
 
 public sealed record UnitInput([Required, StringLength(80, MinimumLength = 1)] string Id, [Required, StringLength(200, MinimumLength = 2)] string Name,
     [Required, MaxLength(30)] string Type, string? ParentId, Guid Version);
-public sealed record RoomInput([Required, MaxLength(80)] string Code, [Required, StringLength(200, MinimumLength = 2)] string Name, [Required] string UnitId, Guid Version);
+public sealed record RoomInput([Required, MaxLength(80)] string Code, [Required, StringLength(200, MinimumLength = 2)] string Name, [Required] string UnitId, Guid Version, Guid? BuildingId = null, Guid? ResponsibleStaffId = null, string Kind = "classroom", int Capacity = 150);
 public sealed record AssetInput([Required, MaxLength(80)] string Code, [Required, StringLength(200, MinimumLength = 2)] string Name,
     [Required, MaxLength(100)] string Category, [Required] string UnitId, Guid? RoomId, [Range(typeof(decimal), "0", "9999999999999999.99")] decimal Price,
-    DateOnly? Bought, DateOnly? Warranty, [MaxLength(2000)] string Note, Guid Version);
+    DateOnly? Bought, DateOnly? Warranty, [MaxLength(2000)] string Note, Guid Version, string Kind = "equipment");
 public sealed record IntakeInput(Guid RequestId, [Required] AssetInput Asset, [Required] string Status,
     [Required, StringLength(2000, MinimumLength = 5)] string ReviewNote, bool ConfirmedIndividual);
 public sealed record IntakeResult(Guid AssetId, string Code, bool AlreadyCreated);
@@ -42,6 +42,9 @@ public sealed record TransferRow(Guid Id, Guid Version, DateTimeOffset CreatedAt
 
 public sealed record LookupOption(string Id, string Label, string UnitId, Guid? RoomId = null, string? Status = null);
 public sealed record AssetRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string Code, string Name,
-    string Category, string UnitId, Guid? RoomId, string Status, decimal Price, DateOnly? Bought, DateOnly? Warranty, string Note, string? RoomName);
+    string Category, string UnitId, Guid? RoomId, string Status, decimal Price, DateOnly? Bought, DateOnly? Warranty, string Note, string? RoomName, string Kind = "equipment");
 public sealed record InventoryRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string[] UnitIds, string Name,
     Guid RoomId, string UnitId, string Status, string CreatorId, string? FinalizedBy, DateTimeOffset? FinalizedAt, string? RoomName);
+
+public sealed record BuildingInput([Required, MaxLength(80)] string Code, [Required, StringLength(200, MinimumLength = 2)] string Name, [Required] string UnitId, [MaxLength(300)] string Address, Guid Version);
+public sealed record StaffInput([Required, MaxLength(80)] string Code, [Required, StringLength(150, MinimumLength = 2)] string FullName, [Required] string UnitId, [Required, StringLength(150, MinimumLength = 2)] string JobTitle, string? UserId, Guid Version);

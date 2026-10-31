@@ -66,6 +66,10 @@ public interface IRepairOperations
 
 public interface IStructureOperations
 {
+    Task<Building[]> Buildings(CurrentAccess actor, CancellationToken ct);
+    Task<StaffMember[]> Staff(CurrentAccess actor, CancellationToken ct);
+    Task<Building> SaveBuilding(CurrentAccess actor, Guid? id, BuildingInput input, CancellationToken ct);
+    Task<StaffMember> SaveStaff(CurrentAccess actor, Guid? id, StaffInput input, CancellationToken ct);
     Task<Unit> SaveUnit(CurrentAccess actor, string? id, UnitInput input, CancellationToken ct);
     Task DeleteUnit(CurrentAccess actor, string id, Guid version, CancellationToken ct);
     Task<PageResult<Room>> Rooms(CurrentAccess actor, ReportFilter filter, int page, int size, CancellationToken ct);

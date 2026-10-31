@@ -7,14 +7,35 @@ public abstract class VersionedEntity
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
+public sealed class Building : VersionedEntity
+{
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string UnitId { get; set; } = "";
+    public string Address { get; set; } = "";
+}
+public sealed class StaffMember : VersionedEntity
+{
+    public string Code { get; set; } = "";
+    public string FullName { get; set; } = "";
+    public string UnitId { get; set; } = "";
+    public string JobTitle { get; set; } = "";
+    public string? UserId { get; set; }
+}
 public sealed class Room : VersionedEntity
 {
+    public Guid? BuildingId { get; set; }
+    public Guid? ResponsibleStaffId { get; set; }
+    public string Kind { get; set; } = "classroom";
+    public int Capacity { get; set; } = 150;
+
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
     public string UnitId { get; set; } = "";
 }
 public sealed class Asset : VersionedEntity
 {
+    public string Kind { get; set; } = "equipment";
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
     public string Category { get; set; } = "";

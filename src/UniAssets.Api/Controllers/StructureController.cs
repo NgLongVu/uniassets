@@ -4,9 +4,22 @@ using UniAssets.Api.Auth;
 using UniAssets.Application.Operations;
 
 namespace UniAssets.Api.Controllers;
+
 [ApiController, Authorize, Route("api/v1")]
 public sealed class StructureController(IStructureOperations service) : ControllerBase
 {
+    [HttpGet("buildings"), Authorize(Policy = "permission:rooms.read")]
+    public async Task<IActionResult> Buildings(CancellationToken ct) => Ok(await service.Buildings(CurrentActor.Get(HttpContext), ct));
+    [HttpPost("buildings"), Authorize(Policy = "permission:rooms.create")]
+    public async Task<IActionResult> CreateBuilding(BuildingInput input, CancellationToken ct) => StatusCode(201, await service.SaveBuilding(CurrentActor.Get(HttpContext), null, input, ct));
+    [HttpPut("buildings/{id:guid}"), Authorize(Policy = "permission:rooms.update")]
+    public async Task<IActionResult> UpdateBuilding(Guid id, BuildingInput input, CancellationToken ct) => Ok(await service.SaveBuilding(CurrentActor.Get(HttpContext), id, input, ct));
+    [HttpGet("staff"), Authorize(Policy = "permission:rooms.read")]
+    public async Task<IActionResult> Staff(CancellationToken ct) => Ok(await service.Staff(CurrentActor.Get(HttpContext), ct));
+    [HttpPost("staff"), Authorize(Policy = "permission:rooms.create")]
+    public async Task<IActionResult> CreateStaff(StaffInput input, CancellationToken ct) => StatusCode(201, await service.SaveStaff(CurrentActor.Get(HttpContext), null, input, ct));
+    [HttpPut("staff/{id:guid}"), Authorize(Policy = "permission:rooms.update")]
+    public async Task<IActionResult> UpdateStaff(Guid id, StaffInput input, CancellationToken ct) => Ok(await service.SaveStaff(CurrentActor.Get(HttpContext), id, input, ct));
     [HttpPost("units"), Authorize(Policy = "permission:units.create")]
     public async Task<IActionResult> CreateUnit(UnitInput input, CancellationToken ct) => StatusCode(201, await service.SaveUnit(CurrentActor.Get(HttpContext), null, input, ct));
     [HttpPut("units/{id}"), Authorize(Policy = "permission:units.update")]

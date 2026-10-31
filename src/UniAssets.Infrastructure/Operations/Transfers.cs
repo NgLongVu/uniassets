@@ -7,6 +7,7 @@ using UniAssets.Application.Operations;
 using UniAssets.Domain.Operations;
 
 namespace UniAssets.Infrastructure.Operations;
+
 public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) : OperationModule(db, cache), ITransferOperations
 {
     public Task<PageResult<TransferRow>> Transfers(CurrentAccess a, int page, int size, Guid? assetId, CancellationToken ct)
@@ -50,6 +51,7 @@ public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) 
         }
 
         var asset = await AssetExists(input.AssetId, ct);
+        if (asset.Kind is not ("equipment" or "furniture") && input.ToRoomId is not null) throw new BusinessError(400, "Loại tài sản này không bố trí vào phòng.");
         Permit(a, permission, asset.UnitId);
         if (asset.Status != "good" || await db.RepairTickets.AnyAsync(x => x.AssetId == asset.Id && x.Status != "done" && x.Status != "rejected", ct))
             throw new BusinessError(409, "Chỉ bàn giao tài sản hoạt động tốt, không có sửa chữa đang mở.");
@@ -106,6 +108,12 @@ public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) 
                 throw new BusinessError(409, "Tài sản đã đổi vị trí/tình trạng hoặc còn sửa chữa đang mở.");
             if (transfer.ToRoomId is { } roomId)
                 await RoomExists(roomId, ct);
+            if (transfer.ToRoomId is { } targetRoom)
+            {
+                var target = await RoomExists(targetRoom, ct);
+                if (asset.Kind is not ("equipment" or "furniture")) throw new BusinessError(400, "Loại tài sản này không bố trí vào phòng.");
+                if (asset.RoomId != targetRoom && await db.Assets.CountAsync(x => x.RoomId == targetRoom, ct) >= target.Capacity) throw new BusinessError(409, "Phòng đã đủ sức chứa tài sản.");
+            }
             asset.UnitId = transfer.ToUnitId;
             asset.RoomId = transfer.ToRoomId;
             Touch(asset);
@@ -152,7 +160,13 @@ public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) 
             throw new BusinessError(409, "Tài sản đã thay đổi hoặc có nghiệp vụ tiếp theo. Không được sửa đích của phiếu cũ.");
         await UnitExists(input.ToUnitId, ct);
         if (input.ToRoomId is { } room)
-            await RoomExists(room, ct);
+        {
+            var target = await RoomExists(room, ct);
+            if (asset.Kind is not ("equipment" or "furniture"))
+                throw new BusinessError(400, "Loại tài sản này không bố trí vào phòng.");
+            if (asset.RoomId != room && await db.Assets.CountAsync(x => x.RoomId == room, ct) >= target.Capacity)
+                throw new BusinessError(409, "Phòng đã đủ sức chứa tài sản.");
+        }
         if (input.ToUnitId == transfer.ToUnitId && input.ToRoomId == transfer.ToRoomId || input.ToUnitId == transfer.FromUnitId && input.ToRoomId == transfer.FromRoomId)
             throw new BusinessError(400, "Đích điều chỉnh phải khác đích hiện tại và nơi giao ban đầu.");
         var reason = Text(input.Reason, 5, 2000, "Lý do điều chỉnh");
