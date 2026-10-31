@@ -36,3 +36,12 @@ Các file SQL dùng UTF-8; luôn truyền `-f 65001` khi chạy bằng sqlcmd đ
 ## Tên hiển thị
 
 Sau khi nạp, có thể chạy `sqlcmd -S '(localdb)\MSSQLLocalDB' -E -b -f 65001 -d UniAssets -i tools/sql/normalize-display-names.sql` để bỏ hậu tố dùng thử/kiểm thử ở tên tài khoản, đơn vị, phòng, đợt kiểm kê và tiền tố ở nội dung phiếu. Sáu thiết bị tiếp nhận được đặt tên dễ đọc. Lệnh dùng transaction và khóa nghiệp vụ, cập nhật version, từ chối đổi tên thiết bị tiếp nhận nếu đã có dòng kiểm kê. Chạy lại không đổi các dòng đã chuẩn hóa. Giữ email đăng nhập, mật khẩu, ID, mã WEB, các chứng từ gốc, ghi chú nhận diện dữ liệu tổng hợp và audit. Bộ nạp gốc vẫn dùng nhãn để nhận diện kịch bản; không tự phát lại các bước đã hoàn thành sau khi đổi tên.
+
+
+## Mã nghiệp vụ
+
+`tools/sql/normalize-business-codes.sql` đổi mã tài sản WEB-TS-001…060 thành TS-001…060, WEB-TN-001…006 thành TS-061…066; phòng WEB-P101…112 thành P-101…112. Mã đơn vị: KHOA_DEMO → K_CNTT, BM_DEMO → BM_HTTT, WEB_CNPM → BM_CNPM, WEB_MMT → BM_MMT, WEB_THIETBI → T_THIETBI, WEB_KT → K_KYTHUAT, WEB_COKHI → BM_COKHI. Giữ TRUONG và mã đơn vị hồ sơ công khai gốc.
+
+Dừng API trước khi chạy, sao lưu và phục hồi thử, sau đó `sqlcmd -S '(localdb)\MSSQLLocalDB' -E -b -f 65001 -d UniAssets -i tools/sql/normalize-business-codes.sql`. Script cập nhật scope vai trò, quan hệ đơn vị, phạm vi kiểm kê JSON và version snapshot còn khớp; giữ nguyên các chênh lệch cũ và lịch sử. Khóa ngoại không bị tắt. Mã đích trùng sẽ rollback, không tự gộp. Email và mật khẩu giữ nguyên. Khởi động lại API và đăng nhập lại để tải mã quyền mới.
+
+Sau khi đổi mã không dùng bộ nạp/checkpoint ban đầu để nạp thêm hoặc chạy lại; bộ nạp đó chỉ dùng cho dữ liệu trước chuẩn hóa. Dữ liệu tổng hợp vẫn được nhận diện bằng ghi chú, liên kết nguồn và audit ánh xạ mã.

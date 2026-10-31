@@ -85,6 +85,20 @@ public sealed partial class AuthenticationTests
             Assert.All(ids.Where(id => assetVersions[id] != versionsAfter[id]), id => Assert.DoesNotContain(id, awaitableSnapshotIds));
             await db.Database.ExecuteSqlRawAsync(displaySql);
             Assert.Equal(versionsAfter.OrderBy(x => x.Key), (await db.Assets.AsNoTracking().Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Version)).OrderBy(x => x.Key));
+            var codeSql = await File.ReadAllTextAsync(Path.Combine(root.FullName, "tools", "sql", "normalize-business-codes.sql"));
+            await db.Database.ExecuteSqlRawAsync(codeSql);
+            Assert.Equal(66, await db.Assets.CountAsync(x => ids.Contains(x.Id) && x.Code.StartsWith("TS-")));
+            Assert.Equal(12, await db.Rooms.CountAsync(x => x.Code.StartsWith("P-")));
+            Assert.False(await db.Units.AnyAsync(x => x.Id == "BM_DEMO" || x.Id == "KHOA_DEMO"));
+            Assert.True(await db.RoleGrants.AnyAsync(x => x.UserId == lecturer.UserId && x.UnitId == "BM_HTTT"));
+            var finalizedItems = await (from item in db.InventoryItems.AsNoTracking() join header in db.Inventories.AsNoTracking() on item.InventoryId equals header.Id join asset in db.Assets.AsNoTracking() on item.AssetId equals asset.Id where inventories.Contains(header.Id) && header.Status == "finalized" && item.IsActive select new { item.ExpectedVersion, AssetVersion = asset.Version, item.UnitId, AssetUnit = asset.UnitId }).ToArrayAsync();
+            Assert.NotEmpty(finalizedItems);
+            Assert.All(finalizedItems, x => { Assert.Equal(x.AssetVersion, x.ExpectedVersion); Assert.Equal(x.AssetUnit, x.UnitId); });
+            Assert.DoesNotContain(await db.Inventories.Select(x => x.UnitIds).ToArrayAsync(), x => x.Contains("BM_DEMO"));
+            var codesAfter = await db.Assets.AsNoTracking().Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Version);
+            await db.Database.ExecuteSqlRawAsync(codeSql);
+            Assert.Equal(codesAfter.OrderBy(x => x.Key), (await db.Assets.AsNoTracking().Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Version)).OrderBy(x => x.Key));
+            Assert.Equal(credentialsBefore, await db.Users.AsNoTracking().OrderBy(x => x.Id).Select(x => new { x.Id, x.Email, x.PasswordHash, x.SecurityStamp }).ToArrayAsync());
         }
         finally { File.Delete(credentials); }
     }
