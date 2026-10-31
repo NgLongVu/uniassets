@@ -2,8 +2,12 @@
 const { expect } = require('@playwright/test');
 const path = require('node:path');
 module.exports = async (page, images, sourceName) => {
-  await page.getByRole('link', { name: 'Hồ sơ công khai', exact: true }).click();
-  await page.getByLabel('Tìm hồ sơ công khai', { exact: true }).fill(sourceName);
+  await expect(page.getByRole('link', { name: 'Hồ sơ công khai', exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Tài sản', exact: true }).click();
+  await page.getByRole('link', { name: 'Đối soát và tiếp nhận', exact: true }).click();
+  await expect(page).toHaveURL(/\/assets\/intake(?:\?|$)/);
+  await expect(page.getByRole('heading', { name: 'Tiếp nhận tài sản', exact: true })).toBeVisible();
+  await page.getByLabel('Tìm hồ sơ nguồn', { exact: true }).fill(sourceName);
   await page.getByRole('button', { name: 'Tìm kiếm', exact: true }).click();
   await page.getByRole('button', { name: 'Đối soát và tiếp nhận', exact: true }).click();
   const submit = page.getByRole('button', { name: 'Tiếp nhận tài sản đã đối soát', exact: true });

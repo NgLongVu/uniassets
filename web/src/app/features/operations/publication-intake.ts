@@ -13,7 +13,7 @@ interface IntakeHistory { assetId: string; code: string; name: string; reviewNot
   selector: 'app-publication-intake',
   imports: [ReactiveFormsModule, RouterLink, SidePanel],
   template: `
-    <app-side-panel #sheet title="Tiếp nhận từ hồ sơ công khai" [dirty]="form.dirty && !result()" [busy]="busy()" [error]="error()" (closed)="closed.emit()">
+    <app-side-panel #sheet title="Tiếp nhận tài sản" [dirty]="form.dirty && !result()" [busy]="busy()" [error]="error()" (closed)="closed.emit()">
       <h2>Đối soát và tiếp nhận một tài sản</h2>
       <p>Nguồn: <strong>{{ source().name }}</strong></p>
       <p>Một dòng nguồn có thể là một nhóm. Chỉ tạo một hồ sơ cho một tài sản cụ thể đã kiểm tra. Nguyên giá phải là giá của tài sản này; không tự lấy tổng tiền của nhóm.</p>

@@ -32,7 +32,7 @@ export class App {
             {
               '/workspace': 'Tổng quan',
               '/assets': 'Tài sản',
-              '/published-assets': 'Hồ sơ tài sản công khai',
+              '/assets/intake': 'Tiếp nhận tài sản',
               '/transfers': 'Bàn giao',
               '/tickets': 'Sửa chữa',
               '/inventories': 'Kiểm kê',

@@ -8,7 +8,7 @@ import { OperationState } from '../../shared/operation-state';
 import { OperationsApi } from './operations.api';
 import { errorMessage, Page } from '../users/users.api';
 
-interface PublishedAsset {
+interface IntakeSource {
   id: string;
   organization: string;
   reportYear: number;
@@ -29,26 +29,26 @@ interface PublishedAsset {
 }
 
 @Component({
-  selector: 'app-published-assets-page',
-  imports: [PublicationIntake,ReactiveFormsModule, RouterLink, OperationState],
+  selector: 'app-asset-intake-page',
+  imports: [PublicationIntake, ReactiveFormsModule, RouterLink, OperationState],
   template: `
     <a routerLink="/assets">← Quản lý tài sản</a>
-    <h1>Hồ sơ tài sản công khai</h1>
+    <h1>Tiếp nhận tài sản</h1>
     <p class="page-description">
-      Danh mục từ tài liệu công khai của Trường Đại học Tây Nguyên, kỳ 2025. Mỗi dòng có thể là một
-      tài sản hoặc một lô theo tài liệu gốc.
+      Chọn hồ sơ nguồn, đối soát một tài sản cụ thể rồi tiếp nhận vào danh sách tài sản quản lý.
+      Nguồn hiện có: tài liệu công khai của Trường Đại học Tây Nguyên, kỳ 2025.
     </p>
     <section class="panel">
       <p>
-        Giữ nguyên số lượng, nguyên giá và hiện trạng như tài liệu; chưa quy đổi đơn vị tiền. Giá
-        trị trống nghĩa là nguồn không cung cấp. Hồ sơ này chưa được đối chiếu hiện trạng và không
-        tham gia số liệu, bàn giao hoặc kiểm kê tài sản đang quản lý.
+        Một dòng nguồn có thể là cả một lô. Kiểm tra mã, nguyên giá, tình trạng và đơn vị quản lý
+        của từng tài sản trước khi xác nhận. Tài sản tiếp nhận thành công sẽ xuất hiện trong mục Tài
+        sản để bàn giao, sửa chữa và kiểm kê; hồ sơ nguồn được giữ để tra cứu căn cứ.
       </p>
       <form class="toolbar" [formGroup]="filter" (ngSubmit)="find()">
         <label
           >Tìm hồ sơ<input
             type="search"
-            aria-label="Tìm hồ sơ công khai"
+            aria-label="Tìm hồ sơ nguồn"
             [formControl]="search"
             maxlength="150"
             placeholder="Tên hoặc nhóm tài sản"
@@ -64,7 +64,7 @@ interface PublishedAsset {
       (retry)="load()"
     />
     <section class="panel" [hidden]="loading() || !!error()">
-      <p>{{ total() }} dòng danh mục trong phạm vi được xem · Trang {{ page() }}</p>
+      <p>{{ total() }} hồ sơ nguồn trong phạm vi được xem · Trang {{ page() }}</p>
       <p class="muted">
         Cuộn ngang để xem đủ các cột. Mở “Chi tiết nguồn” để đối chiếu hiện trạng và trang PDF.
       </p>
@@ -116,7 +116,9 @@ interface PublishedAsset {
                       >
                     }
                   </details>
-                  @if (auth.has('assets.create')) { <button type="button" (click)="intake.set(row)">Đối soát và tiếp nhận</button> }
+                  @if (auth.has('assets.create')) {
+                    <button type="button" (click)="intake.set(row)">Đối soát và tiếp nhận</button>
+                  }
                 </td>
               </tr>
             } @empty {
@@ -137,7 +139,9 @@ interface PublishedAsset {
         </button>
       </div>
     </section>
-    @if (intake(); as source) { <app-publication-intake [source]="source" (closed)="intake.set(null)" /> }
+    @if (intake(); as source) {
+      <app-publication-intake [source]="source" (closed)="intake.set(null)" />
+    }
   `,
   styles: [
     `
@@ -177,15 +181,15 @@ interface PublishedAsset {
     `,
   ],
 })
-export class PublishedAssetsPage {
+export class AssetIntakePage {
   readonly auth = inject(AuthService);
-  readonly intake = signal<PublishedAsset | null>(null);
+  readonly intake = signal<IntakeSource | null>(null);
   private readonly api = inject(OperationsApi);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   readonly search = new FormControl('', { nonNullable: true });
   readonly filter = new FormGroup({ search: this.search });
-  readonly rows = signal<PublishedAsset[]>([]);
+  readonly rows = signal<IntakeSource[]>([]);
   readonly total = signal(0);
   readonly page = signal(1);
   readonly loading = signal(false);
@@ -207,7 +211,7 @@ export class PublishedAssetsPage {
     this.loading.set(true);
     this.error.set('');
     try {
-      const data = await this.api.get<Page<PublishedAsset>>('published-assets', {
+      const data = await this.api.get<Page<IntakeSource>>('published-assets', {
         search: this.search.value,
         page: this.page(),
         pageSize: 20,
@@ -239,7 +243,7 @@ export class PublishedAssetsPage {
   async move(delta: number) {
     await this.find(Math.max(1, this.page() + delta));
   }
-  sourceHref(row: PublishedAsset) {
+  sourceHref(row: IntakeSource) {
     try {
       const url = new URL(row.sourceUrl);
       return url.protocol === 'https:' && url.hostname === 'www.ttn.edu.vn'

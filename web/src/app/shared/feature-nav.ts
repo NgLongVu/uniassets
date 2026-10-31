@@ -33,12 +33,6 @@ export class FeatureNav {
   readonly auth = inject(AuthService);
   readonly business = [
     { path: '/assets', label: 'Tài sản', permission: 'assets.read', icon: 'box' },
-    {
-      path: '/published-assets',
-      label: 'Hồ sơ công khai',
-      permission: 'assets.read',
-      icon: 'clipboard',
-    },
     { path: '/transfers', label: 'Bàn giao', permission: 'transfers.read', icon: 'transfer' },
     { path: '/tickets', label: 'Sửa chữa', permission: 'tickets.read', icon: 'wrench' },
     { path: '/inventories', label: 'Kiểm kê', permission: 'inventories.read', icon: 'clipboard' },

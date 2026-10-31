@@ -52,7 +52,7 @@ Kết quả xác minh 31/10/2026: Angular build đạt, 20 Angular tests, 13 .NE
 
 ## Tiếp nhận hồ sơ công khai
 
-Tại Hồ sơ công khai → Đối soát và tiếp nhận, người dùng có quyền đọc nguồn và tạo tài sản ở đơn vị đích nhập thông tin của **một** tài sản đã kiểm chứng: mã, tên, loại, nguyên giá, tình trạng, đơn vị quản lý và căn cứ đối soát. Ngày mua/bảo hành không bắt buộc; tài sản mới chưa bố trí phòng. Không suy diễn số lượng/giá/tình trạng từ cột gốc của một nhóm.
+Tại Tài sản → Đối soát và tiếp nhận, người dùng có quyền đọc nguồn và tạo tài sản ở đơn vị đích nhập thông tin của **một** tài sản đã kiểm chứng: mã, tên, loại, nguyên giá, tình trạng, đơn vị quản lý và căn cứ đối soát. Ngày mua/bảo hành không bắt buộc; tài sản mới chưa bố trí phòng. Không suy diễn số lượng/giá/tình trạng từ cột gốc của một nhóm.
 
 Tạo tài sản, liên kết `PublishedAssetIntakes` và audit trong cùng transaction. Mã yêu cầu giúp gửi lại không tạo trùng; mã tài sản unique. Một dòng nguồn có thể liên kết nhiều tài sản riêng biệt đã đối soát, không phải nhập cả nhóm tự động. Hồ sơ gốc giữ nguyên; lịch sử tiếp nhận chỉ trả các tài sản trong phạm vi được xem.
 
@@ -67,3 +67,6 @@ Tập khóa được tính lại sau khi chờ; nếu tài sản hoặc phiếu 
 Kiểm thử bổ sung: giữ khóa một tài sản rồi sửa tài sản độc lập; đổi phòng trong lúc request đợi; hai đợt kiểm kê cùng phòng; chốt kiểm kê đồng thời xác nhận bàn giao. Khóa có chủ sở hữu transaction, tự nhả khi commit/rollback, thời gian chờ 15 giây. [Quy tắc sp_getapplock của Microsoft](https://learn.microsoft.com/en-us/sql/relational-databases/system-stored-procedures/sp-getapplock-transact-sql).
 
 Muốn phục hồi dump PostgreSQL cũ về sau cần chuẩn bị PostgreSQL riêng và dùng pg_restore; bộ cài/công cụ local cũ đã được gỡ. Các script start/stop/backup PostgreSQL cũ đã xóa khỏi cây mã nguồn; có thể tra cứu trong lịch sử Git.
+
+
+Menu “Hồ sơ công khai” đã gỡ; luồng đối soát nằm tại `/assets/intake` trong mục Tài sản. Đường dẫn `/published-assets` cũ chuyển hướng và giữ từ khóa/trang. Các bảng nguồn và provenance vẫn giữ để tra cứu căn cứ. Khi kiểm tra ngày 31/10/2026, DB hiện hành có 4.402 hồ sơ nguồn, 0 bản ghi đối soát/tiếp nhận và 0 tài sản quản lý, vì vậy không có hồ sơ đã đối soát để chuyển hàng loạt. Xác nhận tiếp nhận một tài sản đã kiểm tra sẽ ghi ngay `Assets`, liên kết nguồn và audit trong cùng transaction; không có bước chờ chuyển tiếp.

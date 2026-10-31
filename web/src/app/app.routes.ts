@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 import { unsavedChangesGuard } from './shared/side-panel';
 import { authGuard } from './core/auth/auth.guard';
 
@@ -32,6 +33,13 @@ export const routes: Routes = [
       import('./features/operations/structure.page').then((m) => m.StructurePage),
   },
   {
+    path: 'assets/intake',
+    canActivate: [authGuard],
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () =>
+      import('./features/operations/asset-intake.page').then((m) => m.AssetIntakePage),
+  },
+  {
     path: 'assets',
     runGuardsAndResolvers: 'always',
     canActivate: [authGuard],
@@ -40,9 +48,9 @@ export const routes: Routes = [
   },
   {
     path: 'published-assets',
-    canActivate: [authGuard],
-    loadComponent: () =>
-      import('./features/operations/published-assets.page').then((m) => m.PublishedAssetsPage),
+    pathMatch: 'full',
+    redirectTo: ({ queryParams }) =>
+      inject(Router).createUrlTree(['/assets/intake'], { queryParams }),
   },
   {
     path: 'transfers',
