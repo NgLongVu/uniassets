@@ -31,6 +31,7 @@ builder.Services.AddScoped<IAccessService, AccessService>();
 builder.Services.AddScoped<IUserAdministration, UserAdministration>();
 builder.Services.AddScoped<UniAssets.Application.Operations.IOperations, UniAssets.Infrastructure.Operations.OperationsService>();
 builder.Services.AddScoped<UniAssets.Application.Operations.IReportOperations, UniAssets.Infrastructure.Operations.ReportOperations>();
+builder.Services.AddScoped<UniAssets.Application.Operations.IStructureOperations, UniAssets.Infrastructure.Operations.StructureOperations>();
 builder.Services.AddScoped<UniAssets.Application.Operations.IRepairOperations, UniAssets.Infrastructure.Operations.RepairOperations>();
 builder.Services.AddScoped<UniAssets.Application.Operations.ITransferOperations, UniAssets.Infrastructure.Operations.TransferOperations>();
 builder.Services.AddScoped<UniAssets.Application.Operations.IPublicationOperations, UniAssets.Infrastructure.Operations.PublicationOperations>();

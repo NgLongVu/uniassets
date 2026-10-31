@@ -49,13 +49,7 @@ public sealed record InventoryRow(Guid Id, Guid Version, DateTimeOffset CreatedA
 
 public interface IOperations
 {
-    Task<Unit> SaveUnit(CurrentAccess actor, string? id, UnitInput input, CancellationToken ct);
-    Task DeleteUnit(CurrentAccess actor, string id, Guid version, CancellationToken ct);
-    Task<PageResult<Room>> Rooms(CurrentAccess actor, ReportFilter filter, int page, int size, CancellationToken ct);
     Task<PageResult<LookupOption>> AssetLookup(CurrentAccess actor, ReportFilter filter, Guid? id, int page, int size, CancellationToken ct);
-    Task<PageResult<LookupOption>> RoomLookup(CurrentAccess actor, ReportFilter filter, Guid? id, int page, int size, CancellationToken ct);
-    Task<Room> SaveRoom(CurrentAccess actor, Guid? id, RoomInput input, CancellationToken ct);
-    Task DeleteRoom(CurrentAccess actor, Guid id, Guid version, CancellationToken ct);
     Task<PageResult<AssetRow>> Assets(CurrentAccess actor, ReportFilter filter, int page, int size, CancellationToken ct);
     Task<Asset> SaveAsset(CurrentAccess actor, Guid? id, AssetInput input, CancellationToken ct);
     Task<Asset> AssetStatus(CurrentAccess actor, Guid id, StatusInput input, CancellationToken ct);
@@ -112,4 +106,14 @@ public interface IRepairOperations
     Task<RepairTicket> ProgressTicket(CurrentAccess actor, Guid id, ProgressInput input, CancellationToken ct);
     Task DeleteTicket(CurrentAccess actor, Guid id, Guid version, CancellationToken ct);
     Task<object[]> Technicians(CurrentAccess actor, string unitId, CancellationToken ct);
+}
+
+public interface IStructureOperations
+{
+    Task<Unit> SaveUnit(CurrentAccess actor, string? id, UnitInput input, CancellationToken ct);
+    Task DeleteUnit(CurrentAccess actor, string id, Guid version, CancellationToken ct);
+    Task<PageResult<Room>> Rooms(CurrentAccess actor, ReportFilter filter, int page, int size, CancellationToken ct);
+    Task<PageResult<LookupOption>> RoomLookup(CurrentAccess actor, ReportFilter filter, Guid? id, int page, int size, CancellationToken ct);
+    Task<Room> SaveRoom(CurrentAccess actor, Guid? id, RoomInput input, CancellationToken ct);
+    Task DeleteRoom(CurrentAccess actor, Guid id, Guid version, CancellationToken ct);
 }

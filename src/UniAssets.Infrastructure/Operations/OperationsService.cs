@@ -12,61 +12,11 @@ namespace UniAssets.Infrastructure.Operations;
 
 public sealed partial class OperationsService(UniAssetsDbContext db, UniAssets.Application.Caching.IReadCache cache) : OperationModule(db, cache), IOperations
 {
-    public async Task<Unit> SaveUnit(CurrentAccess a, string? id, UnitInput input, CancellationToken ct)
-    {
-        Global(a, id is null ? "units.create" : "units.update");
-        await using var tx = await Begin(ct);
-        var entity = id is null ? new Unit { Id = Code(input.Id) } : await db.Units.SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new BusinessError(404, "Không tìm thấy đơn vị.");
-        if (id is not null && (entity.Version != input.Version || input.Id != id)) throw new BusinessError(409, "Mã đơn vị cố định hoặc dữ liệu đã thay đổi.");
-        if (input.ParentId is { } parent)
-        {
-            await UnitExists(parent, ct);
-            var tree = await db.Units.AsNoTracking().Select(x => new UnitNode(x.Id, x.ParentId)).ToArrayAsync(ct);
-            var seen = new HashSet<string> { entity.Id }; string? cursor = parent;
-            while (cursor is not null) { if (!seen.Add(cursor)) throw new BusinessError(409, "Đơn vị cha tạo thành chu trình."); cursor = tree.Single(x => x.Id == cursor).ParentId; }
-        }
-        if (id == "TRUONG" && input.ParentId is not null) throw new BusinessError(409, "Đơn vị trường phải là gốc.");
-        if (input.Type is not ("school" or "faculty" or "department" or "group")) throw new BusinessError(400, "Loại đơn vị không hợp lệ.");
-        entity.Name = Text(input.Name, 2, 200, "Tên đơn vị"); entity.Type = input.Type; entity.ParentId = input.ParentId; entity.Version = Guid.NewGuid();
-        if (id is null) db.Units.Add(entity); Audit(a, "Unit", entity.Id, id is null ? "create" : "update", new { entity.Name, entity.ParentId });
-        return await Finish(tx, entity, ct);
-    }
-    public async Task DeleteUnit(CurrentAccess a, string id, Guid version, CancellationToken ct)
-    {
-        Global(a, "units.delete"); await using var tx = await Begin(ct);
-        var entity = await db.Units.SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new BusinessError(404, "Không tìm thấy đơn vị.");
-        if (id == "TRUONG" || entity.Version != version) throw new BusinessError(409, "Không thể xóa đơn vị gốc hoặc dữ liệu đã đổi.");
-        db.Units.Remove(entity); Audit(a, "Unit", id, "delete", new { entity.Name }); await Finish(tx, true, ct);
-    }
-    private IQueryable<Room> RoomQuery(CurrentAccess a, ReportFilter filter)
-    {
-        var scope=Scope(a,"rooms.read");var query=db.Rooms.AsNoTracking().Where(x=>scope.AllUnits||scope.UnitIds.Contains(x.UnitId));
-        if(!string.IsNullOrEmpty(filter.UnitId))query=query.Where(x=>x.UnitId==filter.UnitId);
-        if(!string.IsNullOrWhiteSpace(filter.Search)){var term=filter.Search.Trim().ToUpperInvariant();query=query.Where(x=>x.Code.Contains(term)||EF.Functions.Collate(x.Name, SearchCollation).ToUpper().Contains(term));}
-        return query;
-    }
-    public Task<PageResult<Room>> Rooms(CurrentAccess a, ReportFilter filter, int page, int size, CancellationToken ct)
-        =>Page(RoomQuery(a,filter).OrderBy(x=>x.Code).ThenBy(x=>x.Id),page,size,ct);
     public Task<PageResult<LookupOption>> AssetLookup(CurrentAccess a,ReportFilter filter,Guid? id,int page,int size,CancellationToken ct)
     {
         var query=AssetQuery(a,"assets.read",filter);if(id is {} key)query=query.Where(x=>x.Id==key);
         return Page(query.OrderBy(x=>x.Code).ThenBy(x=>x.Id).Select(x=>new LookupOption(x.Id.ToString().ToLower(),x.Code+" · "+x.Name,x.UnitId,x.RoomId,x.Status)),page,Math.Clamp(size,1,50),ct);
     }
-    public Task<PageResult<LookupOption>> RoomLookup(CurrentAccess a,ReportFilter filter,Guid? id,int page,int size,CancellationToken ct)
-    {
-        var query=RoomQuery(a,filter);if(id is {} key)query=query.Where(x=>x.Id==key);
-        return Page(query.OrderBy(x=>x.Code).ThenBy(x=>x.Id).Select(x=>new LookupOption(x.Id.ToString().ToLower(),x.Code+" · "+x.Name,x.UnitId,null,null)),page,Math.Clamp(size,1,50),ct);
-    }
-    public async Task<Room> SaveRoom(CurrentAccess a, Guid? id, RoomInput input, CancellationToken ct)
-    {
-        await using var tx = await Begin(ct, () => Task.FromResult(new[] { id is { } key ? RoomKey(key) : "room-code:" + Code(input.Code) })); Permit(a, id is null ? "rooms.create" : "rooms.update", input.UnitId); await UnitExists(input.UnitId, ct);
-        var room = id is null ? new Room() : await RoomExists(id.Value, ct);
-        if (id is not null) { Permit(a, "rooms.update", room.UnitId); Version(room, input.Version); }
-        room.Code = Code(input.Code); room.Name = Text(input.Name,2,200,"Tên phòng"); room.UnitId = input.UnitId; Touch(room);
-        if (id is null) db.Rooms.Add(room); Audit(a, "Room", room.Id, id is null ? "create" : "update", new { room.Code, room.UnitId }); return await Finish(tx, room, ct);
-    }
-    public async Task DeleteRoom(CurrentAccess a, Guid id, Guid version, CancellationToken ct)
-    { await using var tx = await Begin(ct, () => Task.FromResult(new[] { RoomKey(id) })); var room = await RoomExists(id,ct); Permit(a,"rooms.delete",room.UnitId); Version(room,version); db.Rooms.Remove(room); Audit(a,"Room",id,"delete",new {room.Code}); await Finish(tx,true,ct); }
     public Task<PageResult<AssetRow>> Assets(CurrentAccess a, ReportFilter filter, int page, int size, CancellationToken ct)
         => Page(AssetQuery(a,"assets.read",filter).OrderBy(x=>x.Code).Select(x=>new AssetRow(x.Id,x.Version,x.CreatedAt,x.UpdatedAt,x.Code,x.Name,x.Category,x.UnitId,x.RoomId,x.Status,x.Price,x.Bought,x.Warranty,x.Note,
             db.Rooms.Where(room=>room.Id==x.RoomId).Select(room=>room.Code+" · "+room.Name).FirstOrDefault())),page,size,ct);
