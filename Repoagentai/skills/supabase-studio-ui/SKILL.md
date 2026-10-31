@@ -13,7 +13,7 @@ license: Apache-2.0
 - Đọc trang/component và luồng API hiện có trước khi sửa. Xác định tác vụ chính, dữ liệu cần nhận diện, hành động tiếp theo và quyền tương ứng.
 - Dùng cùng `angular-app` và `admin-ui-ux`; khi thay luồng nghiệp vụ, đối chiếu `uniassets-domain`. Skill này bổ sung cách bố trí màn hình, không thay quy tắc quyền/trạng thái.
 - Xem [ánh xạ Angular và phạm vi tham khảo](references/angular-mapping.md) khi cần chọn component hoặc đối chiếu nguồn. Đọc docs/demo upstream được liên kết tại đó nếu cần ví dụ chi tiết; các thư mục `apps/studio` và `ui-patterns` không nằm trong dự án này.
-- Tiếp tục dùng Angular, Angular Material, SCSS, .NET API và PostgreSQL hiện có. Tham khảo Supabase Studio không kéo theo cài React, Next.js, Tailwind, Shadcn, Supabase Auth hoặc chuyển DB lên Supabase.
+- Tiếp tục dùng Angular, Angular Material, SCSS, .NET API và SQL Server hiện có. Tham khảo Supabase Studio không kéo theo cài React, Next.js, Tailwind, Shadcn, Supabase Auth hoặc chuyển DB lên Supabase.
 
 ## Bố cục và điều hướng
 

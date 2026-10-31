@@ -31,11 +31,11 @@ Sao lưu SQL Server và thử phục hồi vào DB riêng bằng `./tools/backup
 
 Nguồn PostgreSQL đã backup và phục hồi thử thành công; file dump giữ trong `.local/backups`. Theo yêu cầu dọn dẹp, đã gỡ bộ cài PostgreSQL/pgAdmin, cluster DB và cấu hình PostgreSQL local. Không chạy hai API cùng ghi hai nguồn. Sau khi bắt đầu ghi SQL Server, quay về PostgreSQL cần chuyển phần dữ liệu phát sinh và đối chiếu lại, không chỉ đổi connection string.
 
-`tools/UniAssets.DatabaseTransfer` nhận `UNIASSETS_TRANSFER_SOURCE` (PostgreSQL) và `UNIASSETS_TRANSFER_TARGET` (SQL Server), chỉ nhập vào database có tất cả bảng dữ liệu trống. Chạy với `--verify` chỉ đối chiếu; không import lại vào database đã có dữ liệu. Tạm dừng các tiến trình ghi nguồn trong lúc chuyển. Việc copy, kiểm tra và bật lại FK/CHECK nằm cùng transaction đích. Không copy bảng migration PostgreSQL; SQL Server có lịch sử migration riêng.
+Công cụ chuyển đổi một lần và provider/migration PostgreSQL cũ đã gỡ khỏi source sau khi đối chiếu và xác minh backup. Hệ thống chỉ hỗ trợ SQL Server; lịch sử công cụ còn trong Git. Muốn khôi phục nguồn cũ cần chuẩn bị môi trường PostgreSQL riêng, không thể đổi connection string của ứng dụng hiện tại sang PostgreSQL.
 
 ## Logic SQL Server và Redis
 
-- Migration riêng ở `src/UniAssets.SqlServer.Migrations`, không chạy migration PostgreSQL lên SQL Server. Provider PostgreSQL và lịch sử migration cũ chỉ giữ cho công cụ đối chiếu/phục hồi trên server nguồn riêng, không cần PostgreSQL local để chạy ứng dụng.
+- Migration hiện hành ở `src/UniAssets.SqlServer.Migrations`, giữ nguyên lịch sử và snapshot SQL Server. Không còn provider hay migration PostgreSQL trong ứng dụng.
 - Unicode `nvarchar`, decimal chính xác, `datetimeoffset`, collation `Latin1_General_100_BIN2` giữ phân biệt hoa/thường và dấu như dữ liệu nguồn. Unique grant không bỏ qua NULL; unique phiếu pending, FK và CHECK vẫn bảo vệ dữ liệu.
 - `sp_getapplock` theo transaction thay advisory lock cho bảo mật, nghiệp vụ và đổi token; khóa có thời gian chờ hữu hạn. Xung đột/khóa thất bại trả 409.
 - Redis vẫn cache báo cáo và hồ sơ theo principal/scope/filter. Key tách theo provider/server/database. Trigger DML SQL Server đổi generation trong cùng transaction; rollback không làm thay đổi generation.

@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using Npgsql;
 using Microsoft.Data.SqlClient;
 using OpenIddict.Abstractions;
 using OpenIddict.EntityFrameworkCore.Models;
@@ -33,9 +32,8 @@ builder.Services.AddScoped<IUserAdministration, UserAdministration>();
 builder.Services.AddScoped<UniAssets.Application.Operations.IOperations, UniAssets.Infrastructure.Operations.OperationsService>();
 var redisOptions = builder.Configuration.GetSection("Redis").Get<UniAssets.Infrastructure.Caching.RedisCacheOptions>() ?? new();
 if (builder.Configuration["Redis:Namespace"] is null) redisOptions.Namespace = "uniassets:" + builder.Environment.EnvironmentName;
-var usePostgres = builder.Configuration["Database:Provider"] == "PostgreSQL";
-var databaseIdentity = usePostgres ? "postgres:" + new NpgsqlConnectionStringBuilder(connection).Host + ":" + new NpgsqlConnectionStringBuilder(connection).Port + "/" + new NpgsqlConnectionStringBuilder(connection).Database
-    : "sqlserver:" + new SqlConnectionStringBuilder(connection).DataSource + "/" + new SqlConnectionStringBuilder(connection).InitialCatalog;
+var sqlIdentity = new SqlConnectionStringBuilder(connection);
+var databaseIdentity = "sqlserver:" + sqlIdentity.DataSource + "/" + sqlIdentity.InitialCatalog;
 builder.Services.AddSingleton(provider => new UniAssets.Infrastructure.Caching.RedisReadCache(redisOptions,
     databaseIdentity, provider.GetRequiredService<ILogger<UniAssets.Infrastructure.Caching.RedisReadCache>>()));
 builder.Services.AddSingleton<UniAssets.Application.Caching.IReadCache>(provider => provider.GetRequiredService<UniAssets.Infrastructure.Caching.RedisReadCache>());
@@ -171,12 +169,12 @@ app.UseRateLimiter();
 app.Use(async (context, next) =>
 {
     if (context.Request.Path != "/connect/token") { await next(); return; }
-    await using System.Data.Common.DbConnection tokenLock = usePostgres ? new NpgsqlConnection(connection) : new SqlConnection(connection);
+    await using var tokenLock = new SqlConnection(connection);
     await tokenLock.OpenAsync(context.RequestAborted);
-    await using var lockTransaction = await tokenLock.BeginTransactionAsync(context.RequestAborted);
+    await using var lockTransaction = (SqlTransaction)await tokenLock.BeginTransactionAsync(context.RequestAborted);
     await using var command = tokenLock.CreateCommand();
     command.Transaction = lockTransaction; command.CommandTimeout = 20;
-    command.CommandText = usePostgres ? "SELECT pg_advisory_xact_lock(724003)" : DatabaseProvider.TransactionLock("token-redemption");
+    command.CommandText = DatabaseProvider.TransactionLock("token-redemption");
     await command.ExecuteNonQueryAsync(context.RequestAborted);
     await next();
 });

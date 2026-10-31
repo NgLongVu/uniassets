@@ -63,7 +63,7 @@ public sealed class RedisReadCache : IReadCache, IAsyncDisposable
         var now = Environment.TickCount64;
         var prior = Interlocked.Read(ref lastWarning);
         if (now - prior > 30_000 && Interlocked.CompareExchange(ref lastWarning, now, prior) == prior)
-            logger.LogWarning("Redis read cache bypassed; using PostgreSQL. No authorization data is cached.");
+            logger.LogWarning("Redis read cache bypassed; using SQL Server. No authorization data is cached.");
     }
 
     private async Task<IDatabase?> Database(CancellationToken ct)

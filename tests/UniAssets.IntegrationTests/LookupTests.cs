@@ -88,7 +88,7 @@ public sealed partial class AuthenticationTests
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "UniAssets.sln"))) root = root.Parent;
         var target = Path.Combine(root!.FullName, ".local", "verification"); Directory.CreateDirectory(target);
         await File.WriteAllTextAsync(Path.Combine(target, "lookup-benchmark.json"), JsonSerializer.Serialize(new {
-            measuredAt = DateTimeOffset.UtcNow, environment = "Local PostgreSQL isolated integration database, warmed API, not production capacity",
+            measuredAt = DateTimeOffset.UtcNow, environment = "Local SQL Server isolated integration database, warmed API, not production capacity",
             assets = count, rooms = count, sequentialRequests = samples.Count, concurrentReadsPerCatalog = 8,
             p50Ms = samples[samples.Count / 2], p95Ms = samples[(int)Math.Ceiling(samples.Count * .95) - 1], maxMs = samples[^1]
         }, new JsonSerializerOptions { WriteIndented = true }));

@@ -65,7 +65,7 @@ internal static class OperationsModel
         {
             b.HasKey(x => x.Id); b.HasOne<InventoryItem>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             b.Property(x => x.ContentType).HasMaxLength(50).IsRequired(); b.Property(x => x.Content).IsRequired();
-            b.ToTable("InventoryAttachments", t => t.HasCheckConstraint("CK_Attachment_Size", "octet_length(\"Content\") > 0 AND octet_length(\"Content\") <= 5242880"));
+            b.ToTable("InventoryAttachments", t => t.HasCheckConstraint("CK_Attachment_Size", "DATALENGTH([Content]) > 0 AND DATALENGTH([Content]) <= 5242880"));
         });
         model.Entity<InventoryExtra>(b =>
         {

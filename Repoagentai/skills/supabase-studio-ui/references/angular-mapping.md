@@ -12,7 +12,7 @@ Bản chuyển thể cho UniAssets, ngày 30/10/2026. Các lựa chọn Angular 
 | React Query queryOptions / query keys | Service HttpClient có DTO, RxJS quản lý truy vấn và hủy request; signals cho state; không cài TanStack chỉ để theo ví dụ |
 | Mutation onSuccess / invalidation | Sau ghi thành công tải lại danh sách/chi tiết/tổng hợp liên quan; không tự retry mutation |
 | AlertError / ErrorMatcher / toast | Component lỗi có kiểu + hành động thử lại; phân biệt lỗi tải với lỗi ghi, giới hạn vùng bị chặn |
-| Studio E2E fixture | Dùng fixture PostgreSQL/Kestrel của UniAssets, không chạy lệnh pnpm hoặc reset DB theo upstream |
+| Studio E2E fixture | Dùng fixture SQL Server/Kestrel của UniAssets, không chạy lệnh pnpm hoặc reset DB theo upstream |
 
 ## Tác vụ áp dụng
 

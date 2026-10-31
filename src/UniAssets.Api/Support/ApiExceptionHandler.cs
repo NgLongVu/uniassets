@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using Microsoft.Data.SqlClient;
 using UniAssets.Application;
 
@@ -21,10 +20,6 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
             SqlException { Number: -2 or 2 or 53 or 233 or 4060 or 18456 } => 503,
             SqlException => 500,
             DbUpdateConcurrencyException => 409,
-            PostgresException { SqlState: "23001" or "23505" or "23503" or "23514" or "40001" or "40P01" } => 409,
-            PostgresException { SqlState: "22001" or "22003" or "23502" } => 400,
-            PostgresException => 500,
-            NpgsqlException => 503,
             _ => 500
         };
         logger.LogError("Request failed: {ExceptionType}, HTTP {Status}", cause?.GetType().Name, status);

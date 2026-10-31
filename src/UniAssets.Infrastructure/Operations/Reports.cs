@@ -43,7 +43,7 @@ public sealed partial class OperationsService
     public async Task<byte[]> Export(CurrentAccess a,ReportFilter filter,CancellationToken ct)
     {
         if(!a.HasPermission("reports.export"))throw new BusinessError(403,"Chưa có quyền xuất báo cáo.");
-        await using var tx=await db.Database.BeginTransactionAsync(db.Database.IsSqlServer() ? IsolationLevel.Snapshot : IsolationLevel.RepeatableRead,ct);
+        await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Snapshot,ct);
         var query=AssetQuery(a,"reports.export",filter);var tq=ReportTickets(a,"reports.export",filter);
         if(await query.CountAsync(ct)>20000||await tq.CountAsync(ct)>20000)throw new BusinessError(400,"Báo cáo quá 20.000 dòng. Hãy thu hẹp bộ lọc.");
         var assets=await query.OrderBy(x=>x.Code).ToArrayAsync(ct);var tickets=await tq.OrderBy(x=>x.CreatedAt).ToArrayAsync(ct);var sum=await Calculate(a,"reports.export",filter,ct);await tx.CommitAsync(ct);

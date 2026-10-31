@@ -52,7 +52,7 @@ public sealed class UniAssetsDbContext(DbContextOptions<UniAssetsDbContext> opti
             b.HasIndex(x => new { x.SourceSha256, x.Ordinal }).IsUnique();
             b.HasIndex(x => new { x.UnitId, x.ReportYear });
             b.ToTable("PublishedAssets", t => {
-                t.HasCheckConstraint("CK_PublishedAsset_Source", "\"SourcePage\" > 0 AND \"Ordinal\" > 0 AND \"ReportYear\" BETWEEN 1900 AND 2200 AND \"SourceSha256\" ~ '^[0-9a-f]{64}$'");
+                t.HasCheckConstraint("CK_PublishedAsset_Source", "[SourcePage] > 0 AND [Ordinal] > 0 AND [ReportYear] BETWEEN 1900 AND 2200 AND LEN([SourceSha256]) = 64 AND [SourceSha256] NOT LIKE '%[^0-9a-f]%' COLLATE Latin1_General_100_BIN2");
             });
         });
         model.Entity<AuditEntry>(b =>
@@ -100,8 +100,7 @@ public sealed class UniAssetsDbContext(DbContextOptions<UniAssetsDbContext> opti
             b.HasOne(x => x.Role).WithMany().HasForeignKey(x => x.RoleCode).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne<Unit>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
-            var grantIndex = b.HasIndex(x => new { x.UserId, x.RoleCode, x.UnitId, x.Scope }).IsUnique();
-            if (Database.IsSqlServer()) grantIndex.HasFilter(null); else grantIndex.AreNullsDistinct(false);
+            b.HasIndex(x => new { x.UserId, x.RoleCode, x.UnitId, x.Scope }).IsUnique().HasFilter(null);
             b.ToTable("RoleGrants", table => table.HasCheckConstraint("CK_Grant_Scope",
                 "(\"Scope\" = 'All' AND \"UnitId\" IS NULL) OR (\"Scope\" IN ('Self', 'Subtree') AND \"UnitId\" IS NOT NULL)"));
         });
@@ -113,18 +112,10 @@ public sealed class UniAssetsDbContext(DbContextOptions<UniAssetsDbContext> opti
             b.HasIndex(x => new { x.UserId, x.ExpiresAt });
             b.ToTable("AuthSessions", table => table.HasCheckConstraint("CK_Session_Expiry", "\"ExpiresAt\" > \"CreatedAt\""));
         });
-        if (Database.IsSqlServer())
-        {
-            model.UseCollation("Latin1_General_100_BIN2");
-            model.Entity<CacheGeneration>().Property(x => x.Id).ValueGeneratedNever();
-            model.Entity<PublishedAsset>().ToTable("PublishedAssets", t =>
-                t.HasCheckConstraint("CK_PublishedAsset_Source", "[SourcePage] > 0 AND [Ordinal] > 0 AND [ReportYear] BETWEEN 1900 AND 2200 AND LEN([SourceSha256]) = 64 AND [SourceSha256] NOT LIKE '%[^0-9a-f]%' COLLATE Latin1_General_100_BIN2"));
-            model.Entity<InventoryAttachment>().ToTable("InventoryAttachments", t =>
-                t.HasCheckConstraint("CK_Attachment_Size", "DATALENGTH([Content]) > 0 AND DATALENGTH([Content]) <= 5242880"));
-            foreach (var table in new[] { "Assets", "Rooms", "Transfers", "RepairTickets", "Inventories", "InventoryItems", "InventoryAttachments", "InventoryExtras", "Units", "PublishedAssets" })
-                foreach (var entity in model.Model.GetEntityTypes().Where(e => e.GetTableName() == table))
-                    model.Entity(entity.ClrType).ToTable(table, t => t.UseSqlOutputClause(false));
-        }
-
+        model.UseCollation("Latin1_General_100_BIN2");
+        model.Entity<CacheGeneration>().Property(x => x.Id).ValueGeneratedNever();
+        foreach (var table in new[] { "Assets", "Rooms", "Transfers", "RepairTickets", "Inventories", "InventoryItems", "InventoryAttachments", "InventoryExtras", "Units", "PublishedAssets" })
+            foreach (var entity in model.Model.GetEntityTypes().Where(e => e.GetTableName() == table))
+                model.Entity(entity.ClrType).ToTable(table, t => t.UseSqlOutputClause(false));
     }
 }

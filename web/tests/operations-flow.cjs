@@ -231,13 +231,30 @@ module.exports = async function operationsFlow(page, images) {
     const download = await downloading;
     assert.equal(download.suggestedFilename(), 'UniAssets.xlsx');
     await saved('Đã tải báo cáo Excel');
-    const ExcelJS = require('exceljs');
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.readFile(await download.path());
-    assert.equal(workbook.getWorksheet('Tài sản').rowCount, 2);
-    assert.equal(workbook.getWorksheet('Tài sản').getCell('G2').value, 15000000);
-    assert.equal(workbook.getWorksheet('Sửa chữa').rowCount, 2);
-    assert.equal(workbook.getWorksheet('Tổng hợp').getCell('B2').value, 1);
+    // Inspect the downloaded XLSX itself; dependencies belong to web, not a retired root package.
+    const { unzipSync, strFromU8 } = require('fflate');
+    const { JSDOM } = require('jsdom');
+    const files = unzipSync(require('node:fs').readFileSync(await download.path()));
+    const xml = name => new JSDOM(strFromU8(files[name]), { contentType: 'text/xml' }).window.document;
+    const book = xml('xl/workbook.xml');
+    const relationships = [...xml('xl/_rels/workbook.xml.rels').getElementsByTagNameNS('*', 'Relationship')];
+    const worksheet = name => {
+      const sheet = [...book.getElementsByTagNameNS('*', 'sheet')].find(s => s.getAttribute('name') === name);
+      assert(sheet, 'Missing worksheet: ' + name);
+      const id = sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+      const target = relationships.find(r => r.getAttribute('Id') === id).getAttribute('Target');
+      return xml(path.posix.join('xl', target));
+    };
+    const number = (sheet, reference) => {
+      const cell = sheet.querySelector('c[r="' + reference + '"]');
+      assert.equal(cell.getAttribute('t') || 'n', 'n');
+      assert.equal(cell.querySelector('f'), null);
+      return Number(cell.querySelector('v').textContent);
+    };
+    assert.equal(worksheet('Tài sản').getElementsByTagNameNS('*', 'row').length, 2);
+    assert.equal(number(worksheet('Tài sản'), 'G2'), 15000000);
+    assert.equal(worksheet('Sửa chữa').getElementsByTagNameNS('*', 'row').length, 2);
+    assert.equal(number(worksheet('Tổng hợp'), 'B2'), 1);
     await page.screenshot({ path: path.join(images, 'reports-desktop.png'), fullPage: true });
     await page.setViewportSize({ width: 375, height: 812 });
     await button('Mở menu điều hướng').click();

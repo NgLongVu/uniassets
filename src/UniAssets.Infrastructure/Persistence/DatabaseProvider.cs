@@ -6,10 +6,9 @@ public static class DatabaseProvider
 {
     public static void Configure(DbContextOptionsBuilder options, string connection, string? provider)
     {
-        if (provider == "PostgreSQL") options.UseNpgsql(connection);
-        else if (provider is null or "SqlServer") options.UseSqlServer(connection,
-            sql => sql.MigrationsAssembly("UniAssets.SqlServer.Migrations"));
-        else throw new InvalidOperationException("Database:Provider không hợp lệ.");
+        if (provider is not (null or "SqlServer"))
+            throw new InvalidOperationException("UniAssets chỉ hỗ trợ Database:Provider=SqlServer.");
+        options.UseSqlServer(connection, sql => sql.MigrationsAssembly("UniAssets.SqlServer.Migrations"));
         options.UseOpenIddict();
     }
 

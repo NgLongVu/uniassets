@@ -35,13 +35,13 @@ Git local đã được khởi tạo trên nhánh `main` ngày 30/10/2026 theo y
 
 Đăng nhập bằng tài khoản có quyền xem tài sản trong phạm vi đơn vị nguồn (admin/manager toàn trường hiện có). Chọn menu **Hồ sơ công khai**, hoặc mở `http://127.0.0.1:4200/published-assets`. Có tìm tên/nhóm tiếng Việt, phân trang 20 dòng và chi tiết nguồn/trang PDF. Trường số lượng và giá trị là chuỗi gốc, ô trống hiển thị “Không ghi”; không suy ra trạng thái kỹ thuật từ hiện trạng sử dụng.
 
-API: `GET /api/v1/published-assets?search=...&page=1&pageSize=20`, `GET /api/v1/published-assets/{id}`. Dùng quyền `assets.read` và scope đơn vị trước tìm kiếm/phân trang/đếm; chi tiết ngoài scope trả 404. Không có API ghi hoặc tự nâng nguồn thành tài sản quản lý.
+API: `GET /api/v1/published-assets?search=...&page=1&pageSize=20`, `GET /api/v1/published-assets/{id}`. Dùng quyền `assets.read` và scope đơn vị trước tìm kiếm/phân trang/đếm; chi tiết ngoài scope trả 404. Hồ sơ gốc chỉ đọc. Luồng tiếp nhận từng tài sản đã đối soát dùng `POST /api/v1/published-assets/{id}/intakes`, không tự nhập cả nhóm.
 
 ## Nhập và kiểm chứng
 
-- Migration `PublishedAssetCatalog` tạo bảng có FK đơn vị, ràng buộc trang/kỳ/SHA-256 và unique `(SourceSha256, Ordinal)`.
-- `python tools/prepare-ttn-import.py` kiểm tra SHA-256 của PDF, URL/đơn vị/kỳ được duyệt, số dòng và cấu trúc CSV; tạo CSV/SQL trong `.local/import-sources`, không tự kết nối DB. Ô trống được quote để PostgreSQL COPY giữ chuỗi rỗng, không biến thành NULL. ID được dẫn xuất ổn định từ hash nguồn và thứ tự dòng, không giả làm mã tài sản của trường.
+- Schema SQL Server hiện hành được quản lý trong `src/UniAssets.SqlServer.Migrations`; bảng hồ sơ giữ FK đơn vị, ràng buộc trang/kỳ/SHA-256 và unique `(SourceSha256, Ordinal)`.
+- Công cụ chuẩn bị dữ liệu ban đầu đã gỡ sau chuyển đổi; mã có thể tra cứu trong Git. PDF, CSV và manifest SHA-256 được giữ trong `.local/import-sources`. Giá trị gốc và ID dẫn xuất từ hash/thứ tự nguồn đã được đối chiếu, không giả làm mã tài sản của trường.
 - Đã backup trước migration và trước nhập; khôi phục bản sau migration vào DB tạm riêng. Nhập lần đầu 4.402 dòng; chạy lại thêm 0 dòng, thêm 0 audit. Bản sao diễn tập đã dọn.
 - Nhập thật trong một transaction dùng khóa nghiệp vụ, so sánh toàn bộ trường gốc sau ghi, từ chối ghi đè nếu hồ sơ cùng nguồn đã khác. Đối chiếu hash nội dung tài khoản/grant trong transaction. Kết quả: 4.402 dòng/153 trang, 1 audit nguồn, 7 tài khoản/7 grant giữ nguyên, 0 tài sản quản lý/0 bàn giao giả.
 - Sau nhập đã tạo backup `.local/backups/uniassets_20261030_045535_536.dump`.
-- Kiểm tra đạt: 12 domain, 35 integration/browser, 20 Angular và 3 Python tests. UI thực tế kiểm tra admin thấy 4.402 dòng, tài khoản khoa ngoài phạm vi thấy 0, tìm tiếng Việt, chuyển trang, lỗi 503/thử lại, nguồn PDF và mobile 375 px. Sửa hồi quy form tìm phòng bị submit native gây tải lại trang; đã kiểm tra bằng trình duyệt.
+- Kết quả giai đoạn nhập ban đầu: 12 domain, 35 integration/browser, 20 Angular và 3 Python tests (công cụ Python nay đã nghỉ dùng). UI thực tế kiểm tra admin thấy 4.402 dòng, tài khoản khoa ngoài phạm vi thấy 0, tìm tiếng Việt, chuyển trang, lỗi 503/thử lại, nguồn PDF và mobile 375 px. Sửa hồi quy form tìm phòng bị submit native gây tải lại trang; đã kiểm tra bằng trình duyệt.

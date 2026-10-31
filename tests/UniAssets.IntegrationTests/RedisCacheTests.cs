@@ -184,7 +184,7 @@ public sealed partial class AuthenticationTests
         baselineTimes.Sort(); cachedTimes.Sort();
         var folder = Path.Combine(TestRoot(), ".local", "verification"); Directory.CreateDirectory(folder);
         await File.WriteAllTextAsync(Path.Combine(folder, "redis-cache-benchmark.json"), JsonSerializer.Serialize(new {
-            measuredAt = DateTimeOffset.UtcNow, environment = "Isolated local PostgreSQL and Redis, direct service calls, not production capacity",
+            measuredAt = DateTimeOffset.UtcNow, environment = "Isolated local SQL Server and Redis, direct service calls, not production capacity",
             requestsPerMode = 20, baselineCommands, cachedCommands, baselineP50Ms = baselineTimes[10], baselineP95Ms = baselineTimes[18],
             cachedP50Ms = cachedTimes[10], cachedP95Ms = cachedTimes[18], summaryMatches = true
         }, new JsonSerializerOptions { WriteIndented = true }));

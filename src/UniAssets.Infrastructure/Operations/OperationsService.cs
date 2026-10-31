@@ -12,7 +12,7 @@ namespace UniAssets.Infrastructure.Operations;
 
 public sealed partial class OperationsService(UniAssetsDbContext db, UniAssets.Application.Caching.IReadCache cache) : IOperations
 {
-    private string SearchCollation => db.Database.IsSqlServer() ? "Latin1_General_100_BIN2" : "pg_c_utf8";
+    private const string SearchCollation = "Latin1_General_100_BIN2";
 
     private static PermissionScope Scope(CurrentAccess a, string p) => a.Permissions.SingleOrDefault(x => x.Permission == p) ?? new(p, false, []);
     private static void Permit(CurrentAccess a, string p, string unit) { if (!Scope(a, p).Allows(unit)) throw new BusinessError(403, "Bạn không có quyền thao tác trong đơn vị này."); }

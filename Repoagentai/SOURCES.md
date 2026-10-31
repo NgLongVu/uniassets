@@ -55,9 +55,9 @@ Giữ nguyên tắc thiết kế, không chép component JSX, dữ liệu demo, 
 
 - `redis-cache`: nội dung tổng hợp thêm; không tìm thấy rule Redis chuyên biệt trong danh mục `rules` đã kiểm tra. Nguồn ASP.NET có nhắc distributed cache nhưng không đủ thành quy trình Redis đầy đủ.
 - `uniassets-domain`: từ tài liệu và review mã nguồn dự án ở cuộc hội thoại này; không thuộc nghiệp vụ upstream. Bổ sung kiểm thử lỗ hổng mật khẩu/quyền, ownership, trạng thái kết thúc, transaction và cạnh tranh cập nhật.
-- EF Core/Npgsql, concurrency PostgreSQL, cache invalidation và phương án chuyển stack là điều chỉnh kỹ thuật, không phải trích nguyên văn từ hai repo.
+- EF Core SQL Server, concurrency SQL Server, cache invalidation và phương án chuyển stack là điều chỉnh kỹ thuật, không phải trích nguyên văn từ hai repo.
 - Rule bộ nguồn là tài liệu tham khảo; không mang theo quyền thực thi script, thay hệ điều hành, gửi dữ liệu hoặc thay đổi ứng dụng ngoài yêu cầu.
 
 ## Tra cứu chính thức khi triển khai
 
-Không coi bộ rút gọn là tài liệu API theo phiên bản. Tra cứu đúng phiên bản đã khóa tại [ASP.NET Core](https://learn.microsoft.com/aspnet/core/), [EF Core](https://learn.microsoft.com/ef/core/), [Npgsql](https://www.npgsql.org/efcore/), [Angular](https://angular.dev/), [PostgreSQL](https://www.postgresql.org/docs/) và [Redis](https://redis.io/docs/latest/). Các liên kết này là điểm tra cứu, không phải tuyên bố đã kiểm tra mọi API tại ngày đóng gói.
+Không coi bộ rút gọn là tài liệu API theo phiên bản. Tra cứu đúng phiên bản đã khóa tại [ASP.NET Core](https://learn.microsoft.com/aspnet/core/), [EF Core](https://learn.microsoft.com/ef/core/), [Angular](https://angular.dev/), [SQL Server](https://learn.microsoft.com/sql/) và [Redis](https://redis.io/docs/latest/). Các liên kết này là điểm tra cứu, không phải tuyên bố đã kiểm tra mọi API tại ngày đóng gói.

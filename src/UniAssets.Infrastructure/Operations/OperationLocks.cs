@@ -14,21 +14,15 @@ public sealed partial class OperationsService
         var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         try
         {
-            if (!db.Database.IsSqlServer())
-                await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(724002)", ct);
-            else
+            await Lock("operations", resolve is null ? "Exclusive" : "Shared", ct);
+            if (resolve is not null)
             {
-                await Lock("operations", resolve is null ? "Exclusive" : "Shared", ct);
-                if (resolve is not null)
-                {
-                    var keys = NormalizeLocks(await resolve());
-                    foreach (var key in keys) await Lock(key, "Exclusive", ct);
-                    // A transfer may have moved an asset while this request waited.
-                    // Never act with an incomplete set of room/document locks.
-                    var currentKeys = NormalizeLocks(await resolve());
-                    if (!keys.SequenceEqual(currentKeys))
-                        throw new BusinessError(409, "Phạm vi tài sản hoặc phòng đã thay đổi. Hãy tải lại và thử lại.");
-                }
+                var keys = NormalizeLocks(await resolve());
+                foreach (var key in keys) await Lock(key, "Exclusive", ct);
+                // A transfer may move an asset while this request waits for its lock.
+                var currentKeys = NormalizeLocks(await resolve());
+                if (!keys.SequenceEqual(currentKeys))
+                    throw new BusinessError(409, "Phạm vi tài sản hoặc phòng đã thay đổi. Hãy tải lại và thử lại.");
             }
             return tx;
         }

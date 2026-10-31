@@ -8,7 +8,7 @@ RESTful API + JWT Bearer, OAuth2/OIDC Authorization Code + PKCE. Angular là pub
 
 ## Nguồn dữ liệu
 
-SQL Server là nguồn chuẩn cho tài khoản, quyền, tài sản, phiếu, kiểm kê và audit. Redis chỉ cache truy vấn đọc có phân quyền; lỗi Redis fallback DB, không cấp thêm quyền. PostgreSQL giữ bản nguồn phục hồi; không dual-write. Migration SQL Server tách riêng. DB test `uniassets_test_<GUID>` và Redis test cô lập, không dùng DB thật.
+SQL Server là nguồn chuẩn cho tài khoản, quyền, tài sản, phiếu, kiểm kê và audit. Redis chỉ cache truy vấn đọc có phân quyền; lỗi Redis fallback DB, không cấp thêm quyền. Chỉ giữ backup nguồn chuyển đổi; không còn hỗ trợ PostgreSQL trong ứng dụng và không dual-write. Migration SQL Server tách riêng. DB test `uniassets_test_<GUID>` và Redis test cô lập, không dùng DB thật.
 
 ## Nghiệp vụ
 
