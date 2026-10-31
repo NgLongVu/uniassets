@@ -31,3 +31,8 @@ Các bảng kỹ thuật không dùng tới, như đăng nhập nhà cung cấp 
 Kiểm thử hồi quy `WebDatasetLoadsThroughApiAndCanResumeWithoutDuplicateBusinessRecords` chạy toàn bộ bộ nạp trên DB SQL Server kiểm thử riêng, kiểm tra số lượng/liên kết và chạy lại không trùng bản ghi.
 
 Các file SQL dùng UTF-8; luôn truyền `-f 65001` khi chạy bằng sqlcmd để giữ đúng tiếng Việt.
+
+
+## Tên hiển thị
+
+Sau khi nạp, có thể chạy `sqlcmd -S '(localdb)\MSSQLLocalDB' -E -b -f 65001 -d UniAssets -i tools/sql/normalize-display-names.sql` để bỏ hậu tố dùng thử/kiểm thử ở tên tài khoản, đơn vị, phòng, đợt kiểm kê và tiền tố ở nội dung phiếu. Sáu thiết bị tiếp nhận được đặt tên dễ đọc. Lệnh dùng transaction và khóa nghiệp vụ, cập nhật version, từ chối đổi tên thiết bị tiếp nhận nếu đã có dòng kiểm kê. Chạy lại không đổi các dòng đã chuẩn hóa. Giữ email đăng nhập, mật khẩu, ID, mã WEB, các chứng từ gốc, ghi chú nhận diện dữ liệu tổng hợp và audit. Bộ nạp gốc vẫn dùng nhãn để nhận diện kịch bản; không tự phát lại các bước đã hoàn thành sau khi đổi tên.
