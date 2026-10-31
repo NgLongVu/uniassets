@@ -17,6 +17,7 @@ public sealed partial class OperationsService
             throw new BusinessError(400, "Phải xác nhận đã đối soát một tài sản cụ thể và có mã yêu cầu.");
         var assetInput = input.Asset;
         Permit(actor, "assets.create", assetInput.UnitId);
+        Permit(actor, "assets.read", assetInput.UnitId);
         if (assetInput.RoomId is not null || assetInput.Version != Guid.Empty)
             throw new BusinessError(400, "Tài sản tiếp nhận chưa bố trí phòng; dùng bàn giao sau khi tiếp nhận.");
         if (input.Status is not ("good" or "broken" or "retired")) throw new BusinessError(400, "Chọn tình trạng đã kiểm chứng.");

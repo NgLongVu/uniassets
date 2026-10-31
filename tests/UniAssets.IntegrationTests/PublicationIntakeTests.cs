@@ -26,6 +26,41 @@ public sealed partial class AuthenticationTests
         "broken", "Đối chiếu một máy thuộc nhóm; kiểm tra nguyên giá và hiện trạng.", true);
 
     [Fact]
+    public async Task IntakeRequiresTargetReadBeforeWritingAndRechecksAccessOnRetry()
+    {
+        using var admin = await LoginAs(); var sourceUnit = await SetupAssets(admin); var target = await SetupAssets(admin);
+        var source = await IntakeSource(sourceUnit.Unit.Id);
+        var user = await fixture.CreateUserAsync("faculty", sourceUnit.Unit.Id, ScopeType.Self);
+        var roleCode = "create_" + Guid.NewGuid().ToString("N");
+        await using (var scope = fixture.Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<UniAssetsDbContext>();
+            db.Roles.Add(new() { Code = roleCode, Name = "Quyền tạo kiểm thử", Permissions = [new() { RoleCode = roleCode, Permission = "assets.create" }] });
+            await db.SaveChangesAsync();
+        }
+        await AddGrant(user.UserId, roleCode, target.Unit.Id);
+        using var client = await LoginUser(user);
+        var input = IntakeFor(target.Unit.Id); var path = $"/api/v1/published-assets/{source.Id}/intakes";
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(path, input)).StatusCode);
+        await using (var scope = fixture.Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<UniAssetsDbContext>();
+            Assert.False(await db.PublishedAssetIntakes.AnyAsync(x => x.Id == input.RequestId));
+            Assert.False(await db.Assets.AnyAsync(x => x.Code == input.Asset.Code));
+        }
+        await AddGrant(user.UserId, "faculty", target.Unit.Id);
+        var created = await Created<IntakeResult>(client, $"published-assets/{source.Id}/intakes", input);
+        var retry = await Posted<IntakeResult>(client, $"published-assets/{source.Id}/intakes", input);
+        Assert.True(retry.AlreadyCreated); Assert.Equal(created.AssetId, retry.AssetId);
+        await using (var scope = fixture.Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<UniAssetsDbContext>();
+            await db.RoleGrants.Where(x => x.UserId == user.UserId && x.UnitId == target.Unit.Id && x.RoleCode == "faculty").ExecuteDeleteAsync();
+        }
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(path, input)).StatusCode);
+    }
+
+    [Fact]
     public async Task PublicationIntakeIsScopedAtomicAndReplaySafeWithoutChangingSource()
     {
         using var admin = await LoginAs(); var own = await SetupAssets(admin); var source = await IntakeSource(own.Unit.Id);

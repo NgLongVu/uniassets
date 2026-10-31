@@ -76,7 +76,8 @@ export class PublicationIntake implements OnInit {
       const scope = this.auth.actor()?.permissions.find(p => p.permission === 'assets.create');
       const units = this.auth.has('units.read') ? await this.api.get<OrgUnit[]>('units') :
         (scope?.unitIds ?? []).map(id => ({ id, name: id, type: '', parentId: null, version: '' }));
-      this.units.set(units.filter(unit => scope?.allUnits || scope?.unitIds.includes(unit.id)));
+      const read = this.auth.actor()?.permissions.find(p => p.permission === 'assets.read');
+      this.units.set(units.filter(unit => (scope?.allUnits || scope?.unitIds.includes(unit.id)) && (read?.allUnits || read?.unitIds.includes(unit.id))));
       this.history.set(await this.api.get<IntakeHistory[]>('published-assets/' + this.source().id + '/intakes'));
       this.ready.set(true);
     } catch (e) { this.error.set(errorMessage(e)); }
