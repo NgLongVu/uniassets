@@ -19,8 +19,8 @@ public sealed partial class OperationsService
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = Text(search, 0, 150, "Từ khóa").ToUpperInvariant();
-            query = query.Where(row => EF.Functions.Collate(row.Name, "pg_c_utf8").ToUpper().Contains(term)
-                || EF.Functions.Collate(row.Section, "pg_c_utf8").ToUpper().Contains(term));
+            query = query.Where(row => EF.Functions.Collate(row.Name, SearchCollation).ToUpper().Contains(term)
+                || EF.Functions.Collate(row.Section, SearchCollation).ToUpper().Contains(term));
         }
         page = Math.Clamp(page, 1, 100000); size = Math.Clamp(size, 1, 100);
         return CachedRead(actor, "assets.read", "published-assets", new { search = search?.Trim().ToUpperInvariant() ?? "", page, size },

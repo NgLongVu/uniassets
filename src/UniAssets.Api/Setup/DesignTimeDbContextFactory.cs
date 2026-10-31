@@ -9,9 +9,9 @@ public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<Uni
     public UniAssetsDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<UniAssetsDbContext>();
-        options.UseNpgsql(Environment.GetEnvironmentVariable("ConnectionStrings__Main") ??
-            "Host=127.0.0.1;Port=55432;Database=uniassets_dev;Username=uniassets_dev");
-        options.UseOpenIddict();
+        DatabaseProvider.Configure(options, Environment.GetEnvironmentVariable("ConnectionStrings__Main") ??
+            @"Server=(localdb)\MSSQLLocalDB;Database=UniAssets;Integrated Security=true;TrustServerCertificate=true",
+            Environment.GetEnvironmentVariable("Database__Provider"));
         return new(options.Options);
     }
 }

@@ -1,3 +1,5 @@
+> Cập nhật 31/10/2026: người dùng đã chọn SQL Server thay PostgreSQL. Hướng dẫn hiện hành: [SQL Server](SQL_Server_dotnet.md). Các mục PostgreSQL bên dưới mô tả giai đoạn trước; không dùng để cấu hình bản hiện tại.
+
 # Trạng thái bản .NET / Angular
 
 Cập nhật ngày 30/10/2026 (Asia/Bangkok). Đây là bản phát triển local, chưa phải nghiệm thu production. Không tự nạp dữ liệu nghiệp vụ mẫu vào database đang dùng.

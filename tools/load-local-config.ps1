@@ -1,8 +1,9 @@
 . (Join-Path $PSScriptRoot 'use-dev-tools.ps1')
-$taskConfigFile = Join-Path (Split-Path -Parent $PSScriptRoot) '.local\development.json'
-if (-not (Test-Path $taskConfigFile)) { throw 'Chạy tools/start-postgres.ps1 hoặc đặt ConnectionStrings__Main cho PostgreSQL riêng.' }
+$taskConfigFile = Join-Path (Split-Path -Parent $PSScriptRoot) '.local/sqlserver-development.json'
+if (-not (Test-Path $taskConfigFile)) { throw 'Chạy tools/start-sqlserver.ps1 để chuẩn bị SQL Server.' }
 $taskConfig = Get-Content -LiteralPath $taskConfigFile -Raw | ConvertFrom-Json
-$env:ConnectionStrings__Main = 'Host=127.0.0.1;Port=' + $taskConfig.port + ';Database=' + $taskConfig.database + ';Username=' + $taskConfig.username + ';Password=' + $taskConfig.password
+$env:Database__Provider = 'SqlServer'
+$env:ConnectionStrings__Main = $taskConfig.connectionString
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
 $env:ASPNETCORE_URLS = 'http://127.0.0.1:5180'
 

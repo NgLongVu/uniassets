@@ -1,0 +1,51 @@
+# SQL Server cho bản .NET
+
+Theo yêu cầu đổi stack ngày 31/10/2026, bản .NET dùng SQL Server thay PostgreSQL. Angular, REST/JWT/OIDC PKCE và Redis giữ nguyên.
+
+## Xem dữ liệu bằng SSMS
+
+- Server type: Database Engine.
+- Server name: `(localdb)\MSSQLLocalDB`.
+- Authentication: Windows Authentication; không nhập tài khoản PostgreSQL.
+- Chọn Connect, mở Databases → UniAssets → Tables.
+- Chuột phải `dbo.PublishedAssets` → Select Top 1000 Rows để xem hồ sơ công khai; `dbo.AspNetUsers` chứa tài khoản, mật khẩu là hash.
+- LocalDB chỉ dùng phát triển trên máy hiện tại, chạy theo tài khoản Windows; không dùng cấu hình này làm máy chủ production hoặc kết nối từ máy khác. [Tài liệu Microsoft](https://learn.microsoft.com/en-us/sql/database-engine/configure-windows/sql-server-express-localdb).
+
+```powershell
+./tools/start-sqlserver.ps1
+./tools/start-redis.ps1
+./tools/manage-db.ps1 -Action migrate
+./tools/run-api.ps1
+# Terminal khác
+. ./tools/use-dev-tools.ps1
+npm.cmd --prefix web start
+```
+
+Kết nối local lưu ở `.local/sqlserver-development.json`, đã ignore. Windows Authentication không cần lưu mật khẩu DB. Muốn chạy SQL Server khác, đặt `Database__Provider=SqlServer` và `ConnectionStrings__Main` trong môi trường, không đưa secret vào source.
+
+## Dữ liệu và khả năng phục hồi
+
+4.402 dòng hồ sơ công khai, 7 tài khoản, 7 grant và tất cả dữ liệu liên quan được sao chép từ PostgreSQL sang `UniAssets`. Đối chiếu SHA-256 từng dòng trên tất cả cột, chuẩn hóa thời điểm UTC; không in nội dung nhạy cảm. Giữ nguyên ID, hash mật khẩu, security stamp và trạng thái; không sinh dữ liệu nghiệp vụ giả. Bảng nghiệp vụ trống vẫn trống.
+
+Sao lưu SQL Server và thử phục hồi vào DB riêng bằng `./tools/backup-sqlserver.ps1 -VerifyRestore`; file `.bak` ở `.local/backups`, không commit. Quy trình chạy RESTORE, đối chiếu số bản ghi và DBCC CHECKDB, rồi xóa DB phục hồi riêng.
+
+Nguồn PostgreSQL được giữ nguyên và đã backup trong `.local/backups`; backup được phục hồi trên DB riêng trước cutover. Không chạy hai API cùng ghi hai nguồn. Sau khi bắt đầu ghi SQL Server, quay về PostgreSQL cần chuyển phần dữ liệu phát sinh và đối chiếu lại, không chỉ đổi connection string.
+
+`tools/UniAssets.DatabaseTransfer` nhận `UNIASSETS_TRANSFER_SOURCE` (PostgreSQL) và `UNIASSETS_TRANSFER_TARGET` (SQL Server), chỉ nhập vào database có tất cả bảng dữ liệu trống. Chạy với `--verify` chỉ đối chiếu; không import lại vào database đã có dữ liệu. Tạm dừng các tiến trình ghi nguồn trong lúc chuyển. Việc copy, kiểm tra và bật lại FK/CHECK nằm cùng transaction đích. Không copy bảng migration PostgreSQL; SQL Server có lịch sử migration riêng.
+
+## Logic SQL Server và Redis
+
+- Migration riêng ở `src/UniAssets.SqlServer.Migrations`, không chạy migration PostgreSQL lên SQL Server. Provider PostgreSQL được giữ để đọc nguồn/phục hồi và không phải nguồn đang dùng.
+- Unicode `nvarchar`, decimal chính xác, `datetimeoffset`, collation `Latin1_General_100_BIN2` giữ phân biệt hoa/thường và dấu như dữ liệu nguồn. Unique grant không bỏ qua NULL; unique phiếu pending, FK và CHECK vẫn bảo vệ dữ liệu.
+- `sp_getapplock` theo transaction thay advisory lock cho bảo mật, nghiệp vụ và đổi token; khóa có thời gian chờ hữu hạn. Xung đột/khóa thất bại trả 409.
+- Redis vẫn cache báo cáo và hồ sơ theo principal/scope/filter. Key tách theo provider/server/database. Trigger DML SQL Server đổi generation trong cùng transaction; rollback không làm thay đổi generation.
+- Database bật `ALLOW_SNAPSHOT_ISOLATION`; cache đọc generation và dữ liệu bằng SNAPSHOT để tránh điền dữ liệu cũ vào key mới. Không dùng TRUNCATE, tắt trigger hoặc sửa CacheGenerations bằng tay khi app chạy; TRUNCATE SQL Server không kích hoạt trigger DML. Các thao tác bảo trì đó phải chủ động đổi generation trong cùng quy trình.
+- EF tắt OUTPUT trực tiếp trên các bảng có trigger theo [hướng dẫn EF Core SQL Server](https://learn.microsoft.com/en-us/ef/core/providers/sql-server/).
+
+## Kiểm thử
+
+`./tools/test-dotnet.ps1` build Angular, chạy frontend và .NET/integration/browser tests. Fixture tạo `uniassets_test_<GUID>` riêng trong LocalDB và Redis riêng, tự dọn sau test. Không dùng UniAssets làm DB test. Cổng 5180/4200 phải trống. Server test riêng cấu hình bằng `UNIASSETS_TEST_SQLSERVER`, cần quyền tạo/xóa database test.
+
+Docker Compose dùng SQL Server Developer cho môi trường phát triển; cần chấp nhận điều khoản Microsoft qua `MSSQL_ACCEPT_EULA=Y` và tự đặt `MSSQL_SA_PASSWORD` mạnh. Compose không được kiểm chứng trên máy hiện tại vì chưa có Docker. Không dùng Developer edition cho production.
+
+Kết quả xác minh 31/10/2026: Angular build đạt, 20 Angular tests, 13 .NET unit tests và 41 integration/browser tests đạt trên SQL Server/Redis riêng. Đăng nhập bằng tài khoản đã chuyển và kiểm tra UI thực tế: admin thấy 4.402 hồ sơ, faculty ngoài scope thấy 0; tìm kiếm Unicode/phân trang đạt. Đích có 10 cache triggers, snapshot ON, tất cả FK/CHECK được bật và trusted. Backup SQL Server đã RESTORE vào DB riêng, đối chiếu 4.402 hồ sơ/7 tài khoản/7 grant và DBCC CHECKDB đạt.

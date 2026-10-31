@@ -1,3 +1,5 @@
+> Cập nhật 31/10/2026: người dùng đã chọn SQL Server thay PostgreSQL. Hướng dẫn hiện hành: [SQL Server](SQL_Server_dotnet.md). Các mục PostgreSQL bên dưới mô tả giai đoạn trước; không dùng để cấu hình bản hiện tại.
+
 # Chạy bản UniAssets .NET / Angular
 
 ## Phạm vi hiện có

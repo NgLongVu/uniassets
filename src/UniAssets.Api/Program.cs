@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
+using Microsoft.Data.SqlClient;
 using OpenIddict.Abstractions;
 using OpenIddict.EntityFrameworkCore.Models;
 using UniAssets.Api.Auth;
@@ -26,15 +27,17 @@ builder.Services.AddSingleton(auth);
 builder.Services.AddSingleton(keys);
 builder.Services.AddSingleton(TimeProvider.System);
 var connection = builder.Configuration.GetConnectionString("Main") ?? throw new InvalidOperationException("Thiếu ConnectionStrings__Main. Xem docs/Phat_trien_dotnet.md.");
-builder.Services.AddDbContext<UniAssetsDbContext>(options => { options.UseNpgsql(connection); options.UseOpenIddict(); });
+builder.Services.AddDbContext<UniAssetsDbContext>(options => { DatabaseProvider.Configure(options, connection, builder.Configuration["Database:Provider"]); });
 builder.Services.AddScoped<IAccessService, AccessService>();
 builder.Services.AddScoped<IUserAdministration, UserAdministration>();
 builder.Services.AddScoped<UniAssets.Application.Operations.IOperations, UniAssets.Infrastructure.Operations.OperationsService>();
 var redisOptions = builder.Configuration.GetSection("Redis").Get<UniAssets.Infrastructure.Caching.RedisCacheOptions>() ?? new();
 if (builder.Configuration["Redis:Namespace"] is null) redisOptions.Namespace = "uniassets:" + builder.Environment.EnvironmentName;
-var databaseIdentity = new NpgsqlConnectionStringBuilder(connection);
+var usePostgres = builder.Configuration["Database:Provider"] == "PostgreSQL";
+var databaseIdentity = usePostgres ? "postgres:" + new NpgsqlConnectionStringBuilder(connection).Host + ":" + new NpgsqlConnectionStringBuilder(connection).Port + "/" + new NpgsqlConnectionStringBuilder(connection).Database
+    : "sqlserver:" + new SqlConnectionStringBuilder(connection).DataSource + "/" + new SqlConnectionStringBuilder(connection).InitialCatalog;
 builder.Services.AddSingleton(provider => new UniAssets.Infrastructure.Caching.RedisReadCache(redisOptions,
-    $"{databaseIdentity.Host}:{databaseIdentity.Port}/{databaseIdentity.Database}", provider.GetRequiredService<ILogger<UniAssets.Infrastructure.Caching.RedisReadCache>>()));
+    databaseIdentity, provider.GetRequiredService<ILogger<UniAssets.Infrastructure.Caching.RedisReadCache>>()));
 builder.Services.AddSingleton<UniAssets.Application.Caching.IReadCache>(provider => provider.GetRequiredService<UniAssets.Infrastructure.Caching.RedisReadCache>());
 
 builder.Services.AddIdentityCore<AppUser>(options =>
@@ -168,10 +171,12 @@ app.UseRateLimiter();
 app.Use(async (context, next) =>
 {
     if (context.Request.Path != "/connect/token") { await next(); return; }
-    await using var tokenLock = new NpgsqlConnection(connection);
+    await using System.Data.Common.DbConnection tokenLock = usePostgres ? new NpgsqlConnection(connection) : new SqlConnection(connection);
     await tokenLock.OpenAsync(context.RequestAborted);
     await using var lockTransaction = await tokenLock.BeginTransactionAsync(context.RequestAborted);
-    await using var command = new NpgsqlCommand("SELECT pg_advisory_xact_lock(724003)", tokenLock, lockTransaction) { CommandTimeout = 15 };
+    await using var command = tokenLock.CreateCommand();
+    command.Transaction = lockTransaction; command.CommandTimeout = 20;
+    command.CommandText = usePostgres ? "SELECT pg_advisory_xact_lock(724003)" : DatabaseProvider.TransactionLock("token-redemption");
     await command.ExecuteNonQueryAsync(context.RequestAborted);
     await next();
 });
@@ -184,9 +189,9 @@ app.MapGet("/health/ready", async (UniAssetsDbContext db, CancellationToken ct) 
     try
     {
         var ready = await db.Database.CanConnectAsync(ct) && !(await db.Database.GetPendingMigrationsAsync(ct)).Any();
-        return ready ? Results.Ok(new { status = "ready" }) : Results.Problem(statusCode: 503, title: "PostgreSQL hoặc schema chưa sẵn sàng.");
+        return ready ? Results.Ok(new { status = "ready" }) : Results.Problem(statusCode: 503, title: "Cơ sở dữ liệu hoáº·c schema chÆ°a sáºµn sÃ ng.");
     }
-    catch { return Results.Problem(statusCode: 503, title: "PostgreSQL chưa sẵn sàng."); }
+    catch { return Results.Problem(statusCode: 503, title: "Cơ sở dữ liệu chÆ°a sáºµn sÃ ng."); }
 }).AllowAnonymous();
 app.MapGet("/api/v1/auth/me", (HttpContext context) => Results.Ok(CurrentActor.Get(context))).RequireAuthorization();
 app.MapPost("/api/v1/auth/logout", async (HttpContext context, IAccessService access, SignInManager<AppUser> signIn, CancellationToken ct) =>

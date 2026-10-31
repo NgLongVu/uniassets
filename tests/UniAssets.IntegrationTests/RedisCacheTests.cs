@@ -157,10 +157,10 @@ public sealed partial class AuthenticationTests
     }
 
     [Fact]
-    public async Task WarmCacheReducesMeasuredPostgresCommandsForTheSameSummary()
+    public async Task WarmCacheReducesMeasuredDatabaseCommandsForTheSameSummary()
     {
         using var admin = await LoginAs(); var own = await SetupAssets(admin); var commands = 0;
-        var options = new DbContextOptionsBuilder<UniAssetsDbContext>().UseNpgsql(fixture.Connection).UseOpenIddict()
+        var options = new DbContextOptionsBuilder<UniAssetsDbContext>().UseSqlServer(fixture.Connection, sql => sql.MigrationsAssembly("UniAssets.SqlServer.Migrations")).UseOpenIddict()
             .LogTo(_ => commands++, [RelationalEventId.CommandExecuted]).Options;
         await using var db = new UniAssetsDbContext(options);
         await using var enabled = Cache(fixture.Redis.Connection, Guid.NewGuid().ToString("N"));

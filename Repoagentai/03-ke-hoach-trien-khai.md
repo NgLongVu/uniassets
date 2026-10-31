@@ -1,3 +1,5 @@
+> Cập nhật 31/10/2026: người dùng đã chọn SQL Server thay PostgreSQL. Hướng dẫn hiện hành: [SQL Server](../docs/SQL_Server_dotnet.md). Các mục PostgreSQL bên dưới mô tả giai đoạn trước; không dùng để cấu hình bản hiện tại.
+
 # Kế hoạch chuyển UniAssets sang .NET, Angular, PostgreSQL và Redis
 
 Ngày lập: 29/10/2026. Cập nhật 30/10/2026: đã có API/giao diện tài khoản, cơ cấu/phòng, tài sản, bàn giao, sửa chữa, kiểm kê/ảnh và báo cáo Excel; còn chuyển dữ liệu SQL Server, Redis/đo tải và phát hành production. Quyết định đã chốt: RESTful API + JWT theo yêu cầu người dùng. Phạm vi/kiểm chứng/giới hạn: [Tiến độ triển khai](../docs/Tien_do_dotnet.md).

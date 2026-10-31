@@ -11,7 +11,7 @@ public sealed partial class OperationsService
         TimeSpan ttl, Func<Task<T>> load, CancellationToken ct) where T : class
     {
         if (!actor.HasPermission(permission)) throw new UniAssets.Application.BusinessError(403, "Chưa có quyền xem dữ liệu.");
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(db.Database.IsSqlServer() ? IsolationLevel.Snapshot : IsolationLevel.RepeatableRead, ct);
         var committed = false;
         async Task<T> LoadSnapshot()
         {

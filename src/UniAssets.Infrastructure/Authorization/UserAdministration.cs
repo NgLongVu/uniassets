@@ -163,7 +163,7 @@ public sealed class UserAdministration(UniAssetsDbContext db, UserManager<AppUse
     }
     private async Task Revoke(string id, CancellationToken ct) => _ = await db.AuthSessions.Where(x => x.UserId == id && x.RevokedAt == null)
         .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, DateTimeOffset.UtcNow), ct);
-    private Task SecurityLock(CancellationToken ct) => db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(724001)", ct);
+    private Task SecurityLock(CancellationToken ct) => db.Database.ExecuteSqlRawAsync(db.Database.IsSqlServer() ? DatabaseProvider.TransactionLock("security") : "SELECT pg_advisory_xact_lock(724001)", ct);
     private static string Name(string name) => string.IsNullOrWhiteSpace(name) || name.Trim().Length is < 2 or > 150
         ? throw new BusinessError(400, "Họ tên phải có 2–150 ký tự.") : name.Trim();
     private static void Check(IdentityResult result)

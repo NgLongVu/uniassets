@@ -13,12 +13,14 @@ namespace UniAssets.Infrastructure.Operations;
 
 public sealed partial class OperationsService(UniAssetsDbContext db, UniAssets.Application.Caching.IReadCache cache) : IOperations
 {
+    private string SearchCollation => db.Database.IsSqlServer() ? "Latin1_General_100_BIN2" : "pg_c_utf8";
+
     // Shared transaction lock covers every operation that changes room membership, snapshots or asset state.
     // It deliberately favors correctness for this single-school deployment; replace only with measured, tested finer locks.
     private async Task<IDbContextTransaction> Begin(CancellationToken ct)
     {
         var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        try { await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(724002)", ct); return tx; }
+        try { await db.Database.ExecuteSqlRawAsync(db.Database.IsSqlServer() ? DatabaseProvider.TransactionLock("operations") : "SELECT pg_advisory_xact_lock(724002)", ct); return tx; }
         catch { await tx.DisposeAsync(); throw; }
     }
     private static PermissionScope Scope(CurrentAccess a, string p) => a.Permissions.SingleOrDefault(x => x.Permission == p) ?? new(p, false, []);
@@ -44,7 +46,7 @@ public sealed partial class OperationsService(UniAssetsDbContext db, UniAssets.A
         if (!string.IsNullOrEmpty(filter.UnitId)) query = query.Where(x => x.UnitId == filter.UnitId);
         if (!string.IsNullOrEmpty(filter.Status)) query = query.Where(x => x.Status == filter.Status);
         if (filter.RoomId is { } room) query = query.Where(x => x.RoomId == room);
-        if (!string.IsNullOrWhiteSpace(filter.Search)) { var term = filter.Search.Trim().ToUpperInvariant(); query = query.Where(x => x.Code.Contains(term) || EF.Functions.Collate(x.Name, "pg_c_utf8").ToUpper().Contains(term)); }
+        if (!string.IsNullOrWhiteSpace(filter.Search)) { var term = filter.Search.Trim().ToUpperInvariant(); query = query.Where(x => x.Code.Contains(term) || EF.Functions.Collate(x.Name, SearchCollation).ToUpper().Contains(term)); }
         return query;
     }
     public async Task<Unit> SaveUnit(CurrentAccess a, string? id, UnitInput input, CancellationToken ct)
@@ -77,7 +79,7 @@ public sealed partial class OperationsService(UniAssetsDbContext db, UniAssets.A
     {
         var scope=Scope(a,"rooms.read");var query=db.Rooms.AsNoTracking().Where(x=>scope.AllUnits||scope.UnitIds.Contains(x.UnitId));
         if(!string.IsNullOrEmpty(filter.UnitId))query=query.Where(x=>x.UnitId==filter.UnitId);
-        if(!string.IsNullOrWhiteSpace(filter.Search)){var term=filter.Search.Trim().ToUpperInvariant();query=query.Where(x=>x.Code.Contains(term)||EF.Functions.Collate(x.Name, "pg_c_utf8").ToUpper().Contains(term));}
+        if(!string.IsNullOrWhiteSpace(filter.Search)){var term=filter.Search.Trim().ToUpperInvariant();query=query.Where(x=>x.Code.Contains(term)||EF.Functions.Collate(x.Name, SearchCollation).ToUpper().Contains(term));}
         return query;
     }
     public Task<PageResult<Room>> Rooms(CurrentAccess a, ReportFilter filter, int page, int size, CancellationToken ct)
@@ -85,12 +87,12 @@ public sealed partial class OperationsService(UniAssetsDbContext db, UniAssets.A
     public Task<PageResult<LookupOption>> AssetLookup(CurrentAccess a,ReportFilter filter,Guid? id,int page,int size,CancellationToken ct)
     {
         var query=AssetQuery(a,"assets.read",filter);if(id is {} key)query=query.Where(x=>x.Id==key);
-        return Page(query.OrderBy(x=>x.Code).ThenBy(x=>x.Id).Select(x=>new LookupOption(x.Id.ToString(),x.Code+" · "+x.Name,x.UnitId,x.RoomId,x.Status)),page,Math.Clamp(size,1,50),ct);
+        return Page(query.OrderBy(x=>x.Code).ThenBy(x=>x.Id).Select(x=>new LookupOption(x.Id.ToString().ToLower(),x.Code+" · "+x.Name,x.UnitId,x.RoomId,x.Status)),page,Math.Clamp(size,1,50),ct);
     }
     public Task<PageResult<LookupOption>> RoomLookup(CurrentAccess a,ReportFilter filter,Guid? id,int page,int size,CancellationToken ct)
     {
         var query=RoomQuery(a,filter);if(id is {} key)query=query.Where(x=>x.Id==key);
-        return Page(query.OrderBy(x=>x.Code).ThenBy(x=>x.Id).Select(x=>new LookupOption(x.Id.ToString(),x.Code+" · "+x.Name,x.UnitId,null,null)),page,Math.Clamp(size,1,50),ct);
+        return Page(query.OrderBy(x=>x.Code).ThenBy(x=>x.Id).Select(x=>new LookupOption(x.Id.ToString().ToLower(),x.Code+" · "+x.Name,x.UnitId,null,null)),page,Math.Clamp(size,1,50),ct);
     }
     public async Task<Room> SaveRoom(CurrentAccess a, Guid? id, RoomInput input, CancellationToken ct)
     {

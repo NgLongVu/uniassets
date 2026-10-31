@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/UniAssets.SqlServer.Migrations/UniAssets.SqlServer.Migrations.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,6 +1,8 @@
 # UniAssets — Quản lý cơ sở vật chất & Thiết bị trường đại học
 
-**Bản .NET 10 + Angular 22 + PostgreSQL + Redis** có đăng nhập JWT/OIDC, quản trị tài khoản/quyền, đơn vị/phòng, tài sản, bàn giao, sửa chữa, kiểm kê có ảnh và báo cáo Excel tại `src/` và `web/`. Xem [hướng dẫn chạy và kiểm thử bản mới](docs/Phat_trien_dotnet.md) và [trạng thái triển khai](docs/Tien_do_dotnet.md). Đã tích hợp cache Redis cho báo cáo và hồ sơ công khai; xem [vận hành Redis](docs/Redis.md). Chưa import DB SQL Server cũ hoặc triển khai production.
+**Bản .NET 10 + Angular 22 + SQL Server + Redis** có đăng nhập JWT/OIDC, quản trị tài khoản/quyền, đơn vị/phòng, tài sản, bàn giao, sửa chữa, kiểm kê có ảnh và báo cáo Excel tại `src/` và `web/`. Xem [hướng dẫn chạy và kiểm thử bản mới](docs/Phat_trien_dotnet.md) và [trạng thái triển khai](docs/Tien_do_dotnet.md). Đã tích hợp cache Redis cho báo cáo và hồ sơ công khai; xem [vận hành Redis](docs/Redis.md). Chưa import DB SQL Server cũ hoặc triển khai production.
+
+Bản .NET hiện dùng SQL Server LocalDB, xem [kết nối SSMS và chạy ứng dụng](docs/SQL_Server_dotnet.md). PostgreSQL cũ được giữ làm nguồn phục hồi.
 
 Phần hướng dẫn Node.js/SQL Server bên dưới mô tả **bản cũ** tại `backend/` và `frontend/`.
 

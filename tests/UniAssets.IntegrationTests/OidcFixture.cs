@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
+using Microsoft.Data.SqlClient;
 using UniAssets.Api.Setup;
 using UniAssets.Domain.Authorization;
 using UniAssets.Infrastructure.Identity;
@@ -24,6 +24,7 @@ public sealed class OidcFixture : IAsyncLifetime
     private string adminConnection = "";
     private readonly string database = "uniassets_test_" + Guid.NewGuid().ToString("N");
     private string? previousConnection;
+    private string? previousProvider;
     private string? previousEnvironment;
     private string? previousRateLimit;
     public RedisTestServer Redis { get; private set; } = null!;
@@ -33,25 +34,19 @@ public sealed class OidcFixture : IAsyncLifetime
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "UniAssets.sln"))) root = root.Parent;
-        var configured = Environment.GetEnvironmentVariable("UNIassets_TEST_POSTGRES");
-        if (configured is null)
-        {
-            var configFile = Path.Combine(root!.FullName, ".local", "development.json");
-            if (!File.Exists(configFile)) throw new InvalidOperationException("Test requires real PostgreSQL. Run tools/start-postgres.ps1 or set UNIassets_TEST_POSTGRES to an isolated server with CREATEDB permission.");
-            using var local = JsonDocument.Parse(await File.ReadAllTextAsync(configFile));
-            var c = local.RootElement;
-            configured = new NpgsqlConnectionStringBuilder { Host = "127.0.0.1", Port = c.GetProperty("port").GetInt32(),
-                Username = c.GetProperty("username").GetString(), Password = c.GetProperty("password").GetString(), Database = "postgres" }.ConnectionString;
-        }
-        var connection = new NpgsqlConnectionStringBuilder(configured) { Database = "postgres" };
+        var configured = Environment.GetEnvironmentVariable("UNIASSETS_TEST_SQLSERVER") ??
+            @"Server=(localdb)\MSSQLLocalDB;Integrated Security=true;TrustServerCertificate=true";
+        var connection = new SqlConnectionStringBuilder(configured) { InitialCatalog = "master" };
         adminConnection = connection.ConnectionString;
-        await using (var admin = new NpgsqlConnection(adminConnection))
+        await using (var admin = new SqlConnection(adminConnection))
         {
             await admin.OpenAsync();
-            await using var command = new NpgsqlCommand($"CREATE DATABASE {database}", admin);
+            await using var command = new SqlCommand($"CREATE DATABASE [{database}]", admin);
             await command.ExecuteNonQueryAsync();
         }
-        connection.Database = database; Connection = connection.ConnectionString;
+        connection.InitialCatalog = database; Connection = connection.ConnectionString;
+        previousProvider = Environment.GetEnvironmentVariable("Database__Provider");
+        Environment.SetEnvironmentVariable("Database__Provider", "SqlServer");
         previousConnection = Environment.GetEnvironmentVariable("ConnectionStrings__Main");
         previousEnvironment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
         previousRateLimit = Environment.GetEnvironmentVariable("RateLimits__LoginPerMinute");
@@ -145,15 +140,16 @@ public sealed class OidcFixture : IAsyncLifetime
         if (Factory is not null) await Factory.DisposeAsync();
         if (Redis is not null) await Redis.DisposeAsync();
         foreach (var entry in previousRedis) Environment.SetEnvironmentVariable(entry.Key, entry.Value);
+        Environment.SetEnvironmentVariable("Database__Provider", previousProvider);
         Environment.SetEnvironmentVariable("ConnectionStrings__Main", previousConnection);
         Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", previousEnvironment);
         Environment.SetEnvironmentVariable("RateLimits__LoginPerMinute", previousRateLimit);
-        NpgsqlConnection.ClearAllPools();
+        SqlConnection.ClearAllPools();
         if (!database.StartsWith("uniassets_test_", StringComparison.Ordinal) || database.Length != 47) throw new InvalidOperationException("Unsafe test database name.");
         if (string.IsNullOrEmpty(adminConnection)) return;
-        await using var admin = new NpgsqlConnection(adminConnection);
+        await using var admin = new SqlConnection(adminConnection);
         await admin.OpenAsync();
-        await using var command = new NpgsqlCommand($"DROP DATABASE IF EXISTS {database} WITH (FORCE)", admin);
+        await using var command = new SqlCommand($"IF DB_ID(N'{database}') IS NOT NULL BEGIN ALTER DATABASE [{database}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{database}]; END", admin);
         await command.ExecuteNonQueryAsync();
     }
 }
