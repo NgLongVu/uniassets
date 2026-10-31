@@ -6,7 +6,6 @@
   "scripts": {
     "start": "pwsh -NoProfile -File tools/start-development.ps1",
     "test": "pwsh -NoProfile -File tools/test-dotnet.ps1",
-    "seed": "node tools/seed-development-data.cjs",
     "db:migrate": "pwsh -NoProfile -File tools/manage-db.ps1 -Action migrate",
     "db:backup": "pwsh -NoProfile -File tools/backup-sqlserver.ps1 -VerifyRestore",
     "build": "dotnet build UniAssets.sln && npm --prefix web run build"

@@ -1,6 +1,6 @@
 # Giao diện quản trị UniAssets
 
-Triển khai ngày 30/10/2026 theo kế hoạch đã thống nhất, tham khảo các pattern Supabase Studio đã chuyển thể trong `Repoagentai/skills/supabase-studio-ui`. Giữ Angular 22, .NET 10, PostgreSQL và xác thực JWT/OIDC hiện có.
+Triển khai ngày 30/10/2026 theo kế hoạch đã thống nhất, tham khảo các pattern Supabase Studio đã chuyển thể trong `Repoagentai/skills/supabase-studio-ui`. Giữ Angular 22, .NET 10, SQL Server và xác thực JWT/OIDC hiện có.
 
 ## Phần đã triển khai
 
@@ -22,7 +22,7 @@ Không có migration hoặc thay đổi dữ liệu tài sản, tài khoản, ph
 
 ## Kiểm tra
 
-Chạy `./tools/test-dotnet.ps1`: build production, 18 Angular tests, 12 domain tests và 34 integration/browser tests. Browser test chạy API thật trên PostgreSQL test riêng; không ghi nghiệp vụ vào DB phát triển.
+Chạy `./tools/test-dotnet.ps1`: build production, 18 Angular tests, 12 domain tests và 34 integration/browser tests. Browser test chạy API thật trên SQL Server test riêng; không ghi nghiệp vụ vào DB phát triển.
 
 Các hồi quy UI bổ sung trong `web/tests/ui-flow.cjs` và `operations-flow.cjs`: bản nháp khi Escape/backdrop/Back, trả focus, khôi phục filter, giữ form khi HTTP 409 (giả lập riêng phản hồi lỗi UI), ảnh xem lớn, tải ảnh không mất nháp, chặn đồng bộ nháp chưa lưu, chốt kiểm kê và menu mobile. Các luồng tạo/sửa, bàn giao, sửa chữa, kiểm kê và Excel vẫn kiểm tra với API thật.
 

@@ -14,6 +14,6 @@ npm.cmd --prefix web start
 
 Mở đúng `http://127.0.0.1:4200`. API/OIDC chạy tại `http://127.0.0.1:5180`; không đổi hostname tùy ý vì OIDC kiểm tra redirect URI chính xác. Cấu hình công khai ở `public/config.json`, không đặt secret vào file này.
 
-`npm run build` tạo production bundle; `npm test` chạy frontend unit tests. `npm run test:e2e` gọi fixture .NET để chạy browser smoke với API/DB thật; yêu cầu PostgreSQL test/local và Edge. Dừng ứng dụng đang dùng cổng 5180/4200 trước khi test E2E.
+`npm run build` tạo production bundle; `npm test` chạy frontend unit tests. `npm run test:e2e` gọi fixture .NET để chạy browser smoke với API/DB thật; yêu cầu SQL Server test/local và Edge. Dừng ứng dụng đang dùng cổng 5180/4200 trước khi test E2E.
 
-Hiện có trang đăng nhập, callback và tài khoản/phạm vi. Các module nghiệp vụ khác chưa được chuyển sang frontend này.
+Đã có tổng quan, tài khoản/phạm vi, đơn vị/phòng, tài sản, hồ sơ công khai và tiếp nhận, bàn giao, sửa chữa, kiểm kê có minh chứng và báo cáo Excel.

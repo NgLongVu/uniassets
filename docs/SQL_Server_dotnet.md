@@ -56,7 +56,7 @@ Tại Hồ sơ công khai → Đối soát và tiếp nhận, người dùng có
 
 Tạo tài sản, liên kết `PublishedAssetIntakes` và audit trong cùng transaction. Mã yêu cầu giúp gửi lại không tạo trùng; mã tài sản unique. Một dòng nguồn có thể liên kết nhiều tài sản riêng biệt đã đối soát, không phải nhập cả nhóm tự động. Hồ sơ gốc giữ nguyên; lịch sử tiếp nhận chỉ trả các tài sản trong phạm vi được xem.
 
-Migration `PublishedAssetIntake` bổ sung bảng provenance, không tự tiếp nhận bất kỳ hồ sơ nào. Không seed dữ liệu minh họa vào UniAssets. Script seed cũ luôn từ chối; kiểm thử dùng fixture DB riêng.
+Migration `PublishedAssetIntake` bổ sung bảng provenance, không tự tiếp nhận bất kỳ hồ sơ nào. Không seed dữ liệu minh họa vào UniAssets. Đã gỡ script/lệnh seed cũ; kiểm thử dùng fixture DB riêng.
 
 ## Khóa nghiệp vụ theo phạm vi
 

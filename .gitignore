@@ -1,11 +1,6 @@
 .preview/
 node_modules/
 .env
-data/test_*.db
-data/*.db*
-
-backend/data/*.db*
-backend/storage/
 .tools/
 .local/
 **/.local/

@@ -1,6 +1,6 @@
 # Kế hoạch và quyết định kiến trúc hiện hành
 
-Stack do người dùng chọn: .NET 10 / Angular 22 / SQL Server / Redis. [Chạy dự án](../docs/Phat_trien_dotnet.md), [SQL Server](../docs/SQL_Server_dotnet.md). Kế hoạch giai đoạn trước ở `docs/archive/Ke_hoach_chuyen_stack.md`, chỉ để tham khảo lịch sử.
+Stack do người dùng chọn: .NET 10 / Angular 22 / SQL Server / Redis. [Chạy dự án](../docs/Phat_trien_dotnet.md), [SQL Server](../docs/SQL_Server_dotnet.md). Kế hoạch giai đoạn trước có thể tra cứu trong lịch sử Git.
 
 ## Xác thực
 
