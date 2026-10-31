@@ -10,10 +10,12 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { OperationState } from '../../shared/operation-state';
 import { Page } from '../users/users.api';
 import { emptyVersion, OperationPage, Ticket } from './operations.api';
+import { RepairAssetState } from './repair-asset-state';
 
 @Component({
   selector: 'app-tickets-page',
   imports: [
+    RepairAssetState,
     LookupSelect,
     FieldFeedback,
     SidePanel,
@@ -25,6 +27,7 @@ import { emptyVersion, OperationPage, Ticket } from './operations.api';
   templateUrl: './tickets.page.html',
 })
 export class TicketsPage extends OperationPage implements OnInit {
+  readonly assetStateDirty = signal(false);
   canClaim(row: Ticket) {
     return row.status === 'new' && !row.technicianId && this.can('repairs.update', row.unitId) &&
       (this.can('repairs.assign', row.unitId) || !!this.auth.actor()?.recordScopes?.some(grant =>
@@ -103,6 +106,7 @@ export class TicketsPage extends OperationPage implements OnInit {
     await this.load();
   }
   async edit(row: Ticket | null) {
+    this.assetStateDirty.set(false);
     this.selected.set(row);
     this.form.reset({
       assetId: row?.assetId ?? '',
@@ -130,8 +134,8 @@ export class TicketsPage extends OperationPage implements OnInit {
     if (this.form.invalid) return;
     if (
       !(await this.panels.mayLeave(
-        this.progress.dirty || this.technician.dirty,
-        'Lưu nội dung yêu cầu sẽ bỏ thay đổi chưa lưu ở phần Phân công và Xử lý. Tiếp tục?',
+        this.progress.dirty || this.technician.dirty || this.assetStateDirty(),
+        'Lưu nội dung yêu cầu sẽ bỏ thay đổi chưa lưu ở phần Phân công, Tiến độ và Tình trạng thiết bị. Tiếp tục?',
       ))
     )
       return;
@@ -154,8 +158,8 @@ export class TicketsPage extends OperationPage implements OnInit {
     if (!row || this.technician.invalid) return;
     if (
       !(await this.panels.mayLeave(
-        this.form.dirty || this.progress.dirty,
-        'Phân công sẽ bỏ thay đổi chưa lưu ở nội dung yêu cầu và phần Xử lý. Tiếp tục?',
+        this.form.dirty || this.progress.dirty || this.assetStateDirty(),
+        'Phân công sẽ bỏ thay đổi chưa lưu ở nội dung yêu cầu, Tiến độ và Tình trạng thiết bị. Tiếp tục?',
       ))
     )
       return;
@@ -195,8 +199,8 @@ export class TicketsPage extends OperationPage implements OnInit {
       return;
     if (
       !(await this.panels.mayLeave(
-        this.form.dirty || this.technician.dirty,
-        'Lưu xử lý sẽ bỏ thay đổi chưa lưu ở nội dung yêu cầu và phần Phân công. Tiếp tục?',
+        this.form.dirty || this.technician.dirty || this.assetStateDirty(),
+        'Lưu xử lý sẽ bỏ thay đổi chưa lưu ở nội dung yêu cầu, phần Phân công và Tình trạng thiết bị. Tiếp tục?',
       ))
     )
       return;

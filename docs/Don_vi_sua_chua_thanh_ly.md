@@ -17,6 +17,12 @@
 
 Tiếp nhận dùng transaction và khóa phiếu/tài sản/phòng. Hai kỹ thuật viên cùng nhận một phiếu chỉ có một người thành công; người còn lại nhận HTTP 409 để tải lại. Danh sách có nút Làm mới, chưa có thông báo đẩy thời gian thực.
 
+### Cập nhật trực tiếp tình trạng thiết bị
+
+Theo yêu cầu bổ sung, phiếu đang giao cho kỹ thuật viên có mục **Cập nhật tình trạng thiết bị**, riêng với mục Tiến độ phiếu sửa chữa. Kỹ thuật viên được giao (hoặc người phân công trong phạm vi) chọn Hoạt động tốt, Hỏng, Đang sửa chữa hoặc Ngừng sử dụng và nhập lý do tối thiểu năm ký tự. Không cấp quyền sửa mọi tài sản cho kỹ thuật viên.
+
+Endpoint `POST /api/v1/tickets/{id}/asset-status` kiểm tra quyền, người được giao, phạm vi và phiên bản của cả phiếu lẫn thiết bị. Hoạt động tốt/Ngừng sử dụng kết thúc chính phiếu đang xử lý; chỉ cho phép khi không còn phiếu mở khác. Đang sửa chữa đưa phiếu sang Đang xử lý. Hỏng giữ phiếu mở; nếu đang Chờ xác nhận thì trả về Đang xử lý để tiếp tục chẩn đoán. Khi có công việc khác đang được sửa, không thể đổi thiết bị thành Hỏng để che mất tình trạng đang sửa. Bàn giao/thanh lý pending và thiết bị đã thanh lý bị chặn. Thay đổi thiết bị, phiếu và audit cùng transaction; phiếu đã kết thúc không được mở lại. API tiến độ `/progress` vẫn giữ bước xác nhận của người có `repairs.confirm`.
+
 ## Thanh lý
 
 - Có menu và bảng `AssetDisposals`, tách khỏi tình trạng Ngừng sử dụng.

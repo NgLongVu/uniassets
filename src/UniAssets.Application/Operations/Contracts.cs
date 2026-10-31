@@ -22,6 +22,7 @@ public sealed record TransferInput(Guid AssetId, [Required] string ToUnitId, Gui
 public sealed record TicketInput(Guid? AssetId, Guid? RoomId, [Required, StringLength(2000, MinimumLength = 5)] string Description, Guid Version);
 public sealed record AssignmentInput([Required] string TechnicianId, Guid Version);
 public sealed record ProgressInput([Required] string Status, [MaxLength(2000)] string Result, [Range(typeof(decimal), "0", "9999999999999999.99")] decimal Cost, Guid Version);
+public sealed record RepairAssetStatusInput([Required] string Status, [Required, StringLength(2000, MinimumLength = 5)] string Reason, Guid TicketVersion, Guid AssetVersion);
 public sealed record InventoryInput([Required, StringLength(200, MinimumLength = 2)] string Name, Guid RoomId, [Required] string UnitId, Guid Version);
 public sealed record ItemInput(Guid Id, string? Result, string? ActualStatus, Guid? ObservedRoomId, [MaxLength(2000)] string Note);
 public sealed record InventoryRecordInput(Guid Version, [Required, MaxLength(1000)] ItemInput[] Items);
@@ -34,7 +35,7 @@ public sealed record ReportSummary(int Assets, decimal AssetValue, int Broken, i
 // Read models include only names needed to identify an already-authorized operation.
 public sealed record TicketRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
     string UnitId, Guid? AssetId, Guid? RoomId, string Description, string CreatorId, string? TechnicianId,
-    string Status, decimal Cost, string Result, string? AssetName, string? RoomName, string? UnitName, string? TechnicianName, string? AssetStatus = null);
+    string Status, decimal Cost, string Result, string? AssetName, string? RoomName, string? UnitName, string? TechnicianName, string? AssetStatus = null, Guid? AssetVersion = null);
 public sealed record TransferRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
     Guid AssetId, string FromUnitId, Guid? FromRoomId, string ToUnitId, Guid? ToRoomId, string Receiver,
     string Reason, string Status, string CreatorId, string? ProcessedBy, DateTimeOffset? ProcessedAt,

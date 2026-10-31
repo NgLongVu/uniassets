@@ -72,6 +72,7 @@ export interface Transfer extends Versioned {
   processedBy: string | null;
 }
 export interface Ticket extends Versioned {
+  assetVersion?: string;
   assetStatus?: string;
   assetName?: string;
   roomName?: string;

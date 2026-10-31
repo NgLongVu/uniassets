@@ -11,8 +11,12 @@ module.exports = async function structureDisposalFlow(page, images, token) {
   const headers = { Authorization: 'Bearer ' + token };
   async function mobileCheck(target, name) {
     await target.setViewportSize({ width: 375, height: 812 });
-    assert.equal(await target.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, name + ' must fit a mobile viewport');
-    await target.screenshot({path: path.join(images, name + '-mobile.png'), fullPage: true});
+    assert.equal(
+      await target.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      true,
+      name + ' must fit a mobile viewport',
+    );
+    await target.screenshot({ path: path.join(images, name + '-mobile.png'), fullPage: true });
     await target.setViewportSize({ width: 1440, height: 1000 });
   }
   async function post(route, data, status = 201) {
@@ -144,6 +148,54 @@ module.exports = async function structureDisposalFlow(page, images, token) {
       fullPage: true,
     });
     await mobileCheck(techPage, 'technician-repair');
+    for (const states of [['broken', 'repair', 'good'], ['retired']]) {
+      const stateAsset = await post(
+        'assets',
+        input('STATE_' + states[0].toUpperCase() + '_' + suffix),
+      );
+      let stateTicket = await post('tickets', {
+        assetId: stateAsset.id,
+        roomId: null,
+        description: 'Kiểm tra tình trạng ' + stateAsset.code,
+        version: zero,
+      });
+      stateTicket = await post(
+        'tickets/' + stateTicket.id + '/assign',
+        { technicianId: tech.id, version: stateTicket.version },
+        200,
+      );
+      await techPage.getByRole('button', { name: 'Làm mới yêu cầu', exact: true }).click();
+      const stateRow = techPage.getByRole('row').filter({ hasText: stateTicket.description });
+      for (const state of states) {
+        await stateRow.getByRole('button', { name: 'Xem / xử lý', exact: true }).click();
+        const deviceState = techPage.getByLabel('Tình trạng thiết bị', { exact: true });
+        await expect(deviceState.locator('option')).toHaveText([
+          'Hoạt động tốt',
+          'Hỏng',
+          'Đang sửa chữa',
+          'Ngừng sử dụng',
+        ]);
+        await deviceState.selectOption(state);
+        await techPage
+          .getByLabel('Lý do cập nhật tình trạng', { exact: true })
+          .fill('Đã kiểm tra và xác định tình trạng ' + state);
+        await techPage.screenshot({
+          path: path.join(images, 'technician-device-status-desktop.png'),
+          fullPage: true,
+        });
+        await mobileCheck(techPage, 'technician-device-status');
+        await techPage
+          .getByRole('button', { name: 'Lưu tình trạng thiết bị', exact: true })
+          .click();
+        await expect(techPage.getByRole('dialog')).toHaveCount(0);
+        await expect(stateRow).toContainText(
+          { good: 'Hoạt động tốt', broken: 'Hỏng', repair: 'Đang sửa', retired: 'Ngừng sử dụng' }[
+            state
+          ],
+        );
+      }
+      await expect(stateRow).toContainText('Hoàn tất');
+    }
     await techPage.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
   } finally {
     await techContext.close();

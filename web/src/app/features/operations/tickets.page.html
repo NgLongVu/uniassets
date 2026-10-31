@@ -93,7 +93,7 @@
   <app-side-panel
     #sheet
     [title]="selected() ? 'Xử lý yêu cầu' : 'Báo sự cố mới'"
-    [dirty]="form.dirty || progress.dirty || technician.dirty"
+    [dirty]="form.dirty || progress.dirty || technician.dirty || assetStateDirty()"
     [busy]="busy()"
     [error]="error()"
     [wide]="false"
@@ -155,7 +155,7 @@
         <button (click)="claim(selected()!)" [disabled]="busy()">Tiếp nhận sửa chữa</button>
       }
       @if (selected()!.technicianId === auth.actor()?.userId) {
-        <p>Chọn Đang xử lý khi bắt đầu sửa. Sau khi ghi kết quả và chi phí, chọn Chờ xác nhận. Người quản lý xác nhận hoàn tất sẽ chuyển thiết bị về Hoạt động tốt nếu không còn sự cố mở.</p>
+        <p>Tiến độ phiếu và tình trạng thiết bị được cập nhật ở hai mục riêng. Bạn có thể gửi kết quả Chờ xác nhận hoặc cập nhật trực tiếp tình trạng thiết bị trong công việc được giao bên dưới.</p>
       }
       <p>
         Trạng thái: {{ statusLabel(selected()!.status) }} · Kết quả:
@@ -176,7 +176,9 @@
           ><button [disabled]="busy() || technician.invalid || !technician.dirty">Phân công</button>
         </form>
       }
+      <app-repair-asset-state [ticket]="selected()!" [busy]="busy()" [otherDirty]="form.dirty || progress.dirty || technician.dirty" (busyChanged)="busy.set($event)" (dirtyChanged)="assetStateDirty.set($event)" (saved)="editing.set(false); load()" />
       @if (transitions().length) {
+        <h3>Tiến độ phiếu sửa chữa</h3>
         <form class="form-grid" [formGroup]="progress" (ngSubmit)="saveProgress()">
           <label
             >Chuyển sang<select aria-label="Chuyển sang" formControlName="status">

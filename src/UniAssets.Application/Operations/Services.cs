@@ -56,6 +56,7 @@ public interface ITransferOperations
 
 public interface IRepairOperations
 {
+    Task<RepairTicket> SetAssetStatus(CurrentAccess actor, Guid id, RepairAssetStatusInput input, CancellationToken ct);
     Task<RepairTicket> ClaimTicket(CurrentAccess actor, Guid id, VersionInput input, CancellationToken ct);
     Task<PageResult<TicketRow>> Tickets(CurrentAccess actor, int page, int size, Guid? assetId, CancellationToken ct);
     Task<RepairTicket> SaveTicket(CurrentAccess actor, Guid? id, TicketInput input, CancellationToken ct);
