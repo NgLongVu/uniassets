@@ -69,7 +69,7 @@ public sealed partial class AuthenticationTests
         var options = new DbContextOptionsBuilder<UniAssetsDbContext>(); DatabaseProvider.Configure(options, fixture.Connection, "SqlServer"); options.AddInterceptors(attempt);
         await using var db = new UniAssetsDbContext(options.Options);
         await using var scope = fixture.Factory.Services.CreateAsyncScope();
-        var service = new OperationsService(db, scope.ServiceProvider.GetRequiredService<RedisReadCache>());
+        var service = new AssetOperations(db, scope.ServiceProvider.GetRequiredService<RedisReadCache>());
         var actor = new CurrentAccess(Guid.NewGuid().ToString(), "", "", Guid.NewGuid(), [], [new("assets.update_status", true, [])]);
         var writing = service.AssetStatus(actor, placed.Id, new StatusInput("broken", "Không sửa sau khi đổi phòng", placed.Version), default);
         await attempt.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));

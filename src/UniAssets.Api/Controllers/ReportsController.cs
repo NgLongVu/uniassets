@@ -4,7 +4,6 @@ using UniAssets.Api.Auth;
 using UniAssets.Application.Operations;
 
 namespace UniAssets.Api.Controllers;
-
 [ApiController, Authorize, Route("api/v1")]
 public sealed class ReportsController(IReportOperations service) : ControllerBase
 {

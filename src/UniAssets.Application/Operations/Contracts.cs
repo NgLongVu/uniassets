@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using UniAssets.Domain.Authorization;
 using UniAssets.Domain.Operations;
-using UniAssets.Application.Authorization;
 
 namespace UniAssets.Application.Operations;
 
@@ -46,74 +45,3 @@ public sealed record AssetRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, D
     string Category, string UnitId, Guid? RoomId, string Status, decimal Price, DateOnly? Bought, DateOnly? Warranty, string Note, string? RoomName);
 public sealed record InventoryRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string[] UnitIds, string Name,
     Guid RoomId, string UnitId, string Status, string CreatorId, string? FinalizedBy, DateTimeOffset? FinalizedAt, string? RoomName);
-
-public interface IOperations
-{
-    Task<PageResult<LookupOption>> AssetLookup(CurrentAccess actor, ReportFilter filter, Guid? id, int page, int size, CancellationToken ct);
-    Task<PageResult<AssetRow>> Assets(CurrentAccess actor, ReportFilter filter, int page, int size, CancellationToken ct);
-    Task<Asset> SaveAsset(CurrentAccess actor, Guid? id, AssetInput input, CancellationToken ct);
-    Task<Asset> AssetStatus(CurrentAccess actor, Guid id, StatusInput input, CancellationToken ct);
-    Task DeleteAsset(CurrentAccess actor, Guid id, Guid version, CancellationToken ct);
-    Task<AuditEntry[]> History(CurrentAccess actor, string type, string id, CancellationToken ct);
-
-}
-
-public interface IReportOperations
-{
-    Task<ReportSummary> Summary(CurrentAccess actor, ReportFilter filter, CancellationToken ct);
-    Task<byte[]> Export(CurrentAccess actor, ReportFilter filter, CancellationToken ct);
-}
-
-public interface IInventoryOperations
-{
-    Task<PageResult<InventoryRow>> Inventories(CurrentAccess actor, int page, int size, CancellationToken ct);
-    Task<InventoryDetail> InventoryDetail(CurrentAccess actor, Guid id, CancellationToken ct);
-    Task<Inventory> SaveInventory(CurrentAccess actor, Guid? id, InventoryInput input, CancellationToken ct);
-    Task<Inventory> RecordInventory(CurrentAccess actor, Guid id, InventoryRecordInput input, CancellationToken ct);
-    Task<Inventory> SyncInventory(CurrentAccess actor, Guid id, VersionInput input, CancellationToken ct);
-    Task<Inventory> FinalizeInventory(CurrentAccess actor, Guid id, VersionInput input, CancellationToken ct);
-    Task DeleteInventory(CurrentAccess actor, Guid id, Guid version, CancellationToken ct);
-    Task<Inventory> RecordExtra(CurrentAccess actor, Guid id, ExtraInput input, CancellationToken ct);
-    Task<Inventory> ResolveExtra(CurrentAccess actor, Guid id, Guid extraId, ExtraInput input, CancellationToken ct);
-    Task<Guid> Attach(CurrentAccess actor, Guid itemId, Guid version, string contentType, byte[] data, CancellationToken ct);
-    Task<InventoryAttachment> Attachment(CurrentAccess actor, Guid id, CancellationToken ct);
-    Task RemoveAttachment(CurrentAccess actor, Guid id, Guid version, CancellationToken ct);
-}
-
-public interface IPublicationOperations
-{
-    Task<IntakeResult> IntakePublication(CurrentAccess actor, Guid publicationId, IntakeInput input, CancellationToken ct);
-    Task<IntakeView[]> PublicationIntakes(CurrentAccess actor, Guid publicationId, CancellationToken ct);
-
-    Task<PageResult<PublishedAsset>> PublishedAssets(CurrentAccess actor, string? search, int page, int size, CancellationToken ct);
-    Task<PublishedAsset> PublishedAsset(CurrentAccess actor, Guid id, CancellationToken ct);
-}
-
-public interface ITransferOperations
-{
-    Task<PageResult<TransferRow>> Transfers(CurrentAccess actor, int page, int size, Guid? assetId, CancellationToken ct);
-    Task<Transfer> SaveTransfer(CurrentAccess actor, Guid? id, TransferInput input, CancellationToken ct);
-    Task<Transfer> ProcessTransfer(CurrentAccess actor, Guid id, VersionInput input, bool confirm, CancellationToken ct);
-    Task DeleteTransfer(CurrentAccess actor, Guid id, Guid version, CancellationToken ct);
-    Task<Transfer> CorrectTransfer(CurrentAccess actor, Guid id, TransferCorrectionInput input, CancellationToken ct);
-}
-
-public interface IRepairOperations
-{
-    Task<PageResult<TicketRow>> Tickets(CurrentAccess actor, int page, int size, Guid? assetId, CancellationToken ct);
-    Task<RepairTicket> SaveTicket(CurrentAccess actor, Guid? id, TicketInput input, CancellationToken ct);
-    Task<RepairTicket> AssignTicket(CurrentAccess actor, Guid id, AssignmentInput input, CancellationToken ct);
-    Task<RepairTicket> ProgressTicket(CurrentAccess actor, Guid id, ProgressInput input, CancellationToken ct);
-    Task DeleteTicket(CurrentAccess actor, Guid id, Guid version, CancellationToken ct);
-    Task<object[]> Technicians(CurrentAccess actor, string unitId, CancellationToken ct);
-}
-
-public interface IStructureOperations
-{
-    Task<Unit> SaveUnit(CurrentAccess actor, string? id, UnitInput input, CancellationToken ct);
-    Task DeleteUnit(CurrentAccess actor, string id, Guid version, CancellationToken ct);
-    Task<PageResult<Room>> Rooms(CurrentAccess actor, ReportFilter filter, int page, int size, CancellationToken ct);
-    Task<PageResult<LookupOption>> RoomLookup(CurrentAccess actor, ReportFilter filter, Guid? id, int page, int size, CancellationToken ct);
-    Task<Room> SaveRoom(CurrentAccess actor, Guid? id, RoomInput input, CancellationToken ct);
-    Task DeleteRoom(CurrentAccess actor, Guid id, Guid version, CancellationToken ct);
-}

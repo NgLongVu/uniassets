@@ -4,7 +4,6 @@ using UniAssets.Api.Auth;
 using UniAssets.Application.Operations;
 
 namespace UniAssets.Api.Controllers;
-
 [ApiController, Authorize, Route("api/v1")]
 public sealed class RepairsController(IRepairOperations service) : ControllerBase
 {
@@ -21,6 +20,9 @@ public sealed class RepairsController(IRepairOperations service) : ControllerBas
     [HttpPost("tickets/{id:guid}/progress")]
     public async Task<IActionResult> Progress(Guid id, ProgressInput input, CancellationToken ct) => Ok(await service.ProgressTicket(CurrentActor.Get(HttpContext), id, input, ct));
     [HttpDelete("tickets/{id:guid}"), Authorize(Policy = "permission:tickets.delete")]
-    public async Task<IActionResult> DeleteTicket(Guid id, Guid version, CancellationToken ct) { await service.DeleteTicket(CurrentActor.Get(HttpContext), id, version, ct); return NoContent(); }
-
+    public async Task<IActionResult> DeleteTicket(Guid id, Guid version, CancellationToken ct)
+    {
+        await service.DeleteTicket(CurrentActor.Get(HttpContext), id, version, ct);
+        return NoContent();
+    }
 }

@@ -4,7 +4,6 @@ using UniAssets.Api.Auth;
 using UniAssets.Application.Operations;
 
 namespace UniAssets.Api.Controllers;
-
 [ApiController, Authorize, Route("api/v1")]
 public sealed class TransfersController(ITransferOperations service) : ControllerBase
 {
@@ -21,5 +20,9 @@ public sealed class TransfersController(ITransferOperations service) : Controlle
     [HttpPost("transfers/{id:guid}/correction"), Authorize(Policy = "permission:transfers.confirm")]
     public async Task<IActionResult> CorrectTransfer(Guid id, TransferCorrectionInput input, CancellationToken ct) => Ok(await service.CorrectTransfer(CurrentActor.Get(HttpContext), id, input, ct));
     [HttpDelete("transfers/{id:guid}"), Authorize(Policy = "permission:transfers.delete")]
-    public async Task<IActionResult> DeleteTransfer(Guid id, Guid version, CancellationToken ct) { await service.DeleteTransfer(CurrentActor.Get(HttpContext), id, version, ct); return NoContent(); }
+    public async Task<IActionResult> DeleteTransfer(Guid id, Guid version, CancellationToken ct)
+    {
+        await service.DeleteTransfer(CurrentActor.Get(HttpContext), id, version, ct);
+        return NoContent();
+    }
 }

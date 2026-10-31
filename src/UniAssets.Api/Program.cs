@@ -29,7 +29,7 @@ var connection = builder.Configuration.GetConnectionString("Main") ?? throw new 
 builder.Services.AddDbContext<UniAssetsDbContext>(options => { DatabaseProvider.Configure(options, connection, builder.Configuration["Database:Provider"]); });
 builder.Services.AddScoped<IAccessService, AccessService>();
 builder.Services.AddScoped<IUserAdministration, UserAdministration>();
-builder.Services.AddScoped<UniAssets.Application.Operations.IOperations, UniAssets.Infrastructure.Operations.OperationsService>();
+builder.Services.AddScoped<UniAssets.Application.Operations.IAssetOperations, UniAssets.Infrastructure.Operations.AssetOperations>();
 builder.Services.AddScoped<UniAssets.Application.Operations.IReportOperations, UniAssets.Infrastructure.Operations.ReportOperations>();
 builder.Services.AddScoped<UniAssets.Application.Operations.IStructureOperations, UniAssets.Infrastructure.Operations.StructureOperations>();
 builder.Services.AddScoped<UniAssets.Application.Operations.IRepairOperations, UniAssets.Infrastructure.Operations.RepairOperations>();
