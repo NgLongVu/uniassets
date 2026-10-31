@@ -62,7 +62,7 @@ public sealed partial class AuthenticationTests
     private static MultipartFormDataContent Photo(Guid version, bool valid = true)
     {
         var form = new MultipartFormDataContent(); form.Add(new StringContent(version.ToString()), "version");
-        var bytes = valid ? Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jX1sAAAAASUVORK5CYII=") : new byte[] { 1, 2, 3, 4 };
+        var bytes = valid ? Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=") : new byte[] { 1, 2, 3, 4 };
         var file = new ByteArrayContent(bytes); file.Headers.ContentType = new("image/png"); form.Add(file, "file", "anh.png"); return form;
     }
     [Fact]

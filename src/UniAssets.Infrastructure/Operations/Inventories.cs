@@ -107,8 +107,7 @@ public sealed partial class OperationsService
     {
         await using var tx=await Begin(ct, () => ItemLocks(itemId, ct));var(item,inv)=await AttachmentParent(a,itemId,"inventories.record",ct);Version(inv,version);Open(inv);
         if(!item.IsActive)throw new BusinessError(409,"Không thêm ảnh vào dòng đã lưu trữ.");
-        var png=data.Length>=8&&data.AsSpan(0,8).SequenceEqual(new byte[]{137,80,78,71,13,10,26,10});var jpg=data.Length>=4&&data[0]==255&&data[1]==216&&data[2]==255;
-        if(data.Length is 0 or >5242880||!(png&&contentType=="image/png"||jpg&&contentType=="image/jpeg"))throw new BusinessError(400,"Chỉ nhận ảnh PNG/JPEG, tối đa 5 MB.");
+        await InventoryImageValidator.Validate(data, contentType, ct);
         if(await db.InventoryAttachments.CountAsync(x=>x.ItemId==itemId,ct)>=5)throw new BusinessError(409,"Mỗi dòng tối đa 5 ảnh.");
         var file=new InventoryAttachment{ItemId=itemId,ContentType=contentType,Content=data};db.InventoryAttachments.Add(file);Touch(inv);Audit(a,"Inventory",inv.Id,"attach",new{file.Id,itemId});return await Finish(tx,file.Id,ct);
     }
