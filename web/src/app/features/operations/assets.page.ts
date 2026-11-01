@@ -4,12 +4,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SidePanel, PanelState } from '../../shared/side-panel';
 import { StatusBadge } from '../../shared/status-badge';
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { OperationState } from '../../shared/operation-state';
 import { errorMessage, Page } from '../users/users.api';
 import { Asset, emptyVersion, History, OperationPage, Ticket, Transfer } from './operations.api';
+import { unitOptionGroups, unitPath, unitTypeLabel } from './unit-options';
 
 @Component({
   selector: 'app-assets-page',
@@ -27,6 +28,11 @@ import { Asset, emptyVersion, History, OperationPage, Ticket, Transfer } from '.
   templateUrl: './assets.page.html',
 })
 export class AssetsPage extends OperationPage implements OnInit {
+  readonly unitGroups = computed(() => unitOptionGroups(this.units()));
+  readonly createUnitGroups = computed(() => unitOptionGroups(this.units(), unit =>
+    this.can('assets.create', unit.id) || unit.id === this.selected()?.unitId));
+  unitPath(id: string) { return unitPath(this.units(), id); }
+  unitType(id: string) { return unitTypeLabel(this.units().find(unit => unit.id === id)?.type ?? ''); }
   readonly rows = signal<Asset[]>([]);
   readonly page = signal(1);
   readonly total = signal(0);

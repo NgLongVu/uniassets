@@ -77,7 +77,29 @@ module.exports = async function structureDisposalFlow(page, images, token) {
     note: 'Dữ liệu kiểm thử riêng',
     version: zero,
   });
-  const device = await post('assets', input('PC_' + suffix));
+  const office = await post('units', { id: 'OFFICE_' + suffix, name: 'Phòng ban ' + suffix, type: 'office', parentId: 'TRUONG', version: zero });
+  await page.getByRole('link', { name: 'Tài sản', exact: true }).click();
+  const unitFilter = page.getByLabel('Đơn vị', { exact: true });
+  await expect(unitFilter.locator('optgroup[label="Trung tâm trực thuộc khoa"] option[value="' + centerId + '"]')).toContainText(faculty.name);
+  await expect(unitFilter.locator('optgroup[label="Phòng ban"] option[value="' + office.id + '"]')).toContainText(office.name);
+  async function createDevice(unitId, code) {
+    await page.getByRole('button', { name: 'Thêm tài sản', exact: true }).click();
+    await page.getByLabel('Mã tài sản', { exact: true }).fill(code);
+    await page.getByLabel('Tên tài sản', { exact: true }).fill('Máy tính ' + code);
+    await page.getByLabel('Loại tài sản', { exact: true }).fill('Máy tính');
+    await page.getByLabel('Đơn vị quản lý', { exact: true }).selectOption(unitId);
+    await page.getByLabel('Nguyên giá (VND)', { exact: true }).fill('12000000');
+    await page.getByRole('button', { name: 'Lưu tài sản', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Đã lưu tài sản' })).toBeVisible();
+    await unitFilter.selectOption(unitId);
+    await page.getByRole('button', { name: 'Lọc tài sản', exact: true }).click();
+    await expect(page.getByRole('row').filter({ hasText: code })).toBeVisible();
+    return (await (await request.get('http://127.0.0.1:5180/api/v1/assets?search=' + code, { headers })).json()).items.find(asset => asset.code === code);
+  }
+  await createDevice(office.id, 'OFFICE_PC_' + suffix);
+  const device = await createDevice(centerId, 'PC_' + suffix);
+  await page.screenshot({ path: path.join(images, 'asset-center-units-desktop.png'), fullPage: true });
+  await mobileCheck(page, 'asset-center-units');
   const transfer = await post('transfers', {
     assetId: device.id,
     toUnitId: centerId,
@@ -87,6 +109,7 @@ module.exports = async function structureDisposalFlow(page, images, token) {
     version: zero,
   });
   await post('transfers/' + transfer.id + '/confirm', { version: transfer.version }, 200);
+  await page.getByRole('link', { name: 'Đơn vị & phòng', exact: true }).click();
   await page.locator('.org-unit-select').filter({ hasText: faculty.name }).click();
   await page.getByRole('button', { name: 'Mở rộng Trung tâm thực hành ' + suffix, exact: true }).click();
   await expect(page.locator('.org-tree')).toContainText(person.fullName);

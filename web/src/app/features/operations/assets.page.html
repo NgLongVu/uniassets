@@ -34,8 +34,12 @@
         (change)="filter.controls.roomId.setValue('')"
       >
         <option value="">Tất cả được phép</option>
-        @for (unit of units(); track unit.id) {
-          <option [value]="unit.id">{{ unit.name }}</option>
+        @for (group of unitGroups(); track group.type) {
+          <optgroup [label]="group.label">
+            @for (unit of group.options; track unit.id) {
+              <option [value]="unit.id">{{ unit.label }}</option>
+            } @empty { <option disabled>Chưa có đơn vị trong phạm vi</option> }
+          </optgroup>
         }
       </select></label
     >
@@ -64,6 +68,9 @@
       </button>
     </div>
   </form>
+  <p class="muted">Đơn vị bao gồm khoa, bộ môn, trung tâm trực thuộc khoa và phòng ban.
+    @if (auth.has('rooms.read')) { <a routerLink="/structure">Quản lý đơn vị, trung tâm và phòng ban</a> }
+  </p>
   <div class="table-caption">
     <span>
       @if (!loading() && !failedLoad()) {
@@ -95,7 +102,7 @@
               <button class="link-button" (click)="inspect(row)">{{ row.name }}</button
               ><small>{{ row.code }} · {{ row.category }}</small>
             </td>
-            <td>{{ unitName(row.unitId) }}</td>
+            <td>{{ unitPath(row.unitId) }}<small>{{ unitType(row.unitId) }}</small></td>
             <td>{{ row.roomName || roomName(row.roomId) }}</td>
             <td><app-status-badge [status]="row.status" /></td>
             <td class="numeric">
@@ -202,7 +209,7 @@
         </div>
         <div>
           <dt>Đơn vị quản lý</dt>
-          <dd>{{ unitName(selected()!.unitId) }}</dd>
+          <dd>{{ unitPath(selected()!.unitId) }} · {{ unitType(selected()!.unitId) }}</dd>
         </div>
         <div>
           <dt>Phòng sử dụng</dt>
@@ -256,8 +263,13 @@
               maxlength="100" /></label
           ><label
             >Đơn vị quản lý<select aria-label="Đơn vị quản lý" formControlName="unitId">
-              @for (unit of units(); track unit.id) {
-                <option [value]="unit.id">{{ unit.name }}</option>
+              <option value="">Chọn khoa / bộ môn / trung tâm / phòng ban</option>
+              @for (group of createUnitGroups(); track group.type) {
+                <optgroup [label]="group.label">
+                  @for (unit of group.options; track unit.id) {
+                    <option [value]="unit.id">{{ unit.label }}</option>
+                  } @empty { <option disabled>Chưa có đơn vị trong phạm vi</option> }
+                </optgroup>
               }
             </select></label
           ><label
