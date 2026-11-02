@@ -4,7 +4,7 @@
   "private": true,
   "description": "UniAssets .NET / Angular / SQL Server / Redis",
   "scripts": {
-    "start": "pwsh -NoProfile -ExecutionPolicy Bypass -File tools/start-development.ps1",
+    "start": "node tools/start-development.cjs",
     "test": "pwsh -NoProfile -File tools/test-dotnet.ps1",
     "db:migrate": "pwsh -NoProfile -File tools/manage-db.ps1 -Action migrate",
     "db:backup": "pwsh -NoProfile -File tools/backup-sqlserver.ps1 -VerifyRestore",

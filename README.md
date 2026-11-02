@@ -6,6 +6,8 @@ Bản đang dùng: **.NET 10 / Angular 22 / SQL Server / Redis**, REST API và J
 
 Nhấp đúp **`Mo-UniAssets.cmd`** ở thư mục gốc, hoặc mở terminal tại thư mục này và chạy **`npm start`**. Lệnh sẽ kiểm tra SQL Server đã cấu hình, bật Redis/API/Angular và tự mở trình duyệt khi giao diện sẵn sàng. Giữ cửa sổ chạy ứng dụng; nhấn Ctrl+C để dừng API/web do phiên đó khởi động. Nếu ứng dụng đang chạy, lệnh mở lại giao diện hiện có.
 
+Bộ khởi động tự tìm PowerShell 7 trong PATH, bản portable `.tools/powershell/pwsh.exe`, vị trí cài đặt chuẩn hoặc runtime có sẵn của Codex trên máy. Terminal không cần nhận diện được lệnh `pwsh`. Nếu máy chưa có PowerShell 7 ở các vị trí này, thông báo sẽ hướng dẫn cài hoặc bổ sung bản portable.
+
 Chuẩn bị thư viện lần đầu khi chưa có:
 
 ```powershell
