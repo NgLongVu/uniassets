@@ -169,6 +169,12 @@ export class StructurePage extends OperationPage implements OnInit {
   readonly roomSearch = new FormControl('', { nonNullable: true });
   readonly roomFilter = new FormGroup({ search: this.roomSearch });
   private roomRequest = 0;
+  async selectRoom(room: Room) {
+    this.selectedUnit.set(room.unitId);
+    this.roomSearch.setValue(room.code);
+    this.viewingRoom.set(room);
+    await this.searchRooms();
+  }
   async selectUnit(id: string) {
     this.selectedUnit.set(id);
     await this.searchRooms();

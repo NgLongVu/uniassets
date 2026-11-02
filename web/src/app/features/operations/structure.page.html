@@ -41,7 +41,7 @@
         }
       </div>
       <p class="room-guidance">Mở dấu + để xem bộ môn, trung tâm và các phòng trực thuộc. Nhấp tên phòng để xem thiết bị và người chịu trách nhiệm.</p>
-      <app-structure-tree [units]="units()" [selectedId]="selectedUnit()" [disabled]="busy() || loading()" (unitSelected)="selectUnit($event)" (roomSelected)="viewingRoom.set($event)" />
+      <app-structure-tree [units]="units()" [selectedId]="selectedUnit()" [disabled]="busy() || loading()" (unitSelected)="selectUnit($event)" (roomSelected)="selectRoom($event)" />
       @if (selectedOrgUnit(); as unit) {
         <div class="selected-unit-actions">
           @if (globalUnitPermission('units.update') && !unit.isContext) { <button (click)="editUnit(unit)" [disabled]="busy() || loading()">Sửa đơn vị đang chọn</button> }
