@@ -5,6 +5,7 @@ $taskRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $taskRoot
 $taskApiProcess = $null
 $taskWebProcess = $null
+$taskStartupLock = $null
 $taskWebUrl = 'http://127.0.0.1:4200/'
 
 function Get-UniAssetsListener([int]$Port) {
@@ -34,8 +35,18 @@ function Wait-UniAssetsReady([string]$Url, [System.Diagnostics.Process]$Process,
 try {
     $taskExistingApi = Get-UniAssetsListener 5180
     $taskExistingWeb = Get-UniAssetsListener 4200
+    if (-not ($taskExistingApi -and $taskExistingWeb)) {
+        New-Item -ItemType Directory -Force (Join-Path $taskRoot '.local') | Out-Null
+        try { $taskStartupLock = [System.IO.File]::Open((Join-Path $taskRoot '.local/startup.lock'), [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None) }
+        catch [System.IO.IOException] { Write-Output 'Một phiên UniAssets đang khởi động. Chờ cửa sổ đó báo sẵn sàng; không cần chạy thêm npm start.'; return }
+    }
     & (Join-Path $PSScriptRoot 'start-sqlserver.ps1')
-    & (Join-Path $PSScriptRoot 'start-redis.ps1')
+    try { & (Join-Path $PSScriptRoot 'start-redis.ps1') }
+    catch {
+        # Redis stores optional read caches; SQL Server remains authoritative.
+        $env:Redis__Enabled = 'false'
+        Write-Warning 'Redis chưa khởi động được. Phiên local tiếp tục dùng SQL Server trực tiếp và tạm tắt cache. Xem .local/redis/redis.log.'
+    }
     . (Join-Path $PSScriptRoot 'load-local-config.ps1')
     if (-not $taskExistingApi) {
         if (-not (Test-Path 'src/UniAssets.Api/obj/project.assets.json')) {
@@ -79,5 +90,6 @@ try {
     foreach ($taskOwnedProcess in @($taskWebProcess, $taskApiProcess)) {
         if ($taskOwnedProcess -and -not $taskOwnedProcess.HasExited) { $taskOwnedProcess.Kill($true); $taskOwnedProcess.WaitForExit() }
     }
+    if ($taskStartupLock) { $taskStartupLock.Dispose() }
     Pop-Location
 }

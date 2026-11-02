@@ -8,6 +8,8 @@ Nhấp đúp **`Mo-UniAssets.cmd`** ở thư mục gốc, hoặc mở terminal t
 
 Bộ khởi động tự tìm PowerShell 7 trong PATH, bản portable `.tools/powershell/pwsh.exe`, vị trí cài đặt chuẩn hoặc runtime có sẵn của Codex trên máy. Terminal không cần nhận diện được lệnh `pwsh`. Nếu máy chưa có PowerShell 7 ở các vị trí này, thông báo sẽ hướng dẫn cài hoặc bổ sung bản portable.
 
+Trong lúc khởi động, chạy lệnh thêm lần nữa sẽ thông báo chờ phiên hiện có. Kiểm tra Redis có timeout; nếu cache không khởi động được, phiên local thông báo rõ và tiếp tục truy vấn SQL Server trực tiếp. Cấu hình cache đã lưu không bị sửa.
+
 Chuẩn bị thư viện lần đầu khi chưa có:
 
 ```powershell
