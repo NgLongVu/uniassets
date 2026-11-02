@@ -4,6 +4,10 @@ Bản đang dùng: **.NET 10 / Angular 22 / SQL Server / Redis**, REST API và J
 
 ## Chạy trên máy hiện tại
 
+Nhấp đúp **`Mo-UniAssets.cmd`** ở thư mục gốc, hoặc mở terminal tại thư mục này và chạy **`npm start`**. Lệnh sẽ kiểm tra SQL Server đã cấu hình, bật Redis/API/Angular và tự mở trình duyệt khi giao diện sẵn sàng. Giữ cửa sổ chạy ứng dụng; nhấn Ctrl+C để dừng API/web do phiên đó khởi động. Nếu ứng dụng đang chạy, lệnh mở lại giao diện hiện có.
+
+Chuẩn bị thư viện lần đầu khi chưa có:
+
 ```powershell
 . ./tools/use-dev-tools.ps1
 dotnet restore UniAssets.sln --locked-mode
@@ -11,7 +15,7 @@ npm.cmd --prefix web ci
 npm.cmd start
 ```
 
-Mở http://127.0.0.1:4200/. Lệnh start khởi động LocalDB, Redis, cập nhật schema và chạy API/web; không seed hay reset tài khoản. Ctrl+C dừng API/web của phiên. Cần .NET, Node, PowerShell 7 và SQL Server LocalDB đã có trên máy; công cụ portable nằm trong `.tools` nếu có.
+Địa chỉ giao diện: http://127.0.0.1:4200/. SQL Server lấy từ `.local/sqlserver-development.json` (máy hiện tại dùng SQL Express); chỉ mặc định LocalDB khi chưa có cấu hình. Lệnh start cập nhật schema, không seed hay reset tài khoản. Cần .NET, Node, PowerShell 7 và SQL Server; công cụ portable được chọn từ `.tools` nếu có. Lỗi khởi động được in trong terminal, log API/Angular nằm trong `.local`. Có thể dùng `npm start -- -NoBrowser` khi không muốn tự mở trình duyệt.
 
 - [Hướng dẫn phát triển và kiểm thử](docs/Phat_trien_dotnet.md)
 - [Kết nối SQL Server bằng SSMS, sao lưu/phục hồi](docs/SQL_Server_dotnet.md)

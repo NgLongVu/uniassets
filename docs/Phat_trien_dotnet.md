@@ -4,7 +4,7 @@ Stack: .NET 10, Angular 22, SQL Server, Redis. [README](../README.md) là điể
 
 - `. ./tools/use-dev-tools.ps1` chọn SDK .NET/Node portable nếu có.
 - `dotnet restore UniAssets.sln --locked-mode`, `npm.cmd --prefix web ci` để chuẩn bị.
-- `npm.cmd start` chạy toàn bộ môi trường. Hoặc chạy `tools/start-sqlserver.ps1`, `tools/start-redis.ps1`, `tools/manage-db.ps1 -Action migrate`, `tools/run-api.ps1` và `npm.cmd --prefix web start` riêng.
+- `npm.cmd start` chạy toàn bộ môi trường và tự mở giao diện sau khi API/Angular sẵn sàng; nhấp đúp `Mo-UniAssets.cmd` có tác dụng tương tự. Lệnh dùng SQL Server trong `.local/sqlserver-development.json`, không chuyển SQL Express đã cấu hình về LocalDB. Nếu phiên dự án đã chạy, mở lại giao diện; cổng thuộc ứng dụng khác được báo rõ, không tự tắt tiến trình. `npm start -- -NoBrowser` bỏ bước mở trình duyệt. Hoặc chạy `tools/start-sqlserver.ps1`, `tools/start-redis.ps1`, `tools/manage-db.ps1 -Action migrate`, `tools/run-api.ps1` và `npm.cmd --prefix web start` riêng.
 - `npm.cmd test` hoặc `./tools/test-dotnet.ps1` kiểm thử trên DB test riêng. Dừng API/web trước; test dùng cổng 5180/4200 và Microsoft Edge.
 - `npm.cmd run db:backup` sao lưu SQL Server và phục hồi thử DB riêng. Chỉ nạp dữ liệu kiểm thử vào DB hiện hành khi có yêu cầu chủ động; xem [bộ dữ liệu kiểm thử web](Du_lieu_kiem_thu_web.md).
 - `tools/manage-db.ps1 -Action init-admin` chỉ dành cho database mới hoàn toàn; từ chối khi đã có tài khoản, không reset dữ liệu hiện có.
