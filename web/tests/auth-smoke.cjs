@@ -128,6 +128,7 @@ const server = http.createServer((req, res) => {
     await require('./operations-flow.cjs')(page, images);
     await require('./intake-flow.cjs')(page, images, process.env.UNIASSETS_E2E_INTAKE_SOURCE);
     await require('./structure-disposal-flow.cjs')(page, images, tokens.access_token);
+    await require('./cashflow-flow.cjs')(page, images, tokens.access_token);
     await page.getByRole('link', { name: 'Tổng quan', exact: true }).click();
     await page.screenshot({ path: path.join(images, 'workspace-desktop.png'), fullPage: true });
     await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();

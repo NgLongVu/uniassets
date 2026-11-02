@@ -104,7 +104,7 @@ public sealed class ReportOperations(UniAssetsDbContext db, IReadCache cache) : 
     }
 
     // Minimal SpreadsheetML package, using inline strings so user input cannot become Excel formulas.
-    private static byte[] Workbook((string Name, object? [][] Rows)[] sheets)
+    internal static byte[] Workbook((string Name, object? [][] Rows)[] sheets)
     {
         const string ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
         using var output = new MemoryStream();

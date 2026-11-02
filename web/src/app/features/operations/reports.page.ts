@@ -5,15 +5,18 @@ import { CurrencyPipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { OperationState } from '../../shared/operation-state';
 import { OperationPage, Summary } from './operations.api';
+import { CashflowReport } from './cashflow-report';
 
 @Component({
   selector: 'app-reports-page',
-  imports: [LookupSelect, FieldFeedback, OperationState, ReactiveFormsModule, CurrencyPipe],
+  imports: [LookupSelect, FieldFeedback, OperationState, ReactiveFormsModule, CurrencyPipe, CashflowReport],
   template: `
-    <h1>Báo cáo tài sản</h1>
+    <h1>Báo cáo tài sản và thu chi</h1>
     <p class="page-description">
-      Theo dõi số lượng, giá trị tài sản và chi phí sửa chữa theo đơn vị, phòng.
+      Theo dõi tài sản, chi phí sửa chữa và các khoản thu chi theo thời gian, đơn vị, phòng.
     </p>
+    <app-cashflow-report />
+    <h2>Tổng quan tài sản và sửa chữa</h2>
     <app-operation-state
       [loadFailed]="failedLoad()"
       (retry)="load()"

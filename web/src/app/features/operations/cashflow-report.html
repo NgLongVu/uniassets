@@ -1,0 +1,381 @@
+<section class="cashflow" aria-label="Báo cáo thu chi">
+  <h2>Thu chi theo thời gian</h2>
+  <p class="muted">
+    Tổng hợp những khoản thu, chi đã ghi nhận theo ngày thanh toán. Khoản đã hủy được loại khỏi
+    tổng. Nguyên giá tài sản và chi phí sửa chữa chưa ghi nhận thanh toán không tự cộng vào báo cáo
+    này.
+  </p>
+  <app-operation-state
+    [loadFailed]="failedLoad()"
+    (retry)="load()"
+    [error]="entryOpen() || cancelling() ? '' : error()"
+    [notice]="notice()"
+    [loading]="loading()"
+    [busy]="busy()"
+  />
+  <section class="panel">
+    <form class="toolbar" [formGroup]="filter" (ngSubmit)="load()">
+      <label
+        >Lọc thu chi theo<select aria-label="Lọc thu chi theo" formControlName="period">
+          <option value="month">Tháng</option>
+          <option value="year">Năm</option>
+          <option value="range">Khoảng ngày</option>
+        </select></label
+      >
+      @if (filter.controls.period.value === 'month') {
+        <label
+          >Tháng<select aria-label="Tháng thu chi" formControlName="month">
+            @for (month of months; track month) {
+              <option [ngValue]="month">Tháng {{ month }}</option>
+            }
+          </select></label
+        >
+      }
+      @if (filter.controls.period.value !== 'range') {
+        <label
+          >Năm<input
+            aria-label="Năm thu chi"
+            formControlName="year"
+            type="number"
+            min="1900"
+            max="2200"
+            required
+        /></label>
+      } @else {
+        <label
+          >Từ ngày<input
+            aria-label="Thu chi từ ngày"
+            formControlName="from"
+            type="date"
+            min="1900-01-01"
+            max="2200-12-31"
+            required
+        /></label>
+        <label
+          >Đến ngày<input
+            aria-label="Thu chi đến ngày"
+            formControlName="to"
+            type="date"
+            min="1900-01-01"
+            max="2200-12-31"
+            required
+        /></label>
+      }
+      <label
+        >Đơn vị và trực thuộc<select
+          aria-label="Đơn vị thu chi"
+          formControlName="unitId"
+          (change)="filter.controls.roomId.setValue('')"
+        >
+          <option value="">Tất cả trong phạm vi</option>
+          @for (group of unitGroups(); track group.type) {
+            <optgroup [label]="group.label">
+              @for (unit of group.options; track unit.id) {
+                <option [value]="unit.id">{{ unit.label }}</option>
+              }
+            </optgroup>
+          }
+        </select></label
+      >
+      <app-lookup-select
+        kind="rooms"
+        [control]="filter.controls.roomId"
+        label="Phòng thu chi"
+        emptyLabel="Tất cả phòng"
+      />
+      <label
+        >Loại khoản<select aria-label="Loại khoản thu chi" formControlName="direction">
+          <option value="">Thu và chi</option>
+          <option value="income">Thu</option>
+          <option value="expense">Chi</option>
+        </select></label
+      >
+      <button [disabled]="loading() || busy() || filter.invalid">Xem thu chi</button>
+      @if (auth.has('reports.export')) {
+        <button
+          type="button"
+          (click)="export()"
+          [disabled]="loading() || busy() || failedLoad() || !report()"
+        >
+          Xuất Excel thu chi
+        </button>
+      }
+    </form>
+    @if (auth.has('finance.record')) {
+      <button
+        class="primary"
+        (click)="openEntry()"
+        [disabled]="loading() || busy() || failedLoad()"
+      >
+        Ghi nhận thu chi
+      </button>
+    }
+  </section>
+  @if (report(); as data) {
+    <p class="muted">
+      Kỳ đang hiển thị: {{ data.from | date: 'dd/MM/yyyy' }} – {{ data.to | date: 'dd/MM/yyyy' }} ·
+      {{ data.entries.total }} khoản
+    </p>
+    <div class="summary-grid">
+      <section class="panel metric">
+        <h3>Tổng thu</h3>
+        <strong>{{ data.income | currency: 'VND' : 'symbol' : '1.0-2' }}</strong>
+      </section>
+      <section class="panel metric">
+        <h3>Tổng chi</h3>
+        <strong>{{ data.expense | currency: 'VND' : 'symbol' : '1.0-2' }}</strong>
+      </section>
+      <section class="panel metric">
+        <h3>Thu trừ chi</h3>
+        <strong>{{ data.net | currency: 'VND' : 'symbol' : '1.0-2' }}</strong>
+      </section>
+    </div>
+    <section class="panel">
+      <h3>Phân bổ theo nhóm</h3>
+      <div class="category-list">
+        @for (group of data.categories; track group.direction + ':' + group.category) {
+          <p>
+            <strong
+              >{{ group.direction === 'income' ? 'Thu' : 'Chi' }} ·
+              {{ categoryName(group.category) }}</strong
+            ><span
+              >{{ group.amount | currency: 'VND' : 'symbol' : '1.0-2' }} ·
+              {{ group.count }} khoản</span
+            >
+          </p>
+        } @empty {
+          <p class="muted">Chưa có khoản thu chi trong kỳ và phạm vi đã chọn.</p>
+        }
+      </div>
+      <h3>Chi tiết thu chi</h3>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Ngày / Số phiếu</th>
+              <th>Loại / Nhóm</th>
+              <th>Nội dung</th>
+              <th>Đơn vị / Phòng</th>
+              <th class="numeric">Số tiền</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of data.entries.items; track row.id) {
+              <tr>
+                <td>
+                  {{ row.occurredOn | date: 'dd/MM/yyyy' }}<small>{{ row.documentNumber }}</small>
+                </td>
+                <td>
+                  {{ row.direction === 'income' ? 'Thu' : 'Chi'
+                  }}<small>{{ categoryName(row.category) }}</small>
+                </td>
+                <td>
+                  {{ row.description }}
+                  @if (row.counterparty) {
+                    <small>Đối tác: {{ row.counterparty }}</small>
+                  }
+                  @if (row.reference) {
+                    <small>Tham chiếu: {{ row.reference }}</small>
+                  }
+                </td>
+                <td>
+                  {{ row.unitName }}<small>{{ row.roomName || 'Không gắn phòng' }}</small>
+                </td>
+                <td class="numeric">{{ row.amount | currency: 'VND' : 'symbol' : '1.0-2' }}</td>
+                <td>
+                  @if (can('finance.cancel', row.unitId)) {
+                    <button
+                      class="danger"
+                      (click)="openCancellation(row)"
+                      [disabled]="busy() || loading()"
+                    >
+                      Hủy ghi nhận
+                    </button>
+                  } @else {
+                    <span class="muted">Chỉ xem</span>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="empty-state">
+                  Chưa có dữ liệu thu chi phù hợp. Ghi nhận khoản thanh toán để theo dõi theo tháng,
+                  năm.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <span>{{ data.entries.total }} khoản · Trang {{ data.entries.page }}</span
+        ><label
+          >Số khoản/trang<select
+            aria-label="Số khoản thu chi mỗi trang"
+            [formControl]="pageSize"
+            (change)="move(1)"
+          >
+            <option [ngValue]="10">10</option>
+            <option [ngValue]="20">20</option>
+            <option [ngValue]="50">50</option>
+            <option [ngValue]="100">100</option>
+          </select></label
+        ><button
+          (click)="move(currentPage() - 1)"
+          [disabled]="loading() || busy() || currentPage() <= 1"
+        >
+          Trang thu chi trước</button
+        ><button
+          (click)="move(currentPage() + 1)"
+          [disabled]="
+            loading() || busy() || currentPage() * data.entries.pageSize >= data.entries.total
+          "
+        >
+          Trang thu chi sau
+        </button>
+      </div>
+    </section>
+  }
+</section>
+@if (entryOpen()) {
+  <app-side-panel
+    #entrySheet
+    title="Ghi nhận thu chi"
+    [dirty]="entry.dirty"
+    [busy]="busy()"
+    [error]="error()"
+    [wide]="false"
+    (closed)="entryOpen.set(false)"
+    (reloadRequested)="entryOpen.set(false); load()"
+  >
+    <p>
+      Nhập khoản đã thực thu hoặc thực chi. Ngày này được dùng để thống kê theo tháng/năm. Không ghi
+      lại khoản đã có để tránh cộng trùng.
+    </p>
+    <form [formGroup]="entry" (ngSubmit)="saveEntry()">
+      <fieldset class="entry-fields form-grid" [disabled]="busy()">
+        <label
+          >Loại ghi nhận<select
+            aria-label="Loại ghi nhận"
+            formControlName="direction"
+            (change)="changeDirection()"
+          >
+            <option value="expense">Chi</option>
+            <option value="income">Thu</option>
+          </select></label
+        >
+        <label
+          >Nhóm thu chi<select aria-label="Nhóm thu chi" formControlName="category">
+            @for (category of categories(); track category.id) {
+              <option [value]="category.id">{{ category.name }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Ngày thanh toán<input
+            aria-label="Ngày thanh toán"
+            type="date"
+            formControlName="occurredOn"
+            min="1900-01-01"
+            [max]="today"
+            required
+        /></label>
+        <label
+          >Số tiền (VND)<input
+            aria-label="Số tiền thu chi"
+            type="number"
+            formControlName="amount"
+            min="0.01"
+            max="9999999999999999.99"
+            step="0.01"
+            required
+        /></label>
+        <label
+          >Số phiếu thu/chi<input
+            aria-label="Số phiếu thu chi"
+            formControlName="documentNumber"
+            maxlength="80"
+            required
+        /></label>
+        <label
+          >Đơn vị ghi nhận<select
+            aria-label="Đơn vị ghi nhận thu chi"
+            formControlName="unitId"
+            (change)="entry.controls.roomId.setValue('')"
+          >
+            <option value="">Chọn đơn vị</option>
+            @for (group of unitGroups(true); track group.type) {
+              <optgroup [label]="group.label">
+                @for (unit of group.options; track unit.id) {
+                  <option [value]="unit.id">{{ unit.label }}</option>
+                }
+              </optgroup>
+            }
+          </select></label
+        >
+        <app-lookup-select
+          kind="rooms"
+          [control]="entry.controls.roomId"
+          [unitId]="entry.controls.unitId.value"
+          label="Phòng ghi nhận thu chi"
+          emptyLabel="Không gắn phòng"
+        />
+        <label
+          >Đối tác / Người nộp, nhận tiền<input
+            aria-label="Đối tác thu chi"
+            formControlName="counterparty"
+            maxlength="150"
+        /></label>
+        <label
+          >Mã tài sản / Phiếu liên quan<input
+            aria-label="Tham chiếu thu chi"
+            formControlName="reference"
+            maxlength="200"
+        /></label>
+        <label
+          >Nội dung thu chi<textarea
+            aria-label="Nội dung thu chi"
+            formControlName="description"
+            minlength="3"
+            maxlength="2000"
+            required
+          ></textarea>
+        </label>
+        <button class="primary" [disabled]="busy() || entry.invalid">Lưu khoản thu chi</button
+        ><button type="button" (click)="entrySheet.requestClose()" [disabled]="busy()">Đóng</button>
+      </fieldset>
+    </form>
+  </app-side-panel>
+}
+@if (cancelling(); as row) {
+  <app-side-panel
+    #cancelSheet
+    title="Hủy ghi nhận thu chi"
+    [dirty]="cancellation.dirty"
+    [busy]="busy()"
+    [error]="error()"
+    [wide]="false"
+    (closed)="cancelling.set(null)"
+    (reloadRequested)="cancelling.set(null); load()"
+  >
+    <p>
+      Hủy phiếu <strong>{{ row.documentNumber }}</strong> sẽ loại
+      {{ row.amount | currency: 'VND' : 'symbol' : '1.0-2' }} khỏi tổng kỳ. Hồ sơ và lịch sử được
+      giữ lại.
+    </p>
+    <form [formGroup]="cancellation" (ngSubmit)="cancelEntry()">
+      <label
+        >Lý do hủy<textarea
+          aria-label="Lý do hủy thu chi"
+          formControlName="reason"
+          minlength="5"
+          maxlength="2000"
+          required
+        ></textarea></label
+      ><button class="danger" [disabled]="busy() || cancellation.invalid">
+        Xác nhận hủy thu chi</button
+      ><button type="button" (click)="cancelSheet.requestClose()" [disabled]="busy()">Đóng</button>
+    </form>
+  </app-side-panel>
+}

@@ -685,6 +685,122 @@ namespace UniAssets.SqlServer.Migrations.Migrations
                     b.ToTable("Buildings");
                 });
 
+            modelBuilder.Entity("UniAssets.Domain.Operations.CashflowEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("CancellationReason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<bool>("Cancelled")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CancelledBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Counterparty")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatorId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("DocumentNumber")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateOnly>("OccurredOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid?>("RoomId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("UnitId")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CancelledBy");
+
+                    b.HasIndex("CreatorId");
+
+                    b.HasIndex("RoomId");
+
+                    b.HasIndex("OccurredOn", "Direction");
+
+                    b.HasIndex("UnitId", "OccurredOn");
+
+                    b.HasIndex("UnitId", "Direction", "DocumentNumber")
+                        .IsUnique()
+                        .HasFilter("[Cancelled]=0");
+
+                    b.ToTable("CashflowEntries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Cashflow_Amount", "[Amount] > 0");
+
+                            t.HasCheckConstraint("CK_Cashflow_Cancellation", "([Cancelled]=0 AND [CancelledAt] IS NULL AND [CancelledBy] IS NULL) OR ([Cancelled]=1 AND [CancelledAt] IS NOT NULL AND [CancelledBy] IS NOT NULL AND LEN([CancellationReason])>=5)");
+
+                            t.HasCheckConstraint("CK_Cashflow_Category", "[Category]='other' OR ([Direction]='income' AND [Category] IN ('disposal','funding')) OR ([Direction]='expense' AND [Category] IN ('purchase','repair','maintenance'))");
+
+                            t.HasCheckConstraint("CK_Cashflow_Date", "[OccurredOn] BETWEEN '19000101' AND '22001231'");
+
+                            t.HasCheckConstraint("CK_Cashflow_Direction", "[Direction] IN ('income','expense')");
+                        });
+                });
+
             modelBuilder.Entity("UniAssets.Domain.Operations.Inventory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1527,6 +1643,31 @@ namespace UniAssets.SqlServer.Migrations.Migrations
 
             modelBuilder.Entity("UniAssets.Domain.Operations.Building", b =>
                 {
+                    b.HasOne("UniAssets.Domain.Authorization.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("UniAssets.Domain.Operations.CashflowEntry", b =>
+                {
+                    b.HasOne("UniAssets.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("CancelledBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("UniAssets.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("UniAssets.Domain.Operations.Room", null)
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("UniAssets.Domain.Authorization.Unit", null)
                         .WithMany()
                         .HasForeignKey("UnitId")

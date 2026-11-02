@@ -37,6 +37,8 @@
       "inventories.finalize",
       "reports.read",
       "reports.export",
+      "finance.record",
+      "finance.cancel",
       "users.read",
       "users.create",
       "users.update",

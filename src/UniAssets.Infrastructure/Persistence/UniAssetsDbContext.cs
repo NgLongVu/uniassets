@@ -8,6 +8,7 @@ namespace UniAssets.Infrastructure.Persistence;
 
 public sealed class UniAssetsDbContext(DbContextOptions<UniAssetsDbContext> options) : IdentityUserContext<AppUser>(options)
 {
+    public DbSet<CashflowEntry> CashflowEntries => Set<CashflowEntry>();
     public DbSet<AssetDisposal> AssetDisposals => Set<AssetDisposal>();
     public DbSet<PublishedAssetIntake> PublishedAssetIntakes => Set<PublishedAssetIntake>();
     public DbSet<CacheGeneration> CacheGenerations => Set<CacheGeneration>();
@@ -33,6 +34,7 @@ public sealed class UniAssetsDbContext(DbContextOptions<UniAssetsDbContext> opti
         base.OnModelCreating(model);
         model.UseOpenIddict();
         OperationsModel.Configure(model);
+        CashflowModel.Configure(model);
         model.Entity<CacheGeneration>(b => {
             b.HasKey(x => x.Id);
             b.HasData(new CacheGeneration { Id = 1, Token = Guid.Empty });
