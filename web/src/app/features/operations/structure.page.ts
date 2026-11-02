@@ -75,10 +75,8 @@ export class StructurePage extends OperationPage implements OnInit {
   }
   selectRoomFaculty() {
     this.roomForm.controls.unitId.setValue('');
-    this.roomForm.controls.responsibleStaffId.setValue('');
     this.roomForm.markAsDirty();
   }
-  clearRoomStaff() { this.roomForm.controls.responsibleStaffId.setValue(''); }
   readonly catalog = signal<'rooms' | 'buildings' | 'staff'>('rooms');
   readonly staffPage = signal(1);
   readonly staffSearch = new FormControl('', { nonNullable: true });

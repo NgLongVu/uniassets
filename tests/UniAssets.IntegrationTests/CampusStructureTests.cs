@@ -10,6 +10,30 @@ namespace UniAssets.IntegrationTests;
 public sealed partial class AuthenticationTests
 {
     [Fact]
+    public async Task RoomCanUseVisibleStaffFromAnotherUnitButCannotAssignHiddenStaff()
+    {
+        using var admin = await LoginAs();
+        var own = await SetupAssets(admin);
+        var other = await SetupAssets(admin);
+        var staff = await Created<StaffMember>(admin, "staff", new StaffInput("NS" + Guid.NewGuid().ToString("N"), "Người phụ trách liên đơn vị", other.Unit.Id, "Phụ trách phòng", null, Guid.Empty));
+        Assert.Contains((await admin.GetFromJsonAsync<StaffMember[]>("/api/v1/staff"))!, x => x.Id == staff.Id);
+        using var scoped = await LoginUser(await fixture.CreateUserAsync("manager", own.Unit.Id, ScopeType.Self));
+        Assert.DoesNotContain((await scoped.GetFromJsonAsync<StaffMember[]>("/api/v1/staff"))!, x => x.Id == staff.Id);
+        var input = new RoomInput(own.Room.Code, own.Room.Name, own.Unit.Id, own.Room.Version, ResponsibleStaffId: staff.Id);
+        Assert.Equal(HttpStatusCode.Forbidden, (await scoped.PutAsJsonAsync($"/api/v1/rooms/{own.Room.Id}", input)).StatusCode);
+        var changed = await admin.PutAsJsonAsync($"/api/v1/rooms/{own.Room.Id}", input);
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        var room = (await changed.Content.ReadFromJsonAsync<Room>())!;
+        Assert.Equal(staff.Id, room.ResponsibleStaffId);
+        var contents = (await admin.GetFromJsonAsync<RoomContents>($"/api/v1/rooms/{room.Id}/contents"))!;
+        Assert.Equal(staff.FullName, contents.ResponsiblePerson!.FullName);
+        var created = await Created<Room>(admin, "rooms", new RoomInput("R" + Guid.NewGuid().ToString("N"), "Phòng mới có người phụ trách", own.Unit.Id, Guid.Empty, ResponsibleStaffId: staff.Id));
+        Assert.Equal(staff.Id, created.ResponsibleStaffId);
+        Assert.Equal(HttpStatusCode.Forbidden, (await scoped.PostAsJsonAsync("/api/v1/rooms", new RoomInput("R" + Guid.NewGuid().ToString("N"), "Phòng ngoài quyền nhân sự", own.Unit.Id, Guid.Empty, ResponsibleStaffId: staff.Id))).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync($"/api/v1/rooms/{room.Id}", input)).StatusCode);
+    }
+
+    [Fact]
     public async Task ScopedManagerCanEditResponsiblePersonButCannotChangeAccountLink()
     {
         using var admin = await LoginAs();
@@ -34,7 +58,7 @@ public sealed partial class AuthenticationTests
         var code = Guid.NewGuid().ToString("N");
         var building = await Created<Building>(admin, "buildings", new BuildingInput("B" + code, "Khối giảng đường", unit.Id, "Khu A", Guid.Empty));
         var staff = await Created<StaffMember>(admin, "staff", new StaffInput("N" + code, "Nguyễn Minh Anh", unit.Id, "Phụ trách thiết bị", null, Guid.Empty));
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/v1/rooms/{outside.Room.Id}", new RoomInput(outside.Room.Code, outside.Room.Name, outside.Unit.Id, outside.Room.Version, building.Id, staff.Id))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/v1/rooms/{outside.Room.Id}", new RoomInput(outside.Room.Code, outside.Room.Name, outside.Unit.Id, outside.Room.Version, building.Id, Guid.NewGuid()))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/v1/rooms/{room.Id}", new RoomInput(room.Code, room.Name, unit.Id, room.Version, building.Id, staff.Id, "office", 0))).StatusCode);
         var changed = await admin.PutAsJsonAsync($"/api/v1/rooms/{room.Id}", new RoomInput(room.Code, room.Name, unit.Id, room.Version, building.Id, staff.Id, "computer_lab", 1));
         Assert.Equal(HttpStatusCode.OK, changed.StatusCode);

@@ -120,7 +120,13 @@ public sealed partial class StructureOperations(UniAssetsDbContext db, IReadCach
 
         if (input.Capacity is < 1 or > 2000 || input.Kind is not ("classroom" or "computer_lab" or "laboratory" or "office" or "warehouse" or "technical")) throw new BusinessError(400, "Loại phòng hoặc sức chứa không hợp lệ.");
         if (input.BuildingId is { } building && !await db.Buildings.AnyAsync(x => x.Id == building, ct)) throw new BusinessError(400, "Không tìm thấy tòa nhà.");
-        if (input.ResponsibleStaffId is { } person && !await db.StaffMembers.AnyAsync(x => x.Id == person && x.UnitId == input.UnitId, ct)) throw new BusinessError(400, "Người phụ trách phải thuộc đơn vị phòng.");
+        if (input.ResponsibleStaffId is { } person)
+        {
+            var staff = await db.StaffMembers.AsNoTracking().SingleOrDefaultAsync(x => x.Id == person, ct)
+                ?? throw new BusinessError(400, "Không tìm thấy người phụ trách.");
+            if (id is null || room.ResponsibleStaffId != person)
+                Permit(a, "rooms.read", staff.UnitId);
+        }
         if (id is not null && await db.Assets.CountAsync(x => x.RoomId == room.Id, ct) > input.Capacity) throw new BusinessError(409, "Sức chứa thấp hơn số tài sản đang bố trí.");
         room.BuildingId = input.BuildingId; room.ResponsibleStaffId = input.ResponsibleStaffId; room.Kind = input.Kind; room.Capacity = input.Capacity;
         room.Code = Code(input.Code);

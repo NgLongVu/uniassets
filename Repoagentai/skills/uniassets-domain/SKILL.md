@@ -10,6 +10,7 @@ Nội dung đặc thù được tổng hợp từ yêu cầu và review dự án
 ## Bất biến dữ liệu và quyền
 
 - Đơn vị tổ chức khác phòng vật lý. Một đơn vị tối đa một cha, không chu trình; một phòng có đơn vị phụ trách; một tài sản có đơn vị quản lý và tối đa một phòng hiện tại, có thể chưa bố trí.
+- Người phụ trách phòng được chọn từ danh sách nhân sự trong phạm vi `rooms.read` của người phân công, có thể thuộc đơn vị khác với phòng. Vẫn cần quyền tạo/sửa phòng ở đơn vị đích; phân công không tự chuyển đơn vị nhân sự hoặc cấp quyền đăng nhập.
 - Đơn vị quản lý tài sản độc lập với đơn vị phòng. Đặt chung phòng không tự cấp quyền xem/sửa; tài sản chưa có phòng vẫn thuộc phạm vi đơn vị quản lý.
 - Grant gồm role + đơn vị + all/self/subtree. Kiểm tra quyền hành động, scope, ownership/assignment và trạng thái; quyền đọc không kéo theo quyền ghi. Không dùng thứ tự role để quyết định bảo mật.
 - Trưởng khoa mặc định đọc/báo cáo trong cây khoa; cán bộ bộ môn quản lý trong scope được giao; người kiểm kê không tự sửa hồ sơ để làm khớp; giảng viên chỉ theo dõi báo hỏng của mình; kỹ thuật viên chỉ cập nhật việc được giao.

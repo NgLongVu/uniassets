@@ -211,7 +211,7 @@
               <option [value]="unit.id">{{ unit.name }}</option>
           }
         </select></label><label
-        >Đơn vị phụ trách<select aria-label="Đơn vị phụ trách" formControlName="unitId" (change)="clearRoomStaff()">
+        >Đơn vị phụ trách<select aria-label="Đơn vị phụ trách" formControlName="unitId">
           <option value="">Bước 2: Chọn bộ môn / trung tâm / đơn vị</option>
           @for (entry of roomUnitOptions(); track entry.unit.id) {
             <option [value]="entry.unit.id">{{ unitType(entry.unit.type) }} · {{ unitPath(entry.unit.id) }}</option>
@@ -242,13 +242,11 @@
         >Người phụ trách<select aria-label="Người phụ trách" formControlName="responsibleStaffId">
           <option value="">Chưa phân công</option>
           @for (row of staff(); track row.id) {
-            @if (row.unitId === roomForm.controls.unitId.value) {
-              <option [value]="row.id">{{ row.fullName }} · {{ row.code }} · {{ row.jobTitle }}</option>
-            }
+            <option [value]="row.id">{{ row.fullName }} · {{ row.code }} · {{ unitName(row.unitId) }} · {{ row.jobTitle }}</option>
           }
         </select></label
       >
-      <p class="room-guidance">Người phụ trách được chọn từ nhân sự của đơn vị quản lý phòng. Sau khi tạo phòng, dùng Bàn giao để đưa thiết bị vào phòng.</p>
+      <p class="room-guidance">Chọn người phụ trách từ danh sách nhân sự trong phạm vi bạn được xem, kể cả người thuộc đơn vị khác. Nếu chưa có người cần chọn, thêm tại tab Người phụ trách. Sau khi tạo phòng, dùng Bàn giao để đưa thiết bị vào phòng.</p>
       <button [disabled]="busy() || roomForm.invalid || roomFaculty.invalid || !roomForm.dirty">Lưu phòng</button
       ><button type="button" (click)="sheet.requestClose()" [disabled]="busy() || loading()">
         Đóng
