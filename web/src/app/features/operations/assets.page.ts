@@ -60,6 +60,9 @@ export class AssetsPage extends OperationPage implements OnInit {
       validators: [Validators.required, Validators.min(0)],
     }),
     bought: new FormControl('', { nonNullable: true }),
+    receivedOn: new FormControl('', { nonNullable: true }),
+    serialNumber: new FormControl('', { nonNullable: true, validators: Validators.maxLength(150) }),
+    receiptReference: new FormControl('', { nonNullable: true, validators: Validators.maxLength(200) }),
     warranty: new FormControl('', { nonNullable: true }),
     note: new FormControl('', { nonNullable: true }),
   });
@@ -140,6 +143,10 @@ export class AssetsPage extends OperationPage implements OnInit {
     this.edit(row);
     this.tab.set('info');
   }
+  async downloadRepairDocument(row: Ticket, stage: 'dispatch' | 'return') {
+    await this.fetch(() => this.api.download('tickets/' + row.id + '/handover/' + stage, `${row.id}-${stage}.pdf`));
+  }
+
   async selectTab(tab: string) {
     if (this.tab() === tab) return;
     if (this.tab() === 'edit' && !(await this.panels.mayLeave(this.form.dirty || this.state.dirty)))
@@ -256,6 +263,9 @@ export class AssetsPage extends OperationPage implements OnInit {
       unitId: row?.unitId ?? '',
       price: row?.price ?? 0,
       bought: row?.bought ?? '',
+      receivedOn: row?.receivedOn ?? '',
+      serialNumber: row?.serialNumber ?? '',
+      receiptReference: row?.receiptReference ?? '',
       warranty: row?.warranty ?? '',
       note: row?.note ?? '',
     });
@@ -283,6 +293,7 @@ export class AssetsPage extends OperationPage implements OnInit {
       const input = {
         ...v,
         bought: v.bought || null,
+        receivedOn: v.receivedOn || null,
         warranty: v.warranty || null,
         roomId: row?.roomId ?? null,
         version: row?.version ?? emptyVersion,

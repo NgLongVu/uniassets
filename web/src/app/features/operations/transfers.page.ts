@@ -28,6 +28,9 @@ export class TransfersPage extends OperationPage implements OnInit {
   readonly page = signal(1);
   readonly editing = signal(false);
   readonly selected = signal<Transfer | null>(null);
+  readonly incomingOnly = signal(false);
+  readonly incomingCount = signal(0);
+  readonly assetStatus = signal('good');
   readonly form = new FormGroup({
     assetId: new FormControl('', { nonNullable: true, validators: Validators.required }),
     toUnitId: new FormControl('', { nonNullable: true, validators: Validators.required }),
@@ -52,9 +55,14 @@ export class TransfersPage extends OperationPage implements OnInit {
   async load() {
     await this.fetch(async () => {
       await this.references();
+      if (this.auth.has('transfers.confirm')) {
+        const incoming = await this.api.get<Page<Transfer>>('transfers', { incoming: 'true', pageSize: 1 });
+        this.incomingCount.set(incoming.total);
+      }
       const data = await this.api.get<Page<Transfer>>('transfers', {
         page: this.page(),
         pageSize: 20,
+        incoming: String(this.incomingOnly()),
       });
       this.rows.set(data.items);
       this.total.set(data.total);
@@ -64,7 +72,17 @@ export class TransfersPage extends OperationPage implements OnInit {
     this.page.update((p) => p + n);
     await this.load();
   }
+  async filterIncoming(incoming: boolean) {
+    this.incomingOnly.set(incoming);
+    this.page.set(1);
+    await this.load();
+  }
+  selectAssetStatus(event: Event) {
+    this.assetStatus.set((event.target as HTMLSelectElement).value);
+    this.form.controls.assetId.setValue('');
+  }
   edit(row: Transfer | null, correction = false) {
+    this.assetStatus.set('good');
     this.selected.set(row);
     this.correction.set(correction);
     this.correctionReason.reset();

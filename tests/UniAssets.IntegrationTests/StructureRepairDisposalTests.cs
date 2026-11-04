@@ -70,11 +70,12 @@ public sealed partial class AuthenticationTests
         var loser = winner == first ? second : first;
         ticket = (await results.Single(x => x.StatusCode == HttpStatusCode.OK).Content.ReadFromJsonAsync<RepairTicket>())!;
         Assert.Equal(HttpStatusCode.Forbidden, (await loser.PostAsJsonAsync($"/api/v1/tickets/{ticket.Id}/progress", new ProgressInput("progress", "Sai người", 0, ticket.Version))).StatusCode);
+        ticket = await RecordRepairDocument(admin, ticket, "dispatch");
         ticket = await Posted<RepairTicket>(winner, $"tickets/{ticket.Id}/progress", new ProgressInput("progress", "Đang kiểm tra nguồn", 0, ticket.Version));
         ticket = await Posted<RepairTicket>(winner, $"tickets/{ticket.Id}/progress", new ProgressInput("waiting", "Đã thay bộ nguồn", 500000, ticket.Version));
         Assert.Equal(HttpStatusCode.Forbidden, (await winner.PostAsJsonAsync($"/api/v1/tickets/{ticket.Id}/progress", new ProgressInput("done", "Tự xác nhận", 500000, ticket.Version))).StatusCode);
-        Assert.Equal("repair", (await admin.GetFromJsonAsync<PageResult<Asset>>($"/api/v1/assets?search={own.Asset.Code}"))!.Items.Single().Status);
-        await Posted<RepairTicket>(admin, $"tickets/{ticket.Id}/progress", new ProgressInput("done", "Kiểm tra hoạt động tốt", 500000, ticket.Version));
+        Assert.Equal("good", (await admin.GetFromJsonAsync<PageResult<Asset>>($"/api/v1/assets?search={own.Asset.Code}"))!.Items.Single().Status);
+        await RecordRepairDocument(admin, ticket, "return");
         Assert.Equal("good", (await admin.GetFromJsonAsync<PageResult<Asset>>($"/api/v1/assets?search={own.Asset.Code}"))!.Items.Single().Status);
     }
 
@@ -94,25 +95,25 @@ public sealed partial class AuthenticationTests
         using var admin = await LoginAs(); var own = await SetupAssets(admin);
         var asset = await Place(admin, own.Asset, own.Room);
         using var department = await LoginUser(await fixture.CreateUserAsync("department", own.Unit.Id, ScopeType.Self));
-        var proposal = await Created<AssetDisposal>(department, "disposals", new DisposalInput(asset.Id, asset.Version, "Thiết bị cũ hết nhu cầu sử dụng"));
+        var proposal = await Created<AssetDisposal>(department, "disposals", new DisposalInput(asset.Id, asset.Version, "Thiết bị cũ hết nhu cầu sử dụng", "Đã kiểm tra hiện trạng thiết bị"));
         Assert.Equal(HttpStatusCode.Forbidden, (await department.PostAsJsonAsync($"/api/v1/disposals/{proposal.Id}/complete", new DisposalCompletion(proposal.Version, "QD-01", 100000))).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("/api/v1/tickets", new TicketInput(asset.Id, null, "Không được báo hỏng khi chờ thanh lý", Guid.Empty))).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("/api/v1/transfers", new TransferInput(asset.Id, own.Unit.Id, null, "Người nhận", "Không được chuyển khi chờ thanh lý", Guid.Empty))).StatusCode);
-        proposal = await Posted<AssetDisposal>(admin, $"disposals/{proposal.Id}/complete", new DisposalCompletion(proposal.Version, "QD-2026-01", 100000));
+        proposal = await Posted<AssetDisposal>(admin, $"disposals/{proposal.Id}/complete", new DisposalCompletion(proposal.Version, "QD-2026-01", 100000, "HD-01"));
         Assert.Equal("completed", proposal.Status);
         asset = (await admin.GetFromJsonAsync<PageResult<Asset>>($"/api/v1/assets?search={asset.Code}"))!.Items.Single();
         Assert.Equal("liquidated", asset.Status); Assert.Null(asset.RoomId);
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/api/v1/assets/{asset.Id}/status", new StatusInput("good", "Mở lại không hợp lệ", asset.Version))).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("/api/v1/tickets", new TicketInput(asset.Id, null, "Không được sửa tài sản đã thanh lý", Guid.Empty))).StatusCode);
         var rows = (await department.GetFromJsonAsync<PageResult<DisposalRow>>("/api/v1/disposals"))!;
-        Assert.Contains(rows.Items, x => x.Id == proposal.Id && x.DecisionNumber == "QD-2026-01");
+        Assert.Contains(rows.Items, x => x.Id == proposal.Id && x.DecisionNumber == "QD-2026-01" && x.ContractNumber == "HD-01" && x.InspectedAt != null && x.InspectedStatus == "good");
     }
 
     [Fact]
     public async Task DisposalRejectsStaleAssetAndOpenInventoryAndDuplicateRequests()
     {
         using var admin = await LoginAs(); var own = await SetupAssets(admin);
-        var proposal = await Created<AssetDisposal>(admin, "disposals", new DisposalInput(own.Asset.Id, own.Asset.Version, "Thanh lý thiết bị hỏng cũ"));
+        var proposal = await Created<AssetDisposal>(admin, "disposals", new DisposalInput(own.Asset.Id, own.Asset.Version, "Thanh lý thiết bị hỏng cũ", "Đã kiểm tra hiện trạng thiết bị"));
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("/api/v1/disposals", new DisposalInput(own.Asset.Id, own.Asset.Version, "Đề nghị trùng một thiết bị"))).StatusCode);
         var asset = own.Asset;
         var changed = await admin.PutAsJsonAsync($"/api/v1/assets/{asset.Id}", new AssetInput(asset.Code, "Tên đã được cập nhật", asset.Category, asset.UnitId, asset.RoomId, asset.Price, asset.Bought, asset.Warranty, asset.Note, asset.Version));
@@ -130,7 +131,7 @@ public sealed partial class AuthenticationTests
     public async Task ConcurrentDisposalCompletionAndCancellationHaveOneWinner()
     {
         using var admin = await LoginAs(); var own = await SetupAssets(admin);
-        var proposal = await Created<AssetDisposal>(admin, "disposals", new DisposalInput(own.Asset.Id, own.Asset.Version, "Thanh lý thiết bị không sử dụng"));
+        var proposal = await Created<AssetDisposal>(admin, "disposals", new DisposalInput(own.Asset.Id, own.Asset.Version, "Thanh lý thiết bị không sử dụng", "Đã kiểm tra hiện trạng thiết bị"));
         var results = await Task.WhenAll(admin.PostAsJsonAsync($"/api/v1/disposals/{proposal.Id}/complete", new DisposalCompletion(proposal.Version, "QD-RACE", 0)),
             admin.PostAsJsonAsync($"/api/v1/disposals/{proposal.Id}/cancel", new VersionInput(proposal.Version)));
         Assert.Single(results, x => x.StatusCode == HttpStatusCode.OK);

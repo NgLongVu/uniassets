@@ -7,6 +7,20 @@ namespace UniAssets.Api.Controllers;
 [ApiController, Authorize, Route("api/v1")]
 public sealed class RepairsController(IRepairOperations service) : ControllerBase
 {
+    [HttpPost("tickets/{id:guid}/handover/{stage}"), RequestSizeLimit(6 * 1024 * 1024)]
+    public async Task<IActionResult> Handover(Guid id, string stage, [FromForm] IFormFile file, [FromForm] Guid version, CancellationToken ct)
+    {
+        if (file.Length > 5 * 1024 * 1024)
+            return Problem(statusCode: 400, title: "PDF vượt quá 5 MB.");
+        using var stream = new MemoryStream();
+        await file.CopyToAsync(stream, ct);
+        return Ok(await service.RecordHandover(CurrentActor.Get(HttpContext), id, stage, version, stream.ToArray(), ct));
+    }
+
+    [HttpGet("tickets/{id:guid}/handover/{stage}"), Authorize(Policy = "permission:tickets.read")]
+    public async Task<IActionResult> Document(Guid id, string stage, CancellationToken ct) =>
+        File(await service.HandoverDocument(CurrentActor.Get(HttpContext), id, stage, ct), "application/pdf", $"{id}-{stage}.pdf");
+
     [HttpPost("tickets/{id:guid}/asset-status"), Authorize(Policy = "permission:repairs.update")]
     public async Task<IActionResult> AssetStatus(Guid id, RepairAssetStatusInput input, CancellationToken ct) => Ok(await service.SetAssetStatus(CurrentActor.Get(HttpContext), id, input, ct));
     [HttpPost("tickets/{id:guid}/claim"), Authorize(Policy = "permission:repairs.update")]

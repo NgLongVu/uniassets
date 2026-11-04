@@ -43,6 +43,9 @@
               {{ row.reason }}<br /><small
                 >{{ row.requestedByName }} · {{ row.createdAt | date: 'dd/MM/yyyy HH:mm' }}</small
               >
+              @if (row.inspectedAt) {
+                <small>{{ row.inspectedAt | date: 'dd/MM/yyyy HH:mm' }} · {{ statusLabel(row.inspectedStatus ?? '') }} · {{ row.inspectionResult }}</small>
+              }
             </td>
             <td>
               {{ label(row.status) }}
@@ -57,6 +60,7 @@
               {{ row.decisionNumber || 'Chưa có quyết định' }}<br />{{
                 row.proceeds | currency: 'VND' : 'symbol' : '1.0-0'
               }}
+              @if (row.contractNumber) { <small>Hợp đồng {{ row.contractNumber }}</small> }
             </td>
             <td>
               <div class="row-actions">
@@ -111,6 +115,7 @@
         người có quyền xác nhận thanh lý phê duyệt.
       </p>
       <label>Lý do thanh lý<textarea formControlName="reason" maxlength="2000"></textarea></label>
+      <label>Kết quả kiểm tra hiện trạng<textarea formControlName="inspectionResult" maxlength="2000"></textarea></label>
       <button [disabled]="busy() || form.invalid || !chosen()?.version">Lưu đề nghị</button>
       <button type="button" (click)="sheet.requestClose()" [disabled]="busy()">Đóng</button>
     </form>
@@ -127,6 +132,7 @@
   >
     <p><strong>{{ row.assetCode }} · {{ row.assetName }}</strong></p>
     <p>{{ row.reason }}</p>
+    @if (row.inspectionResult) { <p>Kết quả kiểm tra: {{ row.inspectionResult }}</p> }
     <app-operation-state
       [confirmation]="confirmation()?.message ?? ''"
       (confirmed)="confirm()"
@@ -135,6 +141,7 @@
     />
     <form class="form-grid" [formGroup]="completion" (ngSubmit)="complete()">
       <label>Số quyết định<input formControlName="decisionNumber" maxlength="100" /></label>
+      <label>Số hợp đồng (nếu có)<input formControlName="contractNumber" maxlength="100" /></label>
       <label
         >Giá trị thu hồi (VND)<input formControlName="proceeds" type="number" min="0" step="0.01"
       /></label>

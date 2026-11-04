@@ -35,8 +35,9 @@ import { OperationsApi, Ticket } from './operations.api';
             ></textarea>
           </label>
           <p>
-            Chọn Hoạt động tốt hoặc Ngừng sử dụng sẽ kết thúc phiếu này. Không thể thực hiện khi còn
-            phiếu sửa chữa khác đang mở.
+            {{ ticket().requiresHandover
+              ? 'Chọn Hoạt động tốt hoặc Ngừng sử dụng để chuyển phiếu sang Chờ trả.'
+              : 'Chọn Hoạt động tốt hoặc Ngừng sử dụng để kết thúc phiếu.' }}
           </p>
           <button
             [disabled]="
@@ -101,6 +102,7 @@ export class RepairAssetState implements OnChanges {
     return (
       !!ticket.assetId &&
       !!ticket.assetVersion &&
+      (!ticket.requiresHandover || !!ticket.sentAt) &&
       ['received', 'progress', 'waiting'].includes(ticket.status) &&
       this.can('repairs.update', ticket.unitId) &&
       (ticket.technicianId === this.auth.actor()?.userId ||

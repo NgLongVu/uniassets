@@ -16,6 +16,11 @@
 <section class="panel">
   <div class="toolbar">
     <h2>Phiếu bàn giao</h2>
+    @if (auth.has('transfers.confirm')) {
+      <button type="button" [attr.aria-pressed]="incomingOnly()" [disabled]="busy() || loading()" (click)="filterIncoming(!incomingOnly())">
+        {{ incomingOnly() ? 'Xem tất cả phiếu' : 'Chờ đơn vị tôi nhận (' + incomingCount() + ')' }}
+      </button>
+    }
     @if (auth.has('transfers.create')) {
       <button (click)="edit(null)" [disabled]="busy() || loading()">Lập phiếu bàn giao</button>
     }
@@ -44,13 +49,19 @@
               {{ row.fromUnitName || unitName(row.fromUnitId) }}<br />{{
                 row.fromRoomName || roomName(row.fromRoomId)
               }}
+              @if (row.creatorName) { <small>Người lập phiếu {{ row.creatorName }}</small> }
             </td>
             <td>
               {{ row.toUnitName || unitName(row.toUnitId) }}<br />{{
                 row.toRoomName || roomName(row.toRoomId)
               }}
             </td>
-            <td>{{ row.receiver }}<br />{{ row.reason }}</td>
+            <td>
+              {{ row.receiver }}<br />{{ row.reason }}
+              @if (row.status === 'confirmed' && row.processedByName) {
+                <small>Đã nhận bởi {{ row.processedByName }} · {{ row.processedAt | date: 'dd/MM/yyyy HH:mm' }}</small>
+              }
+            </td>
             <td><app-status-badge [status]="row.status" /></td>
             <td>
               <div class="row-actions">
@@ -141,11 +152,19 @@
       </div>
     }
     <form [formGroup]="form" (ngSubmit)="save()" class="form-grid">
+      @if (!selected()) {
+        <label>Loại bàn giao
+          <select [value]="assetStatus()" (change)="selectAssetStatus($event)">
+            <option value="good">Bàn giao thiết bị hoạt động tốt</option>
+            <option value="retired">Đưa thiết bị ngừng sử dụng vào kho</option>
+          </select>
+        </label>
+      }
       <app-lookup-select
         kind="assets"
         [control]="form.controls.assetId"
         label="Tài sản"
-        status="good"
+        [status]="assetStatus()"
         [selectedLabel]="selected()?.assetName ?? ''"
       /><label
         >Mã đơn vị nhận<input

@@ -44,6 +44,9 @@ public sealed class Asset : VersionedEntity
     public string Status { get; set; } = "good";
     public decimal Price { get; set; }
     public DateOnly? Bought { get; set; }
+    public DateOnly? ReceivedOn { get; set; }
+    public string? SerialNumber { get; set; }
+    public string? ReceiptReference { get; set; }
     public DateOnly? Warranty { get; set; }
     public string Note { get; set; } = "";
 }
@@ -72,6 +75,18 @@ public sealed class RepairTicket : VersionedEntity
     public string Status { get; set; } = "new";
     public decimal Cost { get; set; }
     public string Result { get; set; } = "";
+    public bool RequiresHandover { get; set; }
+    public string? SentBy { get; set; }
+    public DateTimeOffset? SentAt { get; set; }
+    public string? ReturnedTo { get; set; }
+    public DateTimeOffset? ReturnedAt { get; set; }
+    public string? RepairOutcome { get; set; }
+}
+public sealed class RepairDocument
+{
+    public Guid TicketId { get; set; }
+    public string Stage { get; set; } = "";
+    public byte[] Content { get; set; } = [];
 }
 public sealed class Inventory : VersionedEntity
 {

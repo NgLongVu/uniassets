@@ -7,7 +7,7 @@ using UniAssets.Application.Operations;
 using UniAssets.Domain.Operations;
 
 namespace UniAssets.Infrastructure.Operations;
-public sealed class RepairOperations(UniAssetsDbContext db, IReadCache cache) : OperationModule(db, cache), IRepairOperations
+public sealed partial class RepairOperations(UniAssetsDbContext db, IReadCache cache) : OperationModule(db, cache), IRepairOperations
 {
     private IQueryable<RepairTicket> TicketQuery(CurrentAccess a, string permission)
     {
@@ -23,7 +23,7 @@ public sealed class RepairOperations(UniAssetsDbContext db, IReadCache cache) : 
         var query = TicketQuery(a, "tickets.read");
         if (assetId is { } filter)
             query = query.Where(x => x.AssetId == filter);
-        return Page(query.OrderByDescending(x => x.CreatedAt).Select(x => new TicketRow(x.Id, x.Version, x.CreatedAt, x.UpdatedAt, x.UnitId, x.AssetId, x.RoomId, x.Description, x.CreatorId, x.TechnicianId, x.Status, x.Cost, x.Result, db.Assets.Where(asset => asset.Id == x.AssetId).Select(asset => asset.Code + " · " + asset.Name).FirstOrDefault(), db.Rooms.Where(room => room.Id == x.RoomId).Select(room => room.Code + " · " + room.Name).FirstOrDefault(), db.Units.Where(unit => unit.Id == x.UnitId).Select(unit => unit.Name).FirstOrDefault(), db.Users.Where(user => user.Id == x.TechnicianId).Select(user => user.FullName).FirstOrDefault(), db.Assets.Where(asset => asset.Id == x.AssetId).Select(asset => asset.Status).FirstOrDefault(), db.Assets.Where(asset => asset.Id == x.AssetId).Select(asset => (Guid?)asset.Version).FirstOrDefault())), page, size, ct);
+        return Page(query.OrderByDescending(x => x.CreatedAt).Select(x => new TicketRow(x.Id, x.Version, x.CreatedAt, x.UpdatedAt, x.UnitId, x.AssetId, x.RoomId, x.Description, x.CreatorId, x.TechnicianId, x.Status, x.Cost, x.Result, db.Assets.Where(asset => asset.Id == x.AssetId).Select(asset => asset.Code + " · " + asset.Name).FirstOrDefault(), db.Rooms.Where(room => room.Id == x.RoomId).Select(room => room.Code + " · " + room.Name).FirstOrDefault(), db.Units.Where(unit => unit.Id == x.UnitId).Select(unit => unit.Name).FirstOrDefault(), db.Users.Where(user => user.Id == x.TechnicianId).Select(user => user.FullName).FirstOrDefault(), db.Assets.Where(asset => asset.Id == x.AssetId).Select(asset => asset.Status).FirstOrDefault(), db.Assets.Where(asset => asset.Id == x.AssetId).Select(asset => (Guid?)asset.Version).FirstOrDefault(), x.RequiresHandover, x.SentAt, x.ReturnedAt)), page, size, ct);
     }
 
     public async Task<RepairTicket> ClaimTicket(CurrentAccess actor, Guid id, VersionInput input, CancellationToken ct)
@@ -59,6 +59,8 @@ public sealed class RepairOperations(UniAssetsDbContext db, IReadCache cache) : 
         if (ticket.TechnicianId != actor.UserId && !Scope(actor, "repairs.assign").Allows(ticket.UnitId))
             throw new BusinessError(403, "Chỉ kỹ thuật viên được giao hoặc người phân công được đổi tình trạng thiết bị.");
         Version(ticket, input.TicketVersion);
+        if (ticket.RequiresHandover && ticket.SentAt is null)
+            throw new BusinessError(409, "Cần biên bản giao đi sửa đã ký trước khi cập nhật thiết bị.");
         if (ticket.Status is not ("received" or "progress" or "waiting"))
             throw new BusinessError(409, "Chỉ cập nhật thiết bị của phiếu đã tiếp nhận và chưa kết thúc.");
         if (ticket.AssetId is not { } assetId)
@@ -82,7 +84,9 @@ public sealed class RepairOperations(UniAssetsDbContext db, IReadCache cache) : 
             throw new BusinessError(409, "Thiết bị vẫn đang được xử lý ở phiếu khác; tình trạng phải giữ Đang sửa chữa.");
         var previous = new { AssetStatus = asset.Status, TicketStatus = ticket.Status, ticket.Result };
         asset.Status = input.Status;
-        ticket.Status = input.Status is "good" or "retired" ? "done" : input.Status == "repair" || ticket.Status == "waiting" ? "progress" : ticket.Status;
+        var finished = input.Status is "good" or "retired";
+        ticket.Status = finished ? (ticket.RequiresHandover ? "waiting" : "done") : input.Status == "repair" || ticket.Status == "waiting" ? "progress" : ticket.Status;
+        ticket.RepairOutcome = finished && ticket.RequiresHandover ? input.Status : null;
         ticket.Result = reason;
         Touch(asset); Touch(ticket);
         Audit(actor, "Asset", assetId, "repair_asset_status", new { ticket.Id, previous.AssetStatus, asset.Status, reason });
@@ -128,10 +132,13 @@ public sealed class RepairOperations(UniAssetsDbContext db, IReadCache cache) : 
             throw new BusinessError(409, "Tài sản ngừng sử dụng không được mở yêu cầu sửa chữa.");
         if (asset is not null && await db.AssetDisposals.AnyAsync(x => x.AssetId == asset.Id && x.Status == "pending", ct))
             throw new BusinessError(409, "Tài sản đang có hồ sơ thanh lý chờ xác nhận.");
+        if (asset is not null && await db.RepairTickets.AnyAsync(x => x.AssetId == asset.Id && x.SentAt != null && x.Status != "done" && x.Status != "rejected", ct))
+            throw new BusinessError(409, "Thiết bị đang được giữ để sửa chữa hoặc chờ trả.");
         var ticket = new RepairTicket
         {
             UnitId = unit,
             AssetId = asset?.Id,
+            RequiresHandover = asset is not null,
             RoomId = room?.Id ?? asset?.RoomId,
             CreatorId = a.UserId,
             Description = Text(input.Description, 5, 2000, "Mô tả sự cố")
@@ -172,7 +179,7 @@ public sealed class RepairOperations(UniAssetsDbContext db, IReadCache cache) : 
         await using var tx = await Begin(ct, () => TicketLocks(id, null, null, ct));
         var ticket = await TicketExists(a, id, "repairs.assign", ct);
         Version(ticket, input.Version);
-        if (ticket.Status is "done" or "rejected" or "waiting")
+        if (ticket.SentAt is not null || ticket.Status is "done" or "rejected" or "waiting")
             throw new BusinessError(409, "Không thể phân công phiếu đã kết thúc hoặc đang chờ xác nhận.");
         await ValidateTechnician(input.TechnicianId, ticket.UnitId, ct);
         ticket.TechnicianId = input.TechnicianId;
@@ -197,6 +204,9 @@ public sealed class RepairOperations(UniAssetsDbContext db, IReadCache cache) : 
         var confirmation = input.Status is "done" or "rejected";
         var ticket = await TicketExists(a, id, confirmation ? "repairs.confirm" : "repairs.update", ct);
         Version(ticket, input.Version);
+        if (ticket.RequiresHandover && (input.Status == "done" || input.Status == "rejected" && ticket.SentAt is not null
+            || !confirmation && ticket.SentAt is null))
+            throw new BusinessError(409, "Thao tác cần biên bản giao hoặc trả thiết bị đã ký.");
         if (ticket.Status is "done" or "rejected")
             throw new BusinessError(409, "Phiếu đã kết thúc, không được mở lại.");
         if (!confirmation && ticket.TechnicianId != a.UserId && !Scope(a, "repairs.assign").Allows(ticket.UnitId))
@@ -220,12 +230,13 @@ public sealed class RepairOperations(UniAssetsDbContext db, IReadCache cache) : 
         ticket.Status = input.Status;
         ticket.Result = result;
         ticket.Cost = input.Cost;
+        ticket.RepairOutcome = ticket.RequiresHandover && input.Status == "waiting" ? "good" : null;
         Touch(ticket);
         if (ticket.AssetId is { } assetId)
         {
             var asset = await AssetExists(assetId, ct);
             var others = await db.RepairTickets.Where(x => x.AssetId == assetId && x.Id != id && x.Status != "done" && x.Status != "rejected").Select(x => x.Status).ToArrayAsync(ct);
-            asset.Status = others.Any(x => x != "new") ? "repair" : others.Length > 0 ? "broken" : input.Status == "done" ? "good" : input.Status == "rejected" ? "broken" : "repair";
+            asset.Status = others.Any(x => x != "new") ? "repair" : others.Length > 0 ? "broken" : input.Status == "done" || ticket.RepairOutcome == "good" ? "good" : input.Status == "rejected" ? "broken" : "repair";
             Touch(asset);
             Audit(a, "Asset", asset.Id, "repair_progress", new { ticket.Id, asset.Status });
         }

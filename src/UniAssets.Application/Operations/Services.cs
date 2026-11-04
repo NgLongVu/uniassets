@@ -47,7 +47,7 @@ public interface IPublicationOperations
 
 public interface ITransferOperations
 {
-    Task<PageResult<TransferRow>> Transfers(CurrentAccess actor, int page, int size, Guid? assetId, CancellationToken ct);
+    Task<PageResult<TransferRow>> Transfers(CurrentAccess actor, int page, int size, Guid? assetId, CancellationToken ct, bool incoming = false);
     Task<Transfer> SaveTransfer(CurrentAccess actor, Guid? id, TransferInput input, CancellationToken ct);
     Task<Transfer> ProcessTransfer(CurrentAccess actor, Guid id, VersionInput input, bool confirm, CancellationToken ct);
     Task DeleteTransfer(CurrentAccess actor, Guid id, Guid version, CancellationToken ct);
@@ -56,6 +56,8 @@ public interface ITransferOperations
 
 public interface IRepairOperations
 {
+    Task<RepairTicket> RecordHandover(CurrentAccess actor, Guid id, string stage, Guid version, byte[] pdf, CancellationToken ct);
+    Task<byte[]> HandoverDocument(CurrentAccess actor, Guid id, string stage, CancellationToken ct);
     Task<RepairTicket> SetAssetStatus(CurrentAccess actor, Guid id, RepairAssetStatusInput input, CancellationToken ct);
     Task<RepairTicket> ClaimTicket(CurrentAccess actor, Guid id, VersionInput input, CancellationToken ct);
     Task<PageResult<TicketRow>> Tickets(CurrentAccess actor, int page, int size, Guid? assetId, CancellationToken ct);

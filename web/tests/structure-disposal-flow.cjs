@@ -24,6 +24,19 @@ module.exports = async function structureDisposalFlow(page, images, token) {
     assert.equal(result.status(), status, route + ': ' + (await result.text()));
     return result.json();
   }
+  async function handover(ticket, stage) {
+    const result = await request.post(`http://127.0.0.1:5180/api/v1/tickets/${ticket.id}/handover/${stage}`, {
+      headers,
+      multipart: require('./repair-document.cjs')(ticket.version),
+    });
+    assert.equal(result.status(), 200, await result.text());
+    return result.json();
+  }
+  async function currentTicket(ticket) {
+    const result = await request.get(`http://127.0.0.1:5180/api/v1/tickets?assetId=${ticket.assetId}`, { headers });
+    assert.equal(result.status(), 200);
+    return (await result.json()).items.find(row => row.id === ticket.id);
+  }
   const faculty = await post('units', {
     id: 'FAC_' + suffix,
     name: 'Khoa trung tâm ' + suffix,
@@ -158,6 +171,8 @@ module.exports = async function structureDisposalFlow(page, images, token) {
     const ticketRow = techPage.getByRole('row').filter({ hasText: ticket.description });
     await ticketRow.getByRole('button', { name: 'Tiếp nhận sửa chữa', exact: true }).click();
     await expect(ticketRow).toContainText('Đã phân công');
+    await handover(await currentTicket(ticket), 'dispatch');
+    await techPage.getByRole('button', { name: 'Làm mới yêu cầu', exact: true }).click();
     await ticketRow.getByRole('button', { name: 'Xem / xử lý', exact: true }).click();
     await techPage.getByLabel('Kết quả / Lý do', { exact: true }).fill('Đang kiểm tra bộ nguồn');
     await techPage.getByRole('button', { name: 'Lưu xử lý', exact: true }).click();
@@ -169,7 +184,7 @@ module.exports = async function structureDisposalFlow(page, images, token) {
       .fill('Đã thay bộ nguồn, chạy thử ổn định');
     await techPage.getByLabel('Chi phí (VND)', { exact: true }).fill('500000');
     await techPage.getByRole('button', { name: 'Lưu xử lý', exact: true }).click();
-    await expect(ticketRow).toContainText('Chờ xác nhận');
+    await expect(ticketRow).toContainText('Chờ trả thiết bị');
     await techPage.screenshot({
       path: path.join(images, 'technician-repair-desktop.png'),
       fullPage: true,
@@ -191,6 +206,7 @@ module.exports = async function structureDisposalFlow(page, images, token) {
         { technicianId: tech.id, version: stateTicket.version },
         200,
       );
+      await handover(stateTicket, 'dispatch');
       await techPage.getByRole('button', { name: 'Làm mới yêu cầu', exact: true }).click();
       const stateRow = techPage.getByRole('row').filter({ hasText: stateTicket.description });
       for (const state of states) {
@@ -221,26 +237,20 @@ module.exports = async function structureDisposalFlow(page, images, token) {
           ],
         );
       }
-      await expect(stateRow).toContainText('Hoàn tất');
+      await expect(stateRow).toContainText('Chờ trả thiết bị');
+      await handover(await currentTicket(stateTicket), 'return');
     }
     await techPage.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
   } finally {
     await techContext.close();
   }
-  const latest = await request.get('http://127.0.0.1:5180/api/v1/tickets?assetId=' + device.id, {
-    headers,
-  });
-  const waiting = (await latest.json()).items.find((x) => x.id === ticket.id);
-  await post(
-    'tickets/' + ticket.id + '/progress',
-    {
-      version: waiting.version,
-      status: 'done',
-      result: 'Quản lý xác nhận hoạt động tốt',
-      cost: 500000,
-    },
-    200,
-  );
+  await page.getByRole('link', { name: 'Sửa chữa', exact: true }).click();
+  const returnedRow = page.getByRole('row').filter({ hasText: ticket.description });
+  await returnedRow.getByRole('button', { name: 'Xem / xử lý', exact: true }).click();
+  const pdf = require('./repair-document.cjs')(ticket.version).file;
+  await page.getByLabel('Biên bản trả thiết bị đã ký (PDF)', { exact: true }).setInputFiles(pdf);
+  await page.getByRole('button', { name: 'Xác nhận đã nhận lại thiết bị', exact: true }).click();
+  await expect(returnedRow).toContainText('Đã trả thiết bị');
 
   const disposalAsset = await post('assets', input('DISPOSE_' + suffix));
   await page.getByRole('link', { name: 'Thanh lý', exact: true }).click();
@@ -252,6 +262,7 @@ module.exports = async function structureDisposalFlow(page, images, token) {
   await expect(select.locator('option').filter({ hasText: disposalAsset.code })).toHaveCount(1);
   await select.selectOption(disposalAsset.id);
   await page.getByLabel('Lý do thanh lý', { exact: true }).fill('Thiết bị cũ hết nhu cầu sử dụng');
+  await page.getByLabel('Kết quả kiểm tra hiện trạng', { exact: true }).fill('Đã kiểm tra và ghi nhận thiết bị cũ.');
   await page.getByRole('button', { name: 'Lưu đề nghị', exact: true }).click();
   const disposalRow = page.getByRole('row').filter({ hasText: disposalAsset.code });
   await expect(disposalRow).toContainText('Chờ xác nhận');

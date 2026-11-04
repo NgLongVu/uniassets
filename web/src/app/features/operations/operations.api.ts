@@ -61,10 +61,16 @@ export interface Asset extends Versioned {
   status: string;
   price: number;
   bought: string | null;
+  receivedOn?: string | null;
+  serialNumber?: string | null;
+  receiptReference?: string | null;
   warranty: string | null;
   note: string;
 }
 export interface Transfer extends Versioned {
+  creatorName?: string | null;
+  processedByName?: string | null;
+  processedAt?: string | null;
   assetName?: string;
   fromUnitName?: string;
   fromRoomName?: string;
@@ -82,6 +88,9 @@ export interface Transfer extends Versioned {
   processedBy: string | null;
 }
 export interface Ticket extends Versioned {
+  requiresHandover?: boolean;
+  sentAt?: string | null;
+  returnedAt?: string | null;
   assetVersion?: string;
   assetStatus?: string;
   assetName?: string;

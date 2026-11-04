@@ -62,9 +62,31 @@ public sealed partial class AuthenticationTests
         using var admin = await LoginAs(); var (unit, _, asset) = await SetupAssets(admin); var target = await SetupAssets(admin);
         var sender = await fixture.CreateUserAsync("department", unit.Id, ScopeType.Self); using var client = fixture.Client(); var tokens = await fixture.LoginAsync(client, sender.Email, sender.Password); OidcFixture.Bearer(client, tokens.GetProperty("access_token").GetString()!);
         var transfer = await Created<Transfer>(client, "transfers", new TransferInput(asset.Id, target.Unit.Id, target.Room.Id, "Người nhận", "Chuyển đơn vị", Guid.Empty));
+        using var recipient = await LoginUser(await fixture.CreateUserAsync("department", target.Unit.Id, ScopeType.Self));
+        var incomingPath = $"/api/v1/transfers?incoming=true&assetId={asset.Id}";
+        Assert.Empty((await client.GetFromJsonAsync<PageResult<TransferRow>>(incomingPath))!.Items);
+        Assert.Equal(transfer.Id, Assert.Single((await recipient.GetFromJsonAsync<PageResult<TransferRow>>(incomingPath))!.Items).Id);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"/api/v1/transfers/{transfer.Id}/confirm", new VersionInput(transfer.Version))).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/v1/transfers", new TransferInput(asset.Id, target.Unit.Id, target.Room.Id, "Người nhận", "Chuyển lần hai", Guid.Empty))).StatusCode);
+        await Posted<Transfer>(recipient, $"transfers/{transfer.Id}/confirm", new VersionInput(transfer.Version));
+        Assert.Empty((await recipient.GetFromJsonAsync<PageResult<TransferRow>>(incomingPath))!.Items);
     }
+    [Fact]
+    public async Task RetiredEquipmentCanOnlyBeTransferredIntoAWarehouse()
+    {
+        using var admin = await LoginAs();
+        var (unit, room, asset) = await SetupAssets(admin);
+        var warehouse = await Created<Room>(admin, "rooms", new RoomInput("K" + Guid.NewGuid().ToString("N"), "Kho chờ xử lý", unit.Id, Guid.Empty, Kind: "warehouse"));
+        asset = await Posted<Asset>(admin, $"assets/{asset.Id}/status", new StatusInput("retired", "Dừng sử dụng", asset.Version));
+        var input = new TransferInput(asset.Id, unit.Id, room.Id, "Người nhận", "Đưa về kho", Guid.Empty);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("/api/v1/transfers", input)).StatusCode);
+        var transfer = await Created<Transfer>(admin, "transfers", input with { ToRoomId = warehouse.Id });
+        await Posted<Transfer>(admin, $"transfers/{transfer.Id}/confirm", new VersionInput(transfer.Version));
+        var saved = Assert.Single((await admin.GetFromJsonAsync<PageResult<Asset>>($"/api/v1/assets?search={asset.Code}"))!.Items);
+        Assert.Equal(warehouse.Id, saved.RoomId);
+        Assert.Equal("retired", saved.Status);
+    }
+
     [Fact]
     public async Task RepairOwnershipAssignmentAndFinalStatesAreEnforced()
     {
@@ -85,10 +107,17 @@ public sealed partial class AuthenticationTests
         Assert.Equal(HttpStatusCode.Forbidden, (await technician.GetAsync("/api/v1/assets")).StatusCode);
         Assert.Empty((await technician.GetFromJsonAsync<PageResult<TicketRow>>($"/api/v1/tickets?assetId={Guid.NewGuid()}"))!.Items);
 
+        Assert.Equal(HttpStatusCode.Conflict, (await technician.PostAsJsonAsync($"/api/v1/tickets/{ticket.Id}/progress", new ProgressInput("progress", "Thiếu PDF", 0, ticket.Version))).StatusCode);
+        ticket = await RecordRepairDocument(admin, ticket, "dispatch");
         ticket = await Posted<RepairTicket>(technician, $"tickets/{ticket.Id}/progress", new ProgressInput("progress", "Đang sửa", 0, ticket.Version));
         ticket = await Posted<RepairTicket>(technician, $"tickets/{ticket.Id}/progress", new ProgressInput("waiting", "Đã thay nguồn", 500000, ticket.Version));
         Assert.Equal(HttpStatusCode.Forbidden, (await technician.PostAsJsonAsync($"/api/v1/tickets/{ticket.Id}/progress", new ProgressInput("done", "Đã xong", 500000, ticket.Version))).StatusCode);
-        ticket = await Posted<RepairTicket>(admin, $"tickets/{ticket.Id}/progress", new ProgressInput("done", "Xác nhận hoạt động", 500000, ticket.Version));
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/api/v1/tickets/{ticket.Id}/progress", new ProgressInput("done", "Thiếu PDF trả", 500000, ticket.Version))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendRepairDocument(technician, ticket, "return")).StatusCode);
+        ticket = await RecordRepairDocument(admin, ticket, "return");
+        Assert.Equal(room.Id, ticket.RoomId);
+        Assert.NotNull(ticket.ReturnedAt);
+        Assert.Equal(HttpStatusCode.OK, (await technician.GetAsync($"/api/v1/tickets/{ticket.Id}/handover/return")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/api/v1/tickets/{ticket.Id}/progress", new ProgressInput("progress", "Mở lại", 0, ticket.Version))).StatusCode);
         Assert.Equal("good", (await admin.GetFromJsonAsync<PageResult<Asset>>($"/api/v1/assets?search={asset.Code}"))!.Items.Single().Status);
     }

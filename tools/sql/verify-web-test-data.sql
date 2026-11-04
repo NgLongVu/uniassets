@@ -2,11 +2,13 @@ SET NOCOUNT ON;
 DECLARE @errors TABLE (Issue nvarchar(200), CountRows bigint);
 INSERT @errors SELECT N'Tai san dang sua khong khop phieu',COUNT_BIG(*) FROM dbo.Assets a
 WHERE (a.Code LIKE 'WEB-%' OR a.Code LIKE 'TS-%') AND a.Status <> CASE
+ WHEN EXISTS(SELECT 1 FROM dbo.RepairTickets t WHERE t.AssetId=a.Id AND t.Status='waiting' AND t.RepairOutcome IS NOT NULL)
+ THEN (SELECT TOP (1) t.RepairOutcome FROM dbo.RepairTickets t WHERE t.AssetId=a.Id AND t.Status='waiting' AND t.RepairOutcome IS NOT NULL ORDER BY t.UpdatedAt DESC)
  WHEN EXISTS(SELECT 1 FROM dbo.RepairTickets t WHERE t.AssetId=a.Id AND t.Status IN('received','progress','waiting')) THEN 'repair'
  WHEN EXISTS(SELECT 1 FROM dbo.RepairTickets t WHERE t.AssetId=a.Id AND t.Status='new') THEN 'broken'
  ELSE a.Status END;
 INSERT @errors SELECT N'Ban giao cho khong khop vi tri goc',COUNT_BIG(*) FROM dbo.Transfers t JOIN dbo.Assets a ON a.Id=t.AssetId
-WHERE (a.Code LIKE 'WEB-%' OR a.Code LIKE 'TS-%') AND t.Status='pending' AND (a.Status<>'good' OR a.UnitId<>t.FromUnitId OR ISNULL(CONVERT(varchar(36),a.RoomId),'')<>ISNULL(CONVERT(varchar(36),t.FromRoomId),''));
+WHERE (a.Code LIKE 'WEB-%' OR a.Code LIKE 'TS-%') AND t.Status='pending' AND ((a.Status<>'good' AND NOT (a.Status='retired' AND EXISTS(SELECT 1 FROM dbo.Rooms r WHERE r.Id=t.ToRoomId AND r.Kind='warehouse'))) OR a.UnitId<>t.FromUnitId OR ISNULL(CONVERT(varchar(36),a.RoomId),'')<>ISNULL(CONVERT(varchar(36),t.FromRoomId),''));
 INSERT @errors SELECT N'Phieu da xu ly thieu nguoi hoac thoi diem',COUNT_BIG(*) FROM dbo.Transfers t JOIN dbo.Assets a ON a.Id=t.AssetId WHERE (a.Code LIKE 'WEB-%' OR a.Code LIKE 'TS-%') AND t.Status<>'pending' AND (t.ProcessedBy IS NULL OR t.ProcessedAt IS NULL);
 INSERT @errors SELECT N'Phieu dang sua thieu ky thuat vien',COUNT_BIG(*) FROM dbo.RepairTickets WHERE (Description LIKE N'[[]KIỂM THỬ WEB]%' OR Description LIKE 'TS-%' OR Description LIKE 'PHONG-%' OR Description LIKE 'NHIEU-PHIEU-%') AND Status IN('received','progress','waiting','done') AND TechnicianId IS NULL;
 INSERT @errors SELECT N'Kiem ke da chot con dong chenh lech',COUNT_BIG(*) FROM dbo.InventoryItems i JOIN dbo.Inventories h ON h.Id=i.InventoryId JOIN dbo.Assets a ON a.Id=i.AssetId WHERE h.RoomId IN(SELECT Id FROM dbo.Rooms WHERE Code LIKE 'WEB-%' OR Code LIKE 'P-%') AND h.Status='finalized' AND i.IsActive=1 AND (i.Result IS NULL OR i.Result NOT IN('present','broken') OR i.ActualStatus IS NULL OR i.ObservedRoomId IS NULL OR i.ActualStatus<>i.ExpectedStatus OR i.ExpectedStatus<>a.Status OR i.ExpectedVersion<>a.Version OR i.ObservedRoomId<>h.RoomId OR a.RoomId<>h.RoomId);

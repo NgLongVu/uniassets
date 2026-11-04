@@ -131,7 +131,12 @@ module.exports = async function operationsFlow(page, images) {
     await page.getByLabel('Kỹ thuật viên', { exact: true }).selectOption(techValue);
     await button('Phân công').click();
     await saved('Đã phân công');
-    for (const state of ['progress', 'waiting', 'done']) {
+    const repairPdf = require('./repair-document.cjs')('').file;
+    await ticketRow.getByRole('button', { name: 'Xem / xử lý', exact: true }).click();
+    await page.getByLabel('Biên bản giao đi sửa đã ký (PDF)', { exact: true }).setInputFiles(repairPdf);
+    await button('Xác nhận giao đi sửa').click();
+    await saved('Đã ghi nhận giao thiết bị đi sửa');
+    for (const state of ['progress', 'waiting']) {
       await ticketRow.getByRole('button', { name: 'Xem / xử lý', exact: true }).click();
       await page.getByLabel('Chuyển sang', { exact: true }).selectOption(state);
       await page.getByLabel('Kết quả / Lý do', { exact: true }).fill('Đã kiểm tra và thay nguồn');
@@ -139,7 +144,12 @@ module.exports = async function operationsFlow(page, images) {
       await button('Lưu xử lý').click();
       await saved('Đã cập nhật xử lý');
     }
-    await expect(ticketRow).toContainText('Hoàn tất');
+    await expect(ticketRow).toContainText('Chờ trả thiết bị');
+    await ticketRow.getByRole('button', { name: 'Xem / xử lý', exact: true }).click();
+    await page.getByLabel('Biên bản trả thiết bị đã ký (PDF)', { exact: true }).setInputFiles(repairPdf);
+    await button('Xác nhận đã nhận lại thiết bị').click();
+    await saved('Đã xác nhận trả thiết bị');
+    await expect(ticketRow).toContainText('Đã trả thiết bị');
 
     await link('Kiểm kê').click();
     await button('Tạo đợt kiểm kê').click();

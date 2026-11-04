@@ -15,6 +15,9 @@ internal static class OperationsModel
             Unit<AssetDisposal>(model, nameof(AssetDisposal.UnitId));
             b.Property(x => x.Reason).HasMaxLength(2000).IsRequired();
             b.Property(x => x.DecisionNumber).HasMaxLength(100).IsRequired();
+            b.Property(x => x.ContractNumber).HasMaxLength(100);
+            b.Property(x => x.InspectionResult).HasMaxLength(2000);
+            b.Property(x => x.InspectedStatus).HasMaxLength(20);
             b.Property(x => x.Proceeds).HasPrecision(18, 2);
             b.Property(x => x.Status).HasMaxLength(20).IsRequired();
             b.Property(x => x.RequestedBy).HasMaxLength(450).IsRequired();
@@ -27,7 +30,21 @@ internal static class OperationsModel
             });
         });
         ConfigureVersion<Room>(model); ConfigureVersion<Asset>(model); ConfigureVersion<Transfer>(model);
+        model.Entity<Asset>().Property(x => x.SerialNumber).HasMaxLength(150);
+        model.Entity<Asset>().Property(x => x.ReceiptReference).HasMaxLength(200);
         ConfigureVersion<RepairTicket>(model); ConfigureVersion<Inventory>(model);
+        model.Entity<RepairDocument>(b =>
+        {
+            b.HasKey(x => new { x.TicketId, x.Stage });
+            b.Property(x => x.Stage).HasMaxLength(10);
+            b.HasOne<RepairTicket>().WithMany().HasForeignKey(x => x.TicketId).OnDelete(DeleteBehavior.Restrict);
+        });
+        model.Entity<RepairTicket>(b =>
+        {
+            b.Property(x => x.SentBy).HasMaxLength(450);
+            b.Property(x => x.ReturnedTo).HasMaxLength(450);
+            b.Property(x => x.RepairOutcome).HasMaxLength(20);
+        });
         ConfigureVersion<Building>(model); ConfigureVersion<StaffMember>(model);
         model.Entity<Building>(b =>
         {

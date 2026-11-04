@@ -18,7 +18,8 @@ public sealed class DisposalOperations(UniAssetsDbContext db, IReadCache cache) 
             .Select(x => new DisposalRow(x.Id, x.Version, x.AssetId, db.Assets.Where(a => a.Id == x.AssetId).Select(a => a.Code).First(),
                 db.Assets.Where(a => a.Id == x.AssetId).Select(a => a.Name).First(), x.UnitId, x.Reason, x.Status, x.DecisionNumber,
                 x.Proceeds, db.Users.Where(u => u.Id == x.RequestedBy).Select(u => u.FullName).FirstOrDefault() ?? "Người lập",
-                db.Users.Where(u => u.Id == x.ProcessedBy).Select(u => u.FullName).FirstOrDefault(), x.CreatedAt, x.ProcessedAt)), page, size, ct);
+                db.Users.Where(u => u.Id == x.ProcessedBy).Select(u => u.FullName).FirstOrDefault(), x.CreatedAt, x.ProcessedAt,
+                x.ContractNumber, x.InspectionResult, x.InspectedStatus, x.InspectedAt)), page, size, ct);
     }
 
     private async Task Eligible(Asset asset, CancellationToken ct)
@@ -41,9 +42,11 @@ public sealed class DisposalOperations(UniAssetsDbContext db, IReadCache cache) 
         if (await db.AssetDisposals.AnyAsync(x => x.AssetId == asset.Id && x.Status == "pending", ct))
             throw new BusinessError(409, "Tài sản đã có đề nghị thanh lý chờ xác nhận.");
         var row = new AssetDisposal { AssetId = asset.Id, UnitId = asset.UnitId, ExpectedAssetVersion = asset.Version,
-            Reason = Text(input.Reason, 5, 2000, "Lý do thanh lý"), RequestedBy = actor.UserId };
+            Reason = Text(input.Reason, 5, 2000, "Lý do thanh lý"), RequestedBy = actor.UserId,
+            InspectionResult = Text(input.InspectionResult ?? "", 5, 2000, "Kết quả kiểm tra"),
+            InspectedStatus = asset.Status, InspectedAt = DateTimeOffset.UtcNow };
         db.AssetDisposals.Add(row);
-        Audit(actor, "AssetDisposal", row.Id, "create", new { row.AssetId, row.UnitId, row.Reason });
+        Audit(actor, "AssetDisposal", row.Id, "create", new { row.AssetId, row.UnitId, row.Reason, row.InspectionResult, row.InspectedStatus, row.InspectedAt });
         return await Finish(tx, row, ct);
     }
 
@@ -68,6 +71,7 @@ public sealed class DisposalOperations(UniAssetsDbContext db, IReadCache cache) 
         if (input.Proceeds < 0 || input.Proceeds > 9999999999999999.99m || decimal.Round(input.Proceeds, 2) != input.Proceeds)
             throw new BusinessError(400, "Giá trị thu hồi không hợp lệ.");
         row.DecisionNumber = Text(input.DecisionNumber, 2, 100, "Số quyết định");
+        row.ContractNumber = string.IsNullOrWhiteSpace(input.ContractNumber) ? null : Text(input.ContractNumber, 1, 100, "Số hợp đồng");
         row.Proceeds = input.Proceeds;
         row.Status = "completed";
         row.ProcessedBy = actor.UserId;
@@ -77,7 +81,7 @@ public sealed class DisposalOperations(UniAssetsDbContext db, IReadCache cache) 
         asset.RoomId = null;
         Touch(asset); Touch(row);
         Audit(actor, "Asset", asset.Id, "liquidate", new { row.Id, previous, row.DecisionNumber, row.Proceeds, row.Reason });
-        Audit(actor, "AssetDisposal", row.Id, "complete", new { row.AssetId, row.DecisionNumber, row.Proceeds });
+        Audit(actor, "AssetDisposal", row.Id, "complete", new { row.AssetId, row.DecisionNumber, row.ContractNumber, row.Proceeds });
         return await Finish(tx, row, ct);
     }
 

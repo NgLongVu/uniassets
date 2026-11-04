@@ -10,7 +10,7 @@ namespace UniAssets.Infrastructure.Operations;
 
 public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) : OperationModule(db, cache), ITransferOperations
 {
-    public Task<PageResult<TransferRow>> Transfers(CurrentAccess a, int page, int size, Guid? assetId, CancellationToken ct)
+    public Task<PageResult<TransferRow>> Transfers(CurrentAccess a, int page, int size, Guid? assetId, CancellationToken ct, bool incoming = false)
     {
         var scope = Scope(a, "transfers.read");
         var unit = a.RecordScope("transfers.read", "unit");
@@ -18,10 +18,22 @@ public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) 
         var query = db.Transfers.AsNoTracking().Where(x => (scope.AllUnits || scope.UnitIds.Contains(x.FromUnitId) || scope.UnitIds.Contains(x.ToUnitId)) && (unit.AllUnits || unit.UnitIds.Contains(x.FromUnitId) || unit.UnitIds.Contains(x.ToUnitId) || x.CreatorId == a.UserId && (owner.AllUnits || owner.UnitIds.Contains(x.FromUnitId) || owner.UnitIds.Contains(x.ToUnitId))));
         if (assetId is { } filter)
             query = query.Where(x => x.AssetId == filter);
-        return Page(query.OrderByDescending(x => x.CreatedAt).Select(x => new TransferRow(x.Id, x.Version, x.CreatedAt, x.UpdatedAt, x.AssetId, x.FromUnitId, x.FromRoomId, x.ToUnitId, x.ToRoomId, x.Receiver, x.Reason, x.Status, x.CreatorId, x.ProcessedBy, x.ProcessedAt, db.Assets.Where(asset => asset.Id == x.AssetId).Select(asset => asset.Code + " · " + asset.Name).FirstOrDefault(), db.Units.Where(unit => unit.Id == x.FromUnitId).Select(unit => unit.Name).FirstOrDefault(), db.Rooms.Where(room => room.Id == x.FromRoomId).Select(room => room.Code + " · " + room.Name).FirstOrDefault(), db.Units.Where(unit => unit.Id == x.ToUnitId).Select(unit => unit.Name).FirstOrDefault(), db.Rooms.Where(room => room.Id == x.ToRoomId).Select(room => room.Code + " · " + room.Name).FirstOrDefault())), page, size, ct);
+        if (incoming)
+        {
+            var recipient = Scope(a, "transfers.confirm");
+            var recipientUnit = a.RecordScope("transfers.confirm", "unit");
+            var recipientOwner = a.RecordScope("transfers.confirm", "owner");
+            query = query.Where(x => x.Status == "pending"
+                && (recipient.AllUnits || recipient.UnitIds.Contains(x.ToUnitId))
+                && (recipientUnit.AllUnits || recipientUnit.UnitIds.Contains(x.ToUnitId)
+                    || x.CreatorId == a.UserId && (recipientOwner.AllUnits || recipientOwner.UnitIds.Contains(x.ToUnitId))));
+        }
+        return Page(query.OrderByDescending(x => x.CreatedAt).Select(x => new TransferRow(x.Id, x.Version, x.CreatedAt, x.UpdatedAt, x.AssetId, x.FromUnitId, x.FromRoomId, x.ToUnitId, x.ToRoomId, x.Receiver, x.Reason, x.Status, x.CreatorId, x.ProcessedBy, x.ProcessedAt, db.Assets.Where(asset => asset.Id == x.AssetId).Select(asset => asset.Code + " · " + asset.Name).FirstOrDefault(), db.Units.Where(unit => unit.Id == x.FromUnitId).Select(unit => unit.Name).FirstOrDefault(), db.Rooms.Where(room => room.Id == x.FromRoomId).Select(room => room.Code + " · " + room.Name).FirstOrDefault(), db.Units.Where(unit => unit.Id == x.ToUnitId).Select(unit => unit.Name).FirstOrDefault(), db.Rooms.Where(room => room.Id == x.ToRoomId).Select(room => room.Code + " · " + room.Name).FirstOrDefault(), db.Users.Where(u => u.Id == x.CreatorId).Select(u => u.FullName).FirstOrDefault(), db.Users.Where(u => u.Id == x.ProcessedBy).Select(u => u.FullName).FirstOrDefault())), page, size, ct);
     }
 
     private async Task<Transfer> TransferExists(Guid id, CancellationToken ct) => await db.Transfers.SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new BusinessError(404, "Không tìm thấy phiếu bàn giao.");
+    private static bool CanMove(Asset asset, Room? target) => asset.Status == "good"
+        || asset.Status == "retired" && target?.Kind == "warehouse";
     public async Task<Transfer> SaveTransfer(CurrentAccess a, Guid? id, TransferInput input, CancellationToken ct)
     {
         await using var tx = await Begin(ct, () => TransferLocks(id, input.AssetId, input.ToRoomId, ct));
@@ -55,12 +67,11 @@ public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) 
             throw new BusinessError(409, "Tài sản đang có hồ sơ thanh lý chờ xác nhận.");
         if (asset.Kind is not ("equipment" or "furniture") && input.ToRoomId is not null) throw new BusinessError(400, "Loại tài sản này không bố trí vào phòng.");
         Permit(a, permission, asset.UnitId);
-        if (asset.Status != "good" || await db.RepairTickets.AnyAsync(x => x.AssetId == asset.Id && x.Status != "done" && x.Status != "rejected", ct))
-            throw new BusinessError(409, "Chỉ bàn giao tài sản hoạt động tốt, không có sửa chữa đang mở.");
         await UnitExists(input.ToUnitId, ct);
         // A sender may propose a destination outside its scope; only the recipient can confirm it.
-        if (input.ToRoomId is { } roomId)
-            await RoomExists(roomId, ct);
+        var target = input.ToRoomId is { } roomId ? await RoomExists(roomId, ct) : null;
+        if (!CanMove(asset, target) || await db.RepairTickets.AnyAsync(x => x.AssetId == asset.Id && x.Status != "done" && x.Status != "rejected", ct))
+            throw new BusinessError(409, "Tài sản phải hoạt động tốt hoặc đã ngừng sử dụng và chuyển vào kho, đồng thời không còn phiếu sửa chữa mở.");
         if (asset.UnitId == input.ToUnitId && asset.RoomId == input.ToRoomId)
             throw new BusinessError(400, "Vị trí nhận trùng vị trí hiện tại.");
         var transfer = id is null ? new Transfer
@@ -106,15 +117,13 @@ public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) 
         if (confirm)
         {
             var asset = await AssetExists(transfer.AssetId, ct);
-            if (asset.UnitId != transfer.FromUnitId || asset.RoomId != transfer.FromRoomId || asset.Status != "good" || await db.RepairTickets.AnyAsync(x => x.AssetId == asset.Id && x.Status != "done" && x.Status != "rejected", ct))
+            var target = transfer.ToRoomId is { } roomId ? await RoomExists(roomId, ct) : null;
+            if (asset.UnitId != transfer.FromUnitId || asset.RoomId != transfer.FromRoomId || !CanMove(asset, target) || await db.RepairTickets.AnyAsync(x => x.AssetId == asset.Id && x.Status != "done" && x.Status != "rejected", ct))
                 throw new BusinessError(409, "Tài sản đã đổi vị trí/tình trạng hoặc còn sửa chữa đang mở.");
-            if (transfer.ToRoomId is { } roomId)
-                await RoomExists(roomId, ct);
-            if (transfer.ToRoomId is { } targetRoom)
+            if (target is not null)
             {
-                var target = await RoomExists(targetRoom, ct);
                 if (asset.Kind is not ("equipment" or "furniture")) throw new BusinessError(400, "Loại tài sản này không bố trí vào phòng.");
-                if (asset.RoomId != targetRoom && await db.Assets.CountAsync(x => x.RoomId == targetRoom, ct) >= target.Capacity) throw new BusinessError(409, "Phòng đã đủ sức chứa tài sản.");
+                if (asset.RoomId != target.Id && await db.Assets.CountAsync(x => x.RoomId == target.Id, ct) >= target.Capacity) throw new BusinessError(409, "Phòng đã đủ sức chứa tài sản.");
             }
             asset.UnitId = transfer.ToUnitId;
             asset.RoomId = transfer.ToRoomId;

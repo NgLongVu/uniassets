@@ -9,7 +9,8 @@ public sealed record UnitInput([Required, StringLength(80, MinimumLength = 1)] s
 public sealed record RoomInput([Required, MaxLength(80)] string Code, [Required, StringLength(200, MinimumLength = 2)] string Name, [Required] string UnitId, Guid Version, Guid? BuildingId = null, Guid? ResponsibleStaffId = null, string Kind = "classroom", int Capacity = 150);
 public sealed record AssetInput([Required, MaxLength(80)] string Code, [Required, StringLength(200, MinimumLength = 2)] string Name,
     [Required, MaxLength(100)] string Category, [Required] string UnitId, Guid? RoomId, [Range(typeof(decimal), "0", "9999999999999999.99")] decimal Price,
-    DateOnly? Bought, DateOnly? Warranty, [MaxLength(2000)] string Note, Guid Version, string Kind = "equipment");
+    DateOnly? Bought, DateOnly? Warranty, [MaxLength(2000)] string Note, Guid Version, string Kind = "equipment",
+    DateOnly? ReceivedOn = null, [MaxLength(150)] string? SerialNumber = null, [MaxLength(200)] string? ReceiptReference = null);
 public sealed record IntakeInput(Guid RequestId, [Required] AssetInput Asset, [Required] string Status,
     [Required, StringLength(2000, MinimumLength = 5)] string ReviewNote, bool ConfirmedIndividual);
 public sealed record IntakeResult(Guid AssetId, string Code, bool AlreadyCreated);
@@ -35,15 +36,18 @@ public sealed record ReportSummary(int Assets, decimal AssetValue, int Broken, i
 // Read models include only names needed to identify an already-authorized operation.
 public sealed record TicketRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
     string UnitId, Guid? AssetId, Guid? RoomId, string Description, string CreatorId, string? TechnicianId,
-    string Status, decimal Cost, string Result, string? AssetName, string? RoomName, string? UnitName, string? TechnicianName, string? AssetStatus = null, Guid? AssetVersion = null);
+    string Status, decimal Cost, string Result, string? AssetName, string? RoomName, string? UnitName, string? TechnicianName, string? AssetStatus = null, Guid? AssetVersion = null,
+    bool RequiresHandover = false, DateTimeOffset? SentAt = null, DateTimeOffset? ReturnedAt = null);
 public sealed record TransferRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
     Guid AssetId, string FromUnitId, Guid? FromRoomId, string ToUnitId, Guid? ToRoomId, string Receiver,
     string Reason, string Status, string CreatorId, string? ProcessedBy, DateTimeOffset? ProcessedAt,
-    string? AssetName, string? FromUnitName, string? FromRoomName, string? ToUnitName, string? ToRoomName);
+    string? AssetName, string? FromUnitName, string? FromRoomName, string? ToUnitName, string? ToRoomName,
+    string? CreatorName = null, string? ProcessedByName = null);
 
 public sealed record LookupOption(string Id, string Label, string UnitId, Guid? RoomId = null, string? Status = null, Guid? Version = null);
 public sealed record AssetRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string Code, string Name,
-    string Category, string UnitId, Guid? RoomId, string Status, decimal Price, DateOnly? Bought, DateOnly? Warranty, string Note, string? RoomName, string Kind = "equipment");
+    string Category, string UnitId, Guid? RoomId, string Status, decimal Price, DateOnly? Bought, DateOnly? Warranty, string Note, string? RoomName, string Kind = "equipment",
+    DateOnly? ReceivedOn = null, string? SerialNumber = null, string? ReceiptReference = null);
 public sealed record InventoryRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string[] UnitIds, string Name,
     Guid RoomId, string UnitId, string Status, string CreatorId, string? FinalizedBy, DateTimeOffset? FinalizedAt, string? RoomName);
 

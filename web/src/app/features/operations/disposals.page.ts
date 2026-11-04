@@ -18,6 +18,10 @@ interface Disposal {
   reason: string;
   status: string;
   decisionNumber: string;
+  contractNumber: string | null;
+  inspectionResult: string | null;
+  inspectedStatus: string | null;
+  inspectedAt: string | null;
   proceeds: number;
   requestedByName: string;
   processedByName: string | null;
@@ -38,12 +42,14 @@ export class DisposalsPage extends OperationPage implements OnInit {
   readonly chosen = signal<LookupOption | null>(null);
   readonly form = new FormGroup({
     assetId: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    inspectionResult: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.minLength(5), Validators.maxLength(2000)] }),
     reason: new FormControl('', {
       nonNullable: true,
       validators: [Validators.required, Validators.minLength(5), Validators.maxLength(2000)],
     }),
   });
   readonly completion = new FormGroup({
+    contractNumber: new FormControl('', { nonNullable: true, validators: Validators.maxLength(100) }),
     decisionNumber: new FormControl('', {
       nonNullable: true,
       validators: [Validators.required, Validators.minLength(2), Validators.maxLength(100)],
@@ -77,7 +83,7 @@ export class DisposalsPage extends OperationPage implements OnInit {
     this.creating.set(true);
   }
   openCompletion(row: Disposal) {
-    this.completion.reset({ decisionNumber: '', proceeds: 0 });
+    this.completion.reset({ decisionNumber: '', contractNumber: '', proceeds: 0 });
     this.selected.set(row);
   }
   async create() {

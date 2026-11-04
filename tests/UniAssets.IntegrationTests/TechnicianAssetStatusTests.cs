@@ -10,10 +10,10 @@ namespace UniAssets.IntegrationTests;
 public sealed partial class AuthenticationTests
 {
     [Theory]
-    [InlineData("good", "done")]
+    [InlineData("good", "waiting")]
     [InlineData("broken", "received")]
     [InlineData("repair", "progress")]
-    [InlineData("retired", "done")]
+    [InlineData("retired", "waiting")]
     public async Task AssignedTechnicianCanSetFourAssetStatesWithoutGlobalAssetPermission(string state, string ticketState)
     {
         using var admin = await LoginAs(); var own = await SetupAssets(admin);
@@ -21,6 +21,7 @@ public sealed partial class AuthenticationTests
         using var technician = await LoginUser(user);
         var ticket = await Created<RepairTicket>(admin, "tickets", new TicketInput(own.Asset.Id, null, "Thiết bị cần kiểm tra tình trạng", Guid.Empty));
         ticket = await Posted<RepairTicket>(admin, $"tickets/{ticket.Id}/assign", new AssignmentInput(user.UserId, ticket.Version));
+        ticket = await RecordRepairDocument(admin, ticket, "dispatch");
         var row = (await technician.GetFromJsonAsync<PageResult<TicketRow>>($"/api/v1/tickets?assetId={own.Asset.Id}"))!.Items.Single();
         Assert.NotNull(row.AssetVersion);
         var saved = await Posted<RepairTicket>(technician, $"tickets/{ticket.Id}/asset-status", new RepairAssetStatusInput(state, "Đã kiểm tra và xác định hiện trạng", ticket.Version, row.AssetVersion.Value));
@@ -28,8 +29,11 @@ public sealed partial class AuthenticationTests
         var asset = (await admin.GetFromJsonAsync<PageResult<Asset>>($"/api/v1/assets?search={own.Asset.Code}"))!.Items.Single();
         Assert.Equal(state, asset.Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await technician.PostAsJsonAsync($"/api/v1/assets/{asset.Id}/status", new StatusInput("good", "Không cấp quyền toàn bộ tài sản", asset.Version))).StatusCode);
-        if (saved.Status == "done")
+        if (saved.Status == "waiting")
+        {
+            saved = await RecordRepairDocument(admin, saved, "return");
             Assert.Equal(HttpStatusCode.Conflict, (await technician.PostAsJsonAsync($"/api/v1/tickets/{ticket.Id}/asset-status", new RepairAssetStatusInput("repair", "Không được mở lại việc đã kết thúc", saved.Version, asset.Version))).StatusCode);
+        }
     }
 
     [Fact]
@@ -41,6 +45,7 @@ public sealed partial class AuthenticationTests
         using var stranger = await LoginUser(await fixture.CreateUserAsync("technician", own.Unit.Id, ScopeType.Self));
         var ticket = await Created<RepairTicket>(admin, "tickets", new TicketInput(own.Asset.Id, null, "Thiết bị có lỗi cần kiểm tra", Guid.Empty));
         ticket = await Posted<RepairTicket>(admin, $"tickets/{ticket.Id}/assign", new AssignmentInput(assigned.UserId, ticket.Version));
+        ticket = await RecordRepairDocument(admin, ticket, "dispatch");
         var row = (await technician.GetFromJsonAsync<PageResult<TicketRow>>($"/api/v1/tickets?assetId={own.Asset.Id}"))!.Items.Single();
         var valid = new RepairAssetStatusInput("good", "Kiểm tra xong thiết bị hoạt động tốt", ticket.Version, row.AssetVersion!.Value);
         var url = $"/api/v1/tickets/{ticket.Id}/asset-status";

@@ -388,6 +388,9 @@ async function main() {
         }),
       );
       if (wanted === "received") return t;
+      if (t.requiresHandover) {
+        t = await step("ticket-dispatch-" + label, () => handover(t, "dispatch"));
+      }
       t = await step("ticket-progress-" + label, () =>
         tech.api("POST", "tickets/" + t.id + "/progress", {
           status: "progress",
@@ -407,13 +410,21 @@ async function main() {
       );
       if (wanted === "waiting") return t;
       return step("ticket-done-" + label, () =>
-        post("tickets/" + t.id + "/progress", {
+        t.requiresHandover ? handover(t, "return") : post("tickets/" + t.id + "/progress", {
           status: "done",
           result: "Đã nghiệm thu thiết bị hoạt động bình thường.",
           cost: 850000,
           version: t.version,
         }),
       );
+    }
+    async function handover(ticket, stage) {
+      const response = await admin.client.post(`/api/v1/tickets/${ticket.id}/handover/${stage}`, {
+        headers: admin.headers,
+        multipart: require('../web/tests/repair-document.cjs')(ticket.version),
+      });
+      if (!response.ok()) throw new Error(`Biên bản kiểm thử ${stage}: HTTP ${response.status()} ${await response.text()}`);
+      return response.json();
     }
     for (let i = 0; i < 6; i++)
       await ticket(
@@ -425,7 +436,7 @@ async function main() {
       );
     for (let i = 0; i < 6; i++)
       await ticket("PHONG-" + (i + 1), null, rooms[4], ticketStates[i]);
-    await ticket("NHIEU-PHIEU-1", assets[6].id, rooms[1], "progress");
+    await ticket("NHIEU-PHIEU-1", assets[6].id, rooms[1], "done");
     await ticket("NHIEU-PHIEU-2", assets[6].id, rooms[1], "new");
     async function assetStatus(i, status) {
       await step("status-" + i, async () => {

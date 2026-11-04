@@ -111,6 +111,9 @@ public abstract partial class OperationModule(UniAssetsDbContext context, IReadC
         asset.Category = Text(input.Category, 1, 100, "Loại tài sản");
         asset.Price = input.Price;
         asset.Bought = input.Bought;
+        asset.ReceivedOn = input.ReceivedOn ?? asset.ReceivedOn;
+        if (input.SerialNumber is not null) asset.SerialNumber = Text(input.SerialNumber, 0, 150, "Số sê-ri");
+        if (input.ReceiptReference is not null) asset.ReceiptReference = Text(input.ReceiptReference, 0, 200, "Chứng từ tiếp nhận");
         asset.Warranty = input.Warranty;
         asset.Note = Text(input.Note, 0, 2000, "Ghi chú");
         Touch(asset);

@@ -218,6 +218,12 @@
         <div>
           <dt>Ngày mua</dt>
           <dd>{{ (selected()!.bought | date: 'dd/MM/yyyy') || 'Chưa ghi nhận' }}</dd>
+          <dt>Ngày tiếp nhận</dt>
+          <dd>{{ (selected()!.receivedOn | date: 'dd/MM/yyyy') || 'Chưa ghi nhận' }}</dd>
+          <dt>Số sê-ri</dt>
+          <dd>{{ selected()!.serialNumber || 'Chưa ghi nhận' }}</dd>
+          <dt>Chứng từ tiếp nhận</dt>
+          <dd>{{ selected()!.receiptReference || 'Chưa ghi nhận' }}</dd>
         </div>
         <div>
           <dt>Hết bảo hành</dt>
@@ -286,6 +292,9 @@
               aria-label="Hết bảo hành"
               formControlName="warranty"
               type="date" /></label
+          ><label>Ngày tiếp nhận<input formControlName="receivedOn" type="date" /></label
+          ><label>Số sê-ri<input formControlName="serialNumber" maxlength="150" /></label
+          ><label>Số chứng từ tiếp nhận<input formControlName="receiptReference" maxlength="200" /></label
           ><label>Ghi chú<textarea formControlName="note" maxlength="2000"></textarea></label
           ><button [disabled]="busy() || form.invalid || !form.dirty">Lưu tài sản</button>
         </form>
@@ -354,11 +363,22 @@
         }
       }
       @if (tab() === 'tickets') {
+        <p>{{ tickets().length }} phiếu sửa chữa trong phạm vi được xem.</p>
         @for (row of tickets(); track row.id) {
           <section class="form-section">
-            <app-status-badge [status]="row.status" />
+            @if (row.returnedAt) { <strong>Đã trả thiết bị</strong> }
+            @else if (row.requiresHandover && row.status === 'waiting') { <strong>Chờ trả thiết bị</strong> }
+            @else { <app-status-badge [status]="row.status" /> }
+            <p>{{ row.createdAt | date: 'dd/MM/yyyy HH:mm' }} · {{ row.technicianName || 'Chưa phân công' }}</p>
             <p>{{ row.description }}</p>
             <p>{{ row.result || 'Chưa ghi nhận kết quả' }}</p>
+            @if (row.sentAt) {
+              <button type="button" [disabled]="loading()" (click)="downloadRepairDocument(row, 'dispatch')">PDF giao đi sửa</button>
+            }
+            @if (row.returnedAt) {
+              <p>Ngày nhận lại {{ row.returnedAt | date: 'dd/MM/yyyy HH:mm' }}</p>
+              <button type="button" [disabled]="loading()" (click)="downloadRepairDocument(row, 'return')">PDF trả thiết bị</button>
+            }
             <p>
               {{ row.cost | currency: 'VND' : 'symbol' : '1.0-2' }} ·
               {{ row.status === 'done' ? 'Đã xác nhận' : 'Đang ghi nhận' }}

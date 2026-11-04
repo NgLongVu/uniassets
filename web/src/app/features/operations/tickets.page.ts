@@ -179,15 +179,31 @@ export class TicketsPage extends OperationPage implements OnInit {
       this.can('repairs.update', row.unitId) &&
       (row.technicianId === this.auth.actor()?.userId || this.can('repairs.assign', row.unitId))
     ) {
-      if (row.status === 'received') states.push('progress');
+      if (row.status === 'received' && (!row.requiresHandover || row.sentAt)) states.push('progress');
       if (row.status === 'progress') states.push('waiting');
       if (row.status === 'waiting') states.push('progress');
     }
     if (this.can('repairs.confirm', row.unitId)) {
-      if (row.status === 'waiting') states.push('done');
-      if (['new', 'received'].includes(row.status)) states.push('rejected');
+      if (row.status === 'waiting' && !row.requiresHandover) states.push('done');
+      if (['new', 'received'].includes(row.status) && !row.sentAt) states.push('rejected');
     }
     return states;
+  }
+  async uploadHandover(stage: 'dispatch' | 'return', file: File | undefined) {
+    const row = this.selected();
+    if (!row || !file) return;
+    if (!(await this.panels.mayLeave(this.form.dirty || this.progress.dirty || this.technician.dirty || this.assetStateDirty(),
+      'Lưu biên bản sẽ đóng phiếu và bỏ các thay đổi chưa lưu. Tiếp tục?'))) return;
+    const input = new FormData();
+    input.append('file', file);
+    input.append('version', row.version);
+    await this.perform(async () => {
+      await this.api.post('tickets/' + row.id + '/handover/' + stage, input);
+      this.editing.set(false);
+    }, stage === 'dispatch' ? 'Đã ghi nhận giao thiết bị đi sửa.' : 'Đã xác nhận trả thiết bị.');
+  }
+  async downloadHandover(row: Ticket, stage: 'dispatch' | 'return') {
+    await this.perform(() => this.api.download('tickets/' + row.id + '/handover/' + stage, `${row.id}-${stage}.pdf`), 'Đã tải biên bản.');
   }
   async saveProgress() {
     const row = this.selected();

@@ -24,6 +24,7 @@ public sealed class UniAssetsDbContext(DbContextOptions<UniAssetsDbContext> opti
     public DbSet<Asset> Assets => Set<Asset>();
     public DbSet<Transfer> Transfers => Set<Transfer>();
     public DbSet<RepairTicket> RepairTickets => Set<RepairTicket>();
+    public DbSet<RepairDocument> RepairDocuments => Set<RepairDocument>();
     public DbSet<Inventory> Inventories => Set<Inventory>();
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
     public DbSet<InventoryAttachment> InventoryAttachments => Set<InventoryAttachment>();

@@ -49,7 +49,10 @@
               }
             </td>
             <td>{{ row.technicianName || 'Chưa phân công' }}</td>
-            <td><app-status-badge [status]="row.status" />
+            <td>
+              @if (row.returnedAt) { <strong>Đã trả thiết bị</strong> }
+              @else if (row.requiresHandover && row.status === 'waiting') { <strong>Chờ trả thiết bị</strong> }
+              @else { <app-status-badge [status]="row.status" /> }
               @if (row.assetStatus) { <small>Thiết bị: {{ statusLabel(row.assetStatus) }}</small> }
             </td>
             <td class="numeric">
@@ -176,6 +179,29 @@
           ><button [disabled]="busy() || technician.invalid || !technician.dirty">Phân công</button>
         </form>
       }
+      @if (selected()!.requiresHandover) {
+        <section class="panel" aria-label="Biên bản giao nhận sửa chữa">
+          <h3>Biên bản giao nhận sửa chữa</h3>
+          @if (selected()!.sentAt) {
+            <button type="button" [disabled]="busy()" (click)="downloadHandover(selected()!, 'dispatch')">Tải biên bản giao đi sửa</button>
+          } @else if (selected()!.status === 'received' && can('repairs.assign', selected()!.unitId)) {
+            <label>Biên bản giao đi sửa đã ký (PDF)<input #dispatchPdf type="file" accept="application/pdf,.pdf" /></label>
+            <button type="button" [disabled]="busy()" (click)="uploadHandover('dispatch', dispatchPdf.files?.[0])">Xác nhận giao đi sửa</button>
+          } @else {
+            <p>Chờ biên bản giao đi sửa đã ký.</p>
+          }
+          @if (selected()!.returnedAt) {
+            <p>Đã trả thiết bị.</p>
+            <button type="button" [disabled]="busy()" (click)="downloadHandover(selected()!, 'return')">Tải biên bản trả thiết bị</button>
+          } @else if (selected()!.status === 'waiting') {
+            <p>Đã ghi kết quả sửa chữa, đang chờ nhận lại thiết bị.</p>
+            @if (can('repairs.confirm', selected()!.unitId)) {
+              <label>Biên bản trả thiết bị đã ký (PDF)<input #returnPdf type="file" accept="application/pdf,.pdf" /></label>
+              <button type="button" [disabled]="busy()" (click)="uploadHandover('return', returnPdf.files?.[0])">Xác nhận đã nhận lại thiết bị</button>
+            }
+          }
+        </section>
+      }
       <app-repair-asset-state [ticket]="selected()!" [busy]="busy()" [otherDirty]="form.dirty || progress.dirty || technician.dirty" (busyChanged)="busy.set($event)" (dirtyChanged)="assetStateDirty.set($event)" (saved)="editing.set(false); load()" />
       @if (transitions().length) {
         <h3>Tiến độ phiếu sửa chữa</h3>
@@ -183,7 +209,7 @@
           <label
             >Chuyển sang<select aria-label="Chuyển sang" formControlName="status">
               @for (state of transitions(); track state) {
-                <option [value]="state">{{ statusLabel(state) }}</option>
+                <option [value]="state">{{ state === 'waiting' && selected()!.requiresHandover ? 'Sửa xong · Chờ trả' : statusLabel(state) }}</option>
               }
             </select></label
           ><label
