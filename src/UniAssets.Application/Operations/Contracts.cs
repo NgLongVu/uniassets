@@ -44,6 +44,8 @@ public sealed record TransferRow(Guid Id, Guid Version, DateTimeOffset CreatedAt
     string? AssetName, string? FromUnitName, string? FromRoomName, string? ToUnitName, string? ToRoomName,
     string? CreatorName = null, string? ProcessedByName = null);
 
+// Đơn vị nhận gợi ý trên phiếu bàn giao: chỉ mã, tên và cấp cha để hiển thị đường dẫn.
+public sealed record UnitOption(string Id, string Name, string Type, string? ParentId);
 public sealed record LookupOption(string Id, string Label, string UnitId, Guid? RoomId = null, string? Status = null, Guid? Version = null);
 public sealed record AssetRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string Code, string Name,
     string Category, string UnitId, Guid? RoomId, string Status, decimal Price, DateOnly? Bought, DateOnly? Warranty, string Note, string? RoomName, string Kind = "equipment",

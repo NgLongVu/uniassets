@@ -35,10 +35,22 @@ public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) 
     // Bên giao được đề xuất phòng của đơn vị nhận (kể cả ngoài phạm vi xem phòng của mình);
     // chưa nhập đơn vị nhận thì tìm trong mọi phòng để giao diện tự điền đơn vị theo phòng.
     // Chỉ trả mã/tên phòng để chọn, vị trí chỉ đổi khi bên nhận xác nhận.
-    public async Task<PageResult<LookupOption>> DestinationRooms(CurrentAccess a, string? unitId, string? search, Guid? id, int page, int size, CancellationToken ct, string? roomKind = null)
+    // Bên giao được chọn đơn vị nhận ngoài phạm vi của mình, nên gợi ý toàn bộ danh mục đơn vị (chỉ mã, tên, cấp cha).
+    public async Task<UnitOption[]> DestinationUnits(CurrentAccess a, CancellationToken ct)
+    {
+        RequireTransferRole(a);
+        return await db.Units.AsNoTracking().OrderBy(x => x.Id).Select(x => new UnitOption(x.Id, x.Name, x.Type, x.ParentId)).ToArrayAsync(ct);
+    }
+
+    private static void RequireTransferRole(CurrentAccess a)
     {
         if (!new[] { "transfers.create", "transfers.update", "transfers.confirm" }.Select(p => Scope(a, p)).Any(x => x.AllUnits || x.UnitIds.Length > 0))
             throw new BusinessError(403, "Không có quyền lập phiếu bàn giao.");
+    }
+
+    public async Task<PageResult<LookupOption>> DestinationRooms(CurrentAccess a, string? unitId, string? search, Guid? id, int page, int size, CancellationToken ct, string? roomKind = null)
+    {
+        RequireTransferRole(a);
         var query = db.Rooms.AsNoTracking();
         if (id is { } key)
             query = query.Where(x => x.Id == key);

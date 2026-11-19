@@ -174,14 +174,14 @@
           maxlength="80"
           (change)="form.controls.toRoomId.setValue('')"
         /><datalist id="transfer-units">
-          @for (unit of units(); track unit.id) {
-            <option [value]="unit.id">{{ unit.name }}</option>
+          @for (unit of destinationOptions(); track unit.id) {
+            <option [value]="unit.id">{{ unit.label }}</option>
           }
         </datalist>
         @if (destinationUnit()) {
-          <small class="muted">Đơn vị nhận: {{ unitName(destinationUnit()) }}</small>
+          <small class="muted">Đơn vị nhận: {{ destinationName(destinationUnit()) }}</small>
         } @else {
-          <small class="muted">Nhập mã đơn vị hoặc chọn phòng nhận để tự điền.</small>
+          <small class="muted">Gõ mã hoặc tên đơn vị để chọn trong danh sách gợi ý, hoặc chọn phòng nhận để tự điền.</small>
         }</label
       ><app-lookup-select
         kind="transfer-rooms"

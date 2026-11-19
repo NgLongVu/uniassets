@@ -3,14 +3,15 @@ import { LookupOption } from '../../shared/lookup.api';
 import { FieldFeedback } from '../../shared/field-feedback';
 import { SidePanel } from '../../shared/side-panel';
 import { StatusBadge } from '../../shared/status-badge';
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
+import { unitPath } from './unit-options';
 import { DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { OperationState } from '../../shared/operation-state';
 import { Page } from '../users/users.api';
-import { emptyVersion, OperationPage, Transfer } from './operations.api';
+import { emptyVersion, OperationPage, OrgUnit, Transfer } from './operations.api';
 
 @Component({
   selector: 'app-transfers-page',
@@ -52,6 +53,18 @@ export class TransfersPage extends OperationPage implements OnInit {
     this.form.controls.toUnitId.valueChanges.pipe(map((value) => value.trim())),
     { initialValue: '' },
   );
+  // Gợi ý toàn bộ đơn vị của trường cho ô Mã đơn vị nhận (bên giao có thể giao ra ngoài phạm vi của mình).
+  readonly destinationUnits = signal<OrgUnit[]>([]);
+  readonly destinationOptions = computed(() => {
+    const all = this.destinationUnits();
+    return all
+      .filter((unit) => unit.type !== 'school')
+      .map((unit) => ({ id: unit.id, label: unitPath(all, unit.id) }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'vi'));
+  });
+  destinationName(id: string) {
+    return this.destinationOptions().find((unit) => unit.id === id)?.label ?? this.unitName(id);
+  }
   readonly correction = signal(false);
   readonly correctionReason = new FormControl('', {
     nonNullable: true,
@@ -63,6 +76,10 @@ export class TransfersPage extends OperationPage implements OnInit {
   async load() {
     await this.fetch(async () => {
       await this.references();
+      if (['transfers.create', 'transfers.update', 'transfers.confirm'].some((p) => this.auth.has(p))) {
+        const options = await this.api.get<{ id: string; name: string; type: string; parentId: string | null }[]>('lookups/transfer-units');
+        this.destinationUnits.set(options.map((unit) => ({ ...unit, version: '' })));
+      }
       if (this.auth.has('transfers.confirm')) {
         const incoming = await this.api.get<Page<Transfer>>('transfers', { incoming: 'true', pageSize: 1 });
         this.incomingCount.set(incoming.total);

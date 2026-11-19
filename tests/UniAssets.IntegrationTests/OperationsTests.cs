@@ -163,6 +163,8 @@ public sealed partial class AuthenticationTests
         // Chưa nhập đơn vị nhận: tìm theo mã phòng trong mọi đơn vị, kèm đơn vị của phòng để giao diện tự điền.
         var byCode = Assert.Single((await client.GetFromJsonAsync<PageResult<LookupOption>>($"/api/v1/lookups/transfer-rooms?search={target.Room.Code}"))!.Items);
         Assert.Equal(target.Unit.Id, byCode.UnitId);
+        // Gợi ý mã đơn vị nhận gồm cả đơn vị ngoài phạm vi của bên giao.
+        Assert.Contains((await client.GetFromJsonAsync<UnitOption[]>("/api/v1/lookups/transfer-units"))!, x => x.Id == target.Unit.Id && x.ParentId == "TRUONG");
         // Đưa vào kho chỉ liệt kê phòng loại kho; phòng thường của đơn vị nhận bị loại khỏi danh sách.
         Assert.Empty((await client.GetFromJsonAsync<PageResult<LookupOption>>($"/api/v1/lookups/transfer-rooms?unitId={target.Unit.Id}&roomKind=warehouse"))!.Items);
         var transfer = await Created<Transfer>(client, "transfers", new TransferInput(asset.Id, target.Unit.Id, target.Room.Id, "Người nhận", "Bàn giao vào phòng đích", Guid.Empty));
@@ -172,6 +174,7 @@ public sealed partial class AuthenticationTests
         Assert.Equal((target.Unit.Id, (Guid?)target.Room.Id), (moved.UnitId, moved.RoomId));
         var lecturer = await fixture.CreateUserAsync("lecturer", unit.Id, ScopeType.Self); using var other = fixture.Client(); var lt = await fixture.LoginAsync(other, lecturer.Email, lecturer.Password); OidcFixture.Bearer(other, lt.GetProperty("access_token").GetString()!);
         Assert.Equal(HttpStatusCode.Forbidden, (await other.GetAsync($"/api/v1/lookups/transfer-rooms?unitId={target.Unit.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.GetAsync("/api/v1/lookups/transfer-units")).StatusCode);
     }
     [Fact]
     public async Task LecturerHasNoTransferPermissions()
