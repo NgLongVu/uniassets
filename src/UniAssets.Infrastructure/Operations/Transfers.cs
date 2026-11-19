@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using UniAssets.Application;
 using UniAssets.Application.Authorization;
 using UniAssets.Application.Operations;
+using UniAssets.Domain.Authorization;
 using UniAssets.Domain.Operations;
 
 namespace UniAssets.Infrastructure.Operations;
@@ -29,6 +30,31 @@ public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) 
                     || x.CreatorId == a.UserId && (recipientOwner.AllUnits || recipientOwner.UnitIds.Contains(x.ToUnitId))));
         }
         return Page(query.OrderByDescending(x => x.CreatedAt).Select(x => new TransferRow(x.Id, x.Version, x.CreatedAt, x.UpdatedAt, x.AssetId, x.FromUnitId, x.FromRoomId, x.ToUnitId, x.ToRoomId, x.Receiver, x.Reason, x.Status, x.CreatorId, x.ProcessedBy, x.ProcessedAt, db.Assets.Where(asset => asset.Id == x.AssetId).Select(asset => asset.Code + " · " + asset.Name).FirstOrDefault(), db.Units.Where(unit => unit.Id == x.FromUnitId).Select(unit => unit.Name).FirstOrDefault(), db.Rooms.Where(room => room.Id == x.FromRoomId).Select(room => room.Code + " · " + room.Name).FirstOrDefault(), db.Units.Where(unit => unit.Id == x.ToUnitId).Select(unit => unit.Name).FirstOrDefault(), db.Rooms.Where(room => room.Id == x.ToRoomId).Select(room => room.Code + " · " + room.Name).FirstOrDefault(), db.Users.Where(u => u.Id == x.CreatorId).Select(u => u.FullName).FirstOrDefault(), db.Users.Where(u => u.Id == x.ProcessedBy).Select(u => u.FullName).FirstOrDefault())), page, size, ct);
+    }
+
+    // Bên giao được đề xuất phòng của đơn vị nhận (kể cả ngoài phạm vi xem phòng của mình);
+    // chỉ trả mã/tên phòng để chọn, vị trí chỉ đổi khi bên nhận xác nhận.
+    public async Task<PageResult<LookupOption>> DestinationRooms(CurrentAccess a, string? unitId, string? search, Guid? id, int page, int size, CancellationToken ct)
+    {
+        if (!new[] { "transfers.create", "transfers.update", "transfers.confirm" }.Select(p => Scope(a, p)).Any(x => x.AllUnits || x.UnitIds.Length > 0))
+            throw new BusinessError(403, "Không có quyền lập phiếu bàn giao.");
+        var query = db.Rooms.AsNoTracking();
+        if (id is { } key)
+            query = query.Where(x => x.Id == key);
+        else
+        {
+            if (string.IsNullOrWhiteSpace(unitId))
+                return new([], 0, Math.Max(page, 1), Math.Clamp(size, 1, 50));
+            var tree = await db.Units.AsNoTracking().Select(x => new UnitNode(x.Id, x.ParentId)).ToArrayAsync(ct);
+            var units = AccessPolicy.Resolve([new("rooms", unitId.Trim(), ScopeType.Subtree, ["rooms"])], tree).SelectMany(x => x.UnitIds).ToArray();
+            query = query.Where(x => units.Contains(x.UnitId));
+        }
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToUpperInvariant();
+            query = query.Where(x => x.Code.Contains(term) || EF.Functions.Collate(x.Name, SearchCollation).ToUpper().Contains(term));
+        }
+        return await Page(query.OrderBy(x => x.Code).ThenBy(x => x.Id).Select(x => new LookupOption(x.Id.ToString().ToLower(), x.Code + " · " + x.Name, x.UnitId, null, null)), page, Math.Clamp(size, 1, 50), ct);
     }
 
     private async Task<Transfer> TransferExists(Guid id, CancellationToken ct) => await db.Transfers.SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new BusinessError(404, "Không tìm thấy phiếu bàn giao.");

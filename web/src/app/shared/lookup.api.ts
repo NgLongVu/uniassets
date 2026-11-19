@@ -10,11 +10,12 @@ export interface LookupOption {
   roomId: string | null;
   status: string | null;
 }
+export type LookupKind = 'assets' | 'rooms' | 'transfer-rooms';
 @Injectable({ providedIn: 'root' })
 export class LookupApi {
   private readonly http = inject(HttpClient);
   private readonly config = inject(RUNTIME_CONFIG);
-  page(kind: 'assets' | 'rooms', params: Record<string, string | number>) {
+  page(kind: LookupKind, params: Record<string, string | number>) {
     return this.http.get<Page<LookupOption>>(this.config.apiBaseUrl + '/lookups/' + kind, {
       params: { pageSize: 20, ...params },
     });

@@ -23,7 +23,7 @@ import {
   switchMap,
   tap,
 } from 'rxjs';
-import { LookupApi, LookupOption } from './lookup.api';
+import { LookupApi, LookupKind, LookupOption } from './lookup.api';
 import { FieldFeedback } from './field-feedback';
 import { errorMessage } from '../features/users/users.api';
 let nextId = 0;
@@ -93,7 +93,7 @@ let nextId = 0;
 export class LookupSelect implements OnInit, OnChanges {
   readonly control = input.required<FormControl<string>>();
   readonly label = input.required<string>();
-  readonly kind = input.required<'assets' | 'rooms'>();
+  readonly kind = input.required<LookupKind>();
   readonly unitId = input('');
   readonly status = input('');
   readonly selectedLabel = input('');

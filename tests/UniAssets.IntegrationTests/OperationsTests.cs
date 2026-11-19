@@ -131,6 +131,25 @@ public sealed partial class AuthenticationTests
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync($"/api/v1/tickets/{ticket.Id}", new TicketInput(null, room.Id, "Đổi nội dung người khác", ticket.Version))).StatusCode);
     }
     [Fact]
+    public async Task SenderCanPickRoomOfDestinationUnitOutsideOwnRoomScope()
+    {
+        using var admin = await LoginAs(); var (unit, _, asset) = await SetupAssets(admin); var target = await SetupAssets(admin);
+        var sender = await fixture.CreateUserAsync("department", unit.Id, ScopeType.Self); using var client = fixture.Client(); var tokens = await fixture.LoginAsync(client, sender.Email, sender.Password); OidcFixture.Bearer(client, tokens.GetProperty("access_token").GetString()!);
+        Assert.Equal(0, (await client.GetFromJsonAsync<PageResult<LookupOption>>($"/api/v1/lookups/rooms?unitId={target.Unit.Id}"))!.Total);
+        var rooms = (await client.GetFromJsonAsync<PageResult<LookupOption>>($"/api/v1/lookups/transfer-rooms?unitId={target.Unit.Id}"))!;
+        var room = Assert.Single(rooms.Items);
+        Assert.Equal(target.Room.Id.ToString(), room.Id, ignoreCase: true);
+        Assert.Equal(target.Unit.Id, room.UnitId);
+        Assert.Empty((await client.GetFromJsonAsync<PageResult<LookupOption>>("/api/v1/lookups/transfer-rooms"))!.Items);
+        var transfer = await Created<Transfer>(client, "transfers", new TransferInput(asset.Id, target.Unit.Id, target.Room.Id, "Người nhận", "Bàn giao vào phòng đích", Guid.Empty));
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"/api/v1/transfers/{transfer.Id}/confirm", new VersionInput(transfer.Version))).StatusCode);
+        await Posted<Transfer>(admin, $"transfers/{transfer.Id}/confirm", new VersionInput(transfer.Version));
+        var moved = (await admin.GetFromJsonAsync<PageResult<Asset>>($"/api/v1/assets?search={asset.Code}"))!.Items.Single();
+        Assert.Equal((target.Unit.Id, (Guid?)target.Room.Id), (moved.UnitId, moved.RoomId));
+        var lecturer = await fixture.CreateUserAsync("lecturer", unit.Id, ScopeType.Self); using var other = fixture.Client(); var lt = await fixture.LoginAsync(other, lecturer.Email, lecturer.Password); OidcFixture.Bearer(other, lt.GetProperty("access_token").GetString()!);
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.GetAsync($"/api/v1/lookups/transfer-rooms?unitId={target.Unit.Id}")).StatusCode);
+    }
+    [Fact]
     public async Task LecturerHasNoTransferPermissions()
     {
         using var admin = await LoginAs(); var (unit, _, asset) = await SetupAssets(admin); var target = await SetupAssets(admin);

@@ -4,6 +4,8 @@ import { SidePanel } from '../../shared/side-panel';
 import { StatusBadge } from '../../shared/status-badge';
 import { Component, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { OperationState } from '../../shared/operation-state';
 import { Page } from '../users/users.api';
@@ -44,6 +46,11 @@ export class TransfersPage extends OperationPage implements OnInit {
       validators: [Validators.required, Validators.minLength(3)],
     }),
   });
+  // Phòng nhận được tra cứu trong đơn vị nhận, không theo phạm vi xem phòng của bên giao.
+  readonly destinationUnit = toSignal(
+    this.form.controls.toUnitId.valueChanges.pipe(map((value) => value.trim())),
+    { initialValue: '' },
+  );
   readonly correction = signal(false);
   readonly correctionReason = new FormControl('', {
     nonNullable: true,

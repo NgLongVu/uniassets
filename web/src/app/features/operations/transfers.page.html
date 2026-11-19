@@ -179,7 +179,8 @@
           }
         </datalist></label
       ><app-lookup-select
-        kind="rooms"
+        kind="transfer-rooms"
+        [unitId]="destinationUnit()"
         [control]="form.controls.toRoomId"
         label="Phòng nhận"
         emptyLabel="Chưa bố trí phòng"

@@ -9,6 +9,8 @@ public sealed class TransfersController(ITransferOperations service) : Controlle
 {
     [HttpGet("transfers"), Authorize(Policy = "permission:transfers.read")]
     public async Task<IActionResult> Transfers(int page = 1, int pageSize = 20, Guid? assetId = null, bool incoming = false, CancellationToken ct = default) => Ok(await service.Transfers(CurrentActor.Get(HttpContext), page, pageSize, assetId, ct, incoming));
+    [HttpGet("lookups/transfer-rooms"), Authorize(Policy = "permission:transfers.read")]
+    public async Task<IActionResult> DestinationRooms(string? unitId = null, string? search = null, Guid? id = null, int page = 1, int pageSize = 20, CancellationToken ct = default) => Ok(await service.DestinationRooms(CurrentActor.Get(HttpContext), unitId, search, id, page, pageSize, ct));
     [HttpPost("transfers"), Authorize(Policy = "permission:transfers.create")]
     public async Task<IActionResult> CreateTransfer(TransferInput input, CancellationToken ct) => StatusCode(201, await service.SaveTransfer(CurrentActor.Get(HttpContext), null, input, ct));
     [HttpPut("transfers/{id:guid}"), Authorize(Policy = "permission:transfers.update")]
