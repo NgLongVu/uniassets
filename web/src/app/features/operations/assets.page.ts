@@ -255,12 +255,14 @@ export class AssetsPage extends OperationPage implements OnInit {
   edit(row: Asset | null) {
     this.selected.set(row);
     this.form.enable();
+    // Người chỉ được tạo tài sản ở một đơn vị thì chọn sẵn đơn vị đó.
+    const creatable = row ? [] : this.createUnitGroups().flatMap(group => group.options);
     this.form.reset({
       kind: row?.kind ?? 'equipment',
       code: row?.code ?? '',
       name: row?.name ?? '',
       category: row?.category ?? '',
-      unitId: row?.unitId ?? '',
+      unitId: row?.unitId ?? (creatable.length === 1 ? creatable[0].id : ''),
       price: row?.price ?? 0,
       bought: row?.bought ?? '',
       receivedOn: row?.receivedOn ?? '',
