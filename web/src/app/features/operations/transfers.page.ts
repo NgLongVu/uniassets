@@ -88,6 +88,8 @@ export class TransfersPage extends OperationPage implements OnInit {
   selectAssetStatus(event: Event) {
     this.assetStatus.set((event.target as HTMLSelectElement).value);
     this.form.controls.assetId.setValue('');
+    // Đưa vào kho chỉ chọn phòng kho: bỏ phòng đã chọn theo loại bàn giao trước.
+    this.form.controls.toRoomId.setValue('');
   }
   // Chọn phòng khi chưa có đơn vị nhận thì lấy đơn vị quản lý của phòng đó.
   roomChosen(room: LookupOption | null) {

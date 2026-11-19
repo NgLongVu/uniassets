@@ -190,6 +190,7 @@
         label="Phòng nhận"
         emptyLabel="Chưa bố trí phòng"
         [selectedLabel]="selected()?.toRoomName ?? ''"
+        [roomKind]="assetStatus() === 'retired' ? 'warehouse' : ''"
         (chosen)="roomChosen($event)"
       /><label
         >Người nhận<input

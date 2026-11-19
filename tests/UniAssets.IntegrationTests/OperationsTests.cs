@@ -163,6 +163,8 @@ public sealed partial class AuthenticationTests
         // Chưa nhập đơn vị nhận: tìm theo mã phòng trong mọi đơn vị, kèm đơn vị của phòng để giao diện tự điền.
         var byCode = Assert.Single((await client.GetFromJsonAsync<PageResult<LookupOption>>($"/api/v1/lookups/transfer-rooms?search={target.Room.Code}"))!.Items);
         Assert.Equal(target.Unit.Id, byCode.UnitId);
+        // Đưa vào kho chỉ liệt kê phòng loại kho; phòng thường của đơn vị nhận bị loại khỏi danh sách.
+        Assert.Empty((await client.GetFromJsonAsync<PageResult<LookupOption>>($"/api/v1/lookups/transfer-rooms?unitId={target.Unit.Id}&roomKind=warehouse"))!.Items);
         var transfer = await Created<Transfer>(client, "transfers", new TransferInput(asset.Id, target.Unit.Id, target.Room.Id, "Người nhận", "Bàn giao vào phòng đích", Guid.Empty));
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"/api/v1/transfers/{transfer.Id}/confirm", new VersionInput(transfer.Version))).StatusCode);
         await Posted<Transfer>(admin, $"transfers/{transfer.Id}/confirm", new VersionInput(transfer.Version));

@@ -35,7 +35,7 @@ public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) 
     // Bên giao được đề xuất phòng của đơn vị nhận (kể cả ngoài phạm vi xem phòng của mình);
     // chưa nhập đơn vị nhận thì tìm trong mọi phòng để giao diện tự điền đơn vị theo phòng.
     // Chỉ trả mã/tên phòng để chọn, vị trí chỉ đổi khi bên nhận xác nhận.
-    public async Task<PageResult<LookupOption>> DestinationRooms(CurrentAccess a, string? unitId, string? search, Guid? id, int page, int size, CancellationToken ct)
+    public async Task<PageResult<LookupOption>> DestinationRooms(CurrentAccess a, string? unitId, string? search, Guid? id, int page, int size, CancellationToken ct, string? roomKind = null)
     {
         if (!new[] { "transfers.create", "transfers.update", "transfers.confirm" }.Select(p => Scope(a, p)).Any(x => x.AllUnits || x.UnitIds.Length > 0))
             throw new BusinessError(403, "Không có quyền lập phiếu bàn giao.");
@@ -48,6 +48,8 @@ public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) 
             var units = AccessPolicy.Resolve([new("rooms", unitId.Trim(), ScopeType.Subtree, ["rooms"])], tree).SelectMany(x => x.UnitIds).ToArray();
             query = query.Where(x => units.Contains(x.UnitId));
         }
+        if (!string.IsNullOrWhiteSpace(roomKind))
+            query = query.Where(x => x.Kind == roomKind);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToUpperInvariant();
