@@ -177,7 +177,12 @@
           @for (unit of units(); track unit.id) {
             <option [value]="unit.id">{{ unit.name }}</option>
           }
-        </datalist></label
+        </datalist>
+        @if (destinationUnit()) {
+          <small class="muted">Đơn vị nhận: {{ unitName(destinationUnit()) }}</small>
+        } @else {
+          <small class="muted">Nhập mã đơn vị hoặc chọn phòng nhận để tự điền.</small>
+        }</label
       ><app-lookup-select
         kind="transfer-rooms"
         [unitId]="destinationUnit()"
@@ -185,6 +190,7 @@
         label="Phòng nhận"
         emptyLabel="Chưa bố trí phòng"
         [selectedLabel]="selected()?.toRoomName ?? ''"
+        (chosen)="roomChosen($event)"
       /><label
         >Người nhận<input
           aria-label="Người nhận"

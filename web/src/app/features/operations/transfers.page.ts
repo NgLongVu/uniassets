@@ -1,4 +1,5 @@
 import { LookupSelect } from '../../shared/lookup-select';
+import { LookupOption } from '../../shared/lookup.api';
 import { FieldFeedback } from '../../shared/field-feedback';
 import { SidePanel } from '../../shared/side-panel';
 import { StatusBadge } from '../../shared/status-badge';
@@ -87,6 +88,14 @@ export class TransfersPage extends OperationPage implements OnInit {
   selectAssetStatus(event: Event) {
     this.assetStatus.set((event.target as HTMLSelectElement).value);
     this.form.controls.assetId.setValue('');
+  }
+  // Chọn phòng khi chưa có đơn vị nhận thì lấy đơn vị quản lý của phòng đó.
+  roomChosen(room: LookupOption | null) {
+    const unit = this.form.controls.toUnitId;
+    if (room && !unit.value.trim() && unit.enabled) {
+      unit.setValue(room.unitId);
+      unit.markAsDirty();
+    }
   }
   edit(row: Transfer | null, correction = false) {
     this.assetStatus.set('good');

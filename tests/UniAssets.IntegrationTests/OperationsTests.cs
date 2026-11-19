@@ -160,7 +160,9 @@ public sealed partial class AuthenticationTests
         var room = Assert.Single(rooms.Items);
         Assert.Equal(target.Room.Id.ToString(), room.Id, ignoreCase: true);
         Assert.Equal(target.Unit.Id, room.UnitId);
-        Assert.Empty((await client.GetFromJsonAsync<PageResult<LookupOption>>("/api/v1/lookups/transfer-rooms"))!.Items);
+        // Chưa nhập đơn vị nhận: tìm theo mã phòng trong mọi đơn vị, kèm đơn vị của phòng để giao diện tự điền.
+        var byCode = Assert.Single((await client.GetFromJsonAsync<PageResult<LookupOption>>($"/api/v1/lookups/transfer-rooms?search={target.Room.Code}"))!.Items);
+        Assert.Equal(target.Unit.Id, byCode.UnitId);
         var transfer = await Created<Transfer>(client, "transfers", new TransferInput(asset.Id, target.Unit.Id, target.Room.Id, "Người nhận", "Bàn giao vào phòng đích", Guid.Empty));
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"/api/v1/transfers/{transfer.Id}/confirm", new VersionInput(transfer.Version))).StatusCode);
         await Posted<Transfer>(admin, $"transfers/{transfer.Id}/confirm", new VersionInput(transfer.Version));

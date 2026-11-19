@@ -33,7 +33,8 @@ public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) 
     }
 
     // Bên giao được đề xuất phòng của đơn vị nhận (kể cả ngoài phạm vi xem phòng của mình);
-    // chỉ trả mã/tên phòng để chọn, vị trí chỉ đổi khi bên nhận xác nhận.
+    // chưa nhập đơn vị nhận thì tìm trong mọi phòng để giao diện tự điền đơn vị theo phòng.
+    // Chỉ trả mã/tên phòng để chọn, vị trí chỉ đổi khi bên nhận xác nhận.
     public async Task<PageResult<LookupOption>> DestinationRooms(CurrentAccess a, string? unitId, string? search, Guid? id, int page, int size, CancellationToken ct)
     {
         if (!new[] { "transfers.create", "transfers.update", "transfers.confirm" }.Select(p => Scope(a, p)).Any(x => x.AllUnits || x.UnitIds.Length > 0))
@@ -41,10 +42,8 @@ public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) 
         var query = db.Rooms.AsNoTracking();
         if (id is { } key)
             query = query.Where(x => x.Id == key);
-        else
+        else if (!string.IsNullOrWhiteSpace(unitId))
         {
-            if (string.IsNullOrWhiteSpace(unitId))
-                return new([], 0, Math.Max(page, 1), Math.Clamp(size, 1, 50));
             var tree = await db.Units.AsNoTracking().Select(x => new UnitNode(x.Id, x.ParentId)).ToArrayAsync(ct);
             var units = AccessPolicy.Resolve([new("rooms", unitId.Trim(), ScopeType.Subtree, ["rooms"])], tree).SelectMany(x => x.UnitIds).ToArray();
             query = query.Where(x => units.Contains(x.UnitId));
