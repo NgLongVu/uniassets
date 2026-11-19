@@ -97,6 +97,7 @@ export interface Ticket extends Versioned {
   roomName?: string;
   unitName?: string;
   technicianName?: string;
+  creatorName?: string | null;
   unitId: string;
   assetId: string | null;
   roomId: string | null;
@@ -158,6 +159,8 @@ export interface History {
   createdAt: string;
 }
 export const emptyVersion = '00000000-0000-0000-0000-000000000000';
+// Số phiếu sửa chữa hiển thị cho người dùng, rút từ mã định danh của phiếu.
+export const ticketNumber = (id: string) => 'SC-' + id.replace(/-/g, '').slice(0, 8).toUpperCase();
 export const statusLabel = (value: string) =>
   (
     ({
@@ -283,6 +286,9 @@ export abstract class OperationPage {
   }
   canRecord(permission: string, unitId: string, creatorId: string, technicianId?: string | null) {
     return canAccessRecord(this.auth.actor(), permission, unitId, creatorId, technicianId);
+  }
+  ticketNumber(id: string) {
+    return ticketNumber(id);
   }
   unitName(id: string) {
     return this.units().find((x) => x.id === id)?.name ?? id;

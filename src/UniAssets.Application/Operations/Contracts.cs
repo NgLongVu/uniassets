@@ -37,7 +37,7 @@ public sealed record ReportSummary(int Assets, decimal AssetValue, int Broken, i
 public sealed record TicketRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
     string UnitId, Guid? AssetId, Guid? RoomId, string Description, string CreatorId, string? TechnicianId,
     string Status, decimal Cost, string Result, string? AssetName, string? RoomName, string? UnitName, string? TechnicianName, string? AssetStatus = null, Guid? AssetVersion = null,
-    bool RequiresHandover = false, DateTimeOffset? SentAt = null, DateTimeOffset? ReturnedAt = null);
+    bool RequiresHandover = false, DateTimeOffset? SentAt = null, DateTimeOffset? ReturnedAt = null, string? CreatorName = null);
 public sealed record TransferRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
     Guid AssetId, string FromUnitId, Guid? FromRoomId, string ToUnitId, Guid? ToRoomId, string Receiver,
     string Reason, string Status, string CreatorId, string? ProcessedBy, DateTimeOffset? ProcessedAt,

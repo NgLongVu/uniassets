@@ -141,6 +141,32 @@
       </ol>
       <dl class="detail-grid">
         <div>
+          <dt>Số phiếu</dt>
+          <dd>{{ ticketNumber(selected()!.id) }}</dd>
+        </div>
+        <div>
+          <dt>Thiết bị / phòng</dt>
+          <dd>{{ selected()!.assetName || selected()!.roomName || 'Không gắn thiết bị' }}</dd>
+        </div>
+        <div>
+          <dt>Người báo · ngày báo hỏng</dt>
+          <dd>{{ selected()!.creatorName || 'Người dùng hệ thống' }} · {{ selected()!.createdAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
+        </div>
+        <div>
+          <dt>Kỹ thuật viên</dt>
+          <dd>{{ selected()!.technicianName || 'Chưa phân công' }}</dd>
+        </div>
+        @if (selected()!.requiresHandover) {
+          <div>
+            <dt>Ngày giao đi sửa</dt>
+            <dd>{{ selected()!.sentAt ? (selected()!.sentAt | date: 'dd/MM/yyyy HH:mm') : 'Chưa giao' }}</dd>
+          </div>
+          <div>
+            <dt>Ngày trả thiết bị</dt>
+            <dd>{{ selected()!.returnedAt ? (selected()!.returnedAt | date: 'dd/MM/yyyy HH:mm') : 'Chưa trả' }}</dd>
+          </div>
+        }
+        <div>
           <dt>Trạng thái hiện tại</dt>
           <dd><app-status-badge [status]="selected()!.status" /></dd>
         </div>

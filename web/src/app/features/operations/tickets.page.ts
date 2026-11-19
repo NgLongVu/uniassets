@@ -5,7 +5,7 @@ import { FieldFeedback } from '../../shared/field-feedback';
 import { SidePanel, PanelState } from '../../shared/side-panel';
 import { StatusBadge } from '../../shared/status-badge';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { OperationState } from '../../shared/operation-state';
 import { Page } from '../users/users.api';
@@ -23,6 +23,7 @@ import { RepairAssetState } from './repair-asset-state';
     OperationState,
     ReactiveFormsModule,
     CurrencyPipe,
+    DatePipe,
   ],
   templateUrl: './tickets.page.html',
 })
