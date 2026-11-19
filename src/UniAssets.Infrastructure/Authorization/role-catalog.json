@@ -164,10 +164,6 @@
     "permissions": [
       "assets.read",
       "rooms.read",
-      "transfers.read",
-      "transfers.create",
-      "transfers.update",
-      "transfers.delete",
       "tickets.read",
       "tickets.create",
       "tickets.update",

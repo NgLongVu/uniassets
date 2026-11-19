@@ -33,9 +33,9 @@ Các chức năng mở rộng sau gồm đặt phòng, mượn trả thiết b�
 | Cán bộ bộ môn hoặc đơn vị | Quản lý tài sản trong cây đơn vị được cấp quyền; không được thao tác với tài sản của bộ môn khác chỉ vì đặt chung phòng. |
 | Người kiểm kê khoa | Lập đợt kiểm kê theo phòng trong phạm vi khoa, ghi chính xác từng mã thiết bị, vị trí và tình trạng thực tế, lưu minh chứng và lịch sử; chỉ chốt khi đã đối chiếu khớp. |
 | Nhân viên kỹ thuật | Xem công việc được giao, cập nhật tiến độ, kết quả và chi phí sửa chữa. |
-| Giảng viên | Xem thiết bị và lập phiếu bàn giao trong đơn vị được cấp quyền; gửi và theo dõi báo hỏng. Phiếu phải được cán bộ có quyền xác nhận. |
+| Giảng viên | Xem thiết bị trong đơn vị được cấp quyền; gửi và theo dõi báo hỏng. Không có quyền lập, sửa, xóa hoặc xem phiếu bàn giao. |
 
-Giảng viên được lập phiếu bàn giao nhưng không tự xác nhận thay đổi hồ sơ tài sản. Quyền thêm, sửa, xóa hoặc cập nhật trạng thái thiết bị thuộc cán bộ quản lý trong phạm vi được giao.
+Giảng viên không được bàn giao tài sản; phiếu bàn giao do cán bộ bộ môn hoặc cán bộ quản lý lập và xác nhận. Quyền thêm, sửa, xóa hoặc cập nhật trạng thái thiết bị thuộc cán bộ quản lý trong phạm vi được giao.
 
 Quyền truy cập phải được kiểm tra ở máy chủ và thể hiện đúng trên giao diện. Người gửi báo hỏng chỉ được theo dõi yêu cầu của mình; nhân viên kỹ thuật chỉ cập nhật công việc được phân công. Cán bộ quản lý xác nhận kết quả sửa chữa và cập nhật trạng thái thiết bị. Dữ liệu tài sản đầy đủ và báo cáo quản trị do cán bộ được cấp quyền truy cập.
 
@@ -183,6 +183,6 @@ Website được tổ chức thành giao diện, phần xử lý nghiệp vụ v
 
 Phiên bản đầu được xem là hoàn thành khi có thể trình diễn chuỗi nghiệp vụ: tạo tài sản → bàn giao cho phòng A → điều chuyển sang phòng B → báo hỏng và xử lý → kiểm kê → xem báo cáo. Trong toàn bộ chuỗi, vị trí, trạng thái, người phụ trách và lịch sử phải nhất quán.
 
-Các kiểm tra bắt buộc gồm: cán bộ thêm và sửa thiết bị trong phạm vi được giao; xóa được hồ sơ nhập nhầm chưa có liên kết và bị chặn khi hồ sơ đã có lịch sử; lọc theo đơn vị, phòng và trạng thái. Trưởng khoa xem đủ tài sản của khoa, bộ môn và trung tâm trực thuộc nhưng không thấy tài sản khoa khác đặt chung phòng. Giảng viên lập được phiếu bàn giao trong đơn vị; hồ sơ thiết bị chỉ đổi khi cán bộ có quyền xác nhận. Kiểm kê bị chặn chốt nếu còn chênh lệch; lịch sử phải giữ nguyên ghi nhận thực tế trước và sau xác minh.
+Các kiểm tra bắt buộc gồm: cán bộ thêm và sửa thiết bị trong phạm vi được giao; xóa được hồ sơ nhập nhầm chưa có liên kết và bị chặn khi hồ sơ đã có lịch sử; lọc theo đơn vị, phòng và trạng thái. Trưởng khoa xem đủ tài sản của khoa, bộ môn và trung tâm trực thuộc nhưng không thấy tài sản khoa khác đặt chung phòng. Giảng viên bị từ chối khi lập, sửa, xóa hoặc xem phiếu bàn giao; hồ sơ thiết bị chỉ đổi khi cán bộ có quyền xác nhận. Kiểm kê bị chặn chốt nếu còn chênh lệch; lịch sử phải giữ nguyên ghi nhận thực tế trước và sau xác minh.
 
 Bước thiết kế tiếp theo là xây dựng sơ đồ ca sử dụng theo vai trò, sơ đồ quan hệ dữ liệu và bản phác thảo các màn hình chính dựa trên phạm vi này.

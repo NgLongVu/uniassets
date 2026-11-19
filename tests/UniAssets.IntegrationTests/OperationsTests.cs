@@ -131,6 +131,20 @@ public sealed partial class AuthenticationTests
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync($"/api/v1/tickets/{ticket.Id}", new TicketInput(null, room.Id, "Đổi nội dung người khác", ticket.Version))).StatusCode);
     }
     [Fact]
+    public async Task LecturerHasNoTransferPermissions()
+    {
+        using var admin = await LoginAs(); var (unit, _, asset) = await SetupAssets(admin); var target = await SetupAssets(admin);
+        var lecturer = await fixture.CreateUserAsync("lecturer", unit.Id, ScopeType.Self); using var client = fixture.Client(); var tokens = await fixture.LoginAsync(client, lecturer.Email, lecturer.Password); OidcFixture.Bearer(client, tokens.GetProperty("access_token").GetString()!);
+        var input = new TransferInput(asset.Id, target.Unit.Id, target.Room.Id, "Người nhận", "Giảng viên tự bàn giao", Guid.Empty);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/v1/transfers", input)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/transfers")).StatusCode);
+        var transfer = await Created<Transfer>(admin, "transfers", input);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync($"/api/v1/transfers/{transfer.Id}", input with { Version = transfer.Version })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync($"/api/v1/transfers/{transfer.Id}?version={transfer.Version}")).StatusCode);
+        var me = (await client.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/v1/auth/me")).ToString();
+        Assert.DoesNotContain("transfers.", me);
+    }
+    [Fact]
     public async Task InventoryRejectsOverlapStaleSnapshotAndWritesAfterFinalization()
     {
         using var admin = await LoginAs(); var (unit, room, asset) = await SetupAssets(admin); asset = await Place(admin, asset, room);
