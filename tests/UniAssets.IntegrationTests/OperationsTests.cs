@@ -131,6 +131,26 @@ public sealed partial class AuthenticationTests
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync($"/api/v1/tickets/{ticket.Id}", new TicketInput(null, room.Id, "Đổi nội dung người khác", ticket.Version))).StatusCode);
     }
     [Fact]
+    public async Task AssetsAreIntakenCentrallyThenAllocatedToDepartment()
+    {
+        using var admin = await LoginAs(); var central = await SetupAssets(admin); var department = await SetupAssets(admin);
+        using var staff = await LoginUser(await fixture.CreateUserAsync("department", department.Unit.Id, ScopeType.Self));
+        var input = new AssetInput("D" + Guid.NewGuid().ToString("N"), "Máy tính bộ môn tự nhập", "Thiết bị", department.Unit.Id, null, 1000000, new DateOnly(2026, 1, 1), null, "", Guid.Empty);
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync("/api/v1/assets", input)).StatusCode);
+        Assert.Empty((await staff.GetFromJsonAsync<PageResult<Asset>>($"/api/v1/assets?search={central.Asset.Code}"))!.Items);
+        // Phòng quản trị nhập tài sản ở đơn vị của mình rồi bàn giao; chỉ bộ môn nhận mới xác nhận.
+        var transfer = await Created<Transfer>(admin, "transfers", new TransferInput(central.Asset.Id, department.Unit.Id, department.Room.Id, "Cán bộ bộ môn", "Cấp thiết bị cho bộ môn", Guid.Empty));
+        await Posted<Transfer>(staff, $"transfers/{transfer.Id}/confirm", new VersionInput(transfer.Version));
+        var asset = (await staff.GetFromJsonAsync<PageResult<Asset>>($"/api/v1/assets?search={central.Asset.Code}"))!.Items.Single();
+        Assert.Equal((department.Unit.Id, (Guid?)department.Room.Id), (asset.UnitId, asset.RoomId));
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PutAsJsonAsync($"/api/v1/assets/{asset.Id}", input with { Code = asset.Code, Version = asset.Version })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.DeleteAsync($"/api/v1/assets/{asset.Id}?version={asset.Version}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await staff.PostAsJsonAsync($"/api/v1/assets/{asset.Id}/status", new StatusInput("broken", "Bộ môn báo hiện trạng hỏng", asset.Version))).StatusCode);
+        // Đơn vị sử dụng được xác nhận kết thúc phiếu sửa chữa của mình.
+        var ticket = await Created<RepairTicket>(staff, "tickets", new TicketInput(null, department.Room.Id, "Ổ điện trong phòng bị hỏng", Guid.Empty));
+        Assert.Equal(HttpStatusCode.OK, (await staff.PostAsJsonAsync($"/api/v1/tickets/{ticket.Id}/progress", new ProgressInput("rejected", "Báo nhầm phòng", 0, ticket.Version))).StatusCode);
+    }
+    [Fact]
     public async Task SenderCanPickRoomOfDestinationUnitOutsideOwnRoomScope()
     {
         using var admin = await LoginAs(); var (unit, _, asset) = await SetupAssets(admin); var target = await SetupAssets(admin);

@@ -28,14 +28,14 @@ Các chức năng mở rộng sau gồm đặt phòng, mượn trả thiết b�
 | Vai trò | Trách nhiệm chính |
 | --- | --- |
 | Quản trị viên | Quản lý tài khoản, vai trò, khóa hoặc mở tài khoản và danh mục dùng chung. |
-| Cán bộ quản lý cơ sở vật chất | Thêm, sửa, xóa thiết bị theo điều kiện nghiệp vụ và cập nhật trạng thái; quản lý phòng, bàn giao, điều chuyển; tiếp nhận báo hỏng, phân công sửa chữa; tổ chức kiểm kê và xem báo cáo. |
+| Cán bộ quản lý cơ sở vật chất | Tiếp nhận tài sản mua mới vào hệ thống (mặc định tại Phòng Quản trị cơ sở vật chất), sửa, xóa hồ sơ thiết bị theo điều kiện nghiệp vụ và cập nhật trạng thái; bàn giao tài sản xuống khoa, bộ môn; quản lý phòng, bàn giao, điều chuyển; tiếp nhận báo hỏng, phân công sửa chữa; tổ chức kiểm kê và xem báo cáo. |
 | Trưởng khoa | Xem toàn bộ tài sản do khoa và các bộ môn, trung tâm, đơn vị con trực thuộc quản lý; lọc theo đơn vị và phòng; xem báo cáo, kết quả kiểm kê. |
-| Cán bộ bộ môn hoặc đơn vị | Quản lý tài sản trong cây đơn vị được cấp quyền; không được thao tác với tài sản của bộ môn khác chỉ vì đặt chung phòng. |
+| Cán bộ bộ môn hoặc đơn vị | Nhận tài sản qua phiếu bàn giao, không tự thêm, sửa hồ sơ hoặc xóa tài sản; cập nhật tình trạng, điều chuyển, báo hỏng, nhận lại thiết bị sau sửa và đề nghị thanh lý trong cây đơn vị được cấp quyền; không được thao tác với tài sản của bộ môn khác chỉ vì đặt chung phòng. |
 | Người kiểm kê khoa | Lập đợt kiểm kê theo phòng trong phạm vi khoa, ghi chính xác từng mã thiết bị, vị trí và tình trạng thực tế, lưu minh chứng và lịch sử; chỉ chốt khi đã đối chiếu khớp. |
 | Nhân viên kỹ thuật | Xem công việc được giao, cập nhật tiến độ, kết quả và chi phí sửa chữa. |
 | Giảng viên | Xem thiết bị trong đơn vị được cấp quyền; gửi và theo dõi báo hỏng. Không có quyền lập, sửa, xóa hoặc xem phiếu bàn giao. |
 
-Giảng viên không được bàn giao tài sản; phiếu bàn giao do cán bộ bộ môn hoặc cán bộ quản lý lập và xác nhận. Quyền thêm, sửa, xóa hoặc cập nhật trạng thái thiết bị thuộc cán bộ quản lý trong phạm vi được giao.
+Giảng viên không được bàn giao tài sản; phiếu bàn giao do cán bộ bộ môn hoặc cán bộ quản lý lập và xác nhận. Tài sản mua về phải được cán bộ quản lý nhập vào hệ thống trước, sau đó mới bàn giao xuống đơn vị cấp dưới; đơn vị nhận xác nhận thì tài sản mới đổi đơn vị và phòng. Quyền thêm, sửa hồ sơ hoặc xóa thiết bị thuộc cán bộ quản lý trong phạm vi được giao.
 
 Quyền truy cập phải được kiểm tra ở máy chủ và thể hiện đúng trên giao diện. Người gửi báo hỏng chỉ được theo dõi yêu cầu của mình; nhân viên kỹ thuật chỉ cập nhật công việc được phân công. Cán bộ quản lý xác nhận kết quả sửa chữa và cập nhật trạng thái thiết bị. Dữ liệu tài sản đầy đủ và báo cáo quản trị do cán bộ được cấp quyền truy cập.
 

@@ -121,9 +121,6 @@
     "name": "Cán bộ bộ môn",
     "permissions": [
       "assets.read",
-      "assets.create",
-      "assets.update",
-      "assets.delete",
       "assets.update_status",
       "units.read",
       "rooms.read",
@@ -137,6 +134,7 @@
       "tickets.create",
       "tickets.update",
       "tickets.delete",
+      "repairs.confirm",
       "reports.read",
       "reports.export",
       "disposals.read",

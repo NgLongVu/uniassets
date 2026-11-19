@@ -90,7 +90,7 @@ public sealed partial class AuthenticationTests
     {
         using var admin = await LoginAs(); var own = await SetupAssets(admin); var foreign = await SetupAssets(admin);
         var visible = await IntakeSource(own.Unit.Id); var hidden = await IntakeSource(foreign.Unit.Id);
-        var person = await fixture.CreateUserAsync("department", own.Unit.Id, ScopeType.Self);
+        var person = await fixture.CreateUserAsync("manager", own.Unit.Id, ScopeType.Self);
         using var client = fixture.Client(); var tokens = await fixture.LoginAsync(client, person.Email, person.Password);
         OidcFixture.Bearer(client, tokens.GetProperty("access_token").GetString()!);
         var input = IntakeFor(own.Unit.Id); var path = $"/api/v1/published-assets/{visible.Id}/intakes";

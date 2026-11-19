@@ -12,6 +12,9 @@ import { errorMessage, Page } from '../users/users.api';
 import { Asset, emptyVersion, History, OperationPage, Ticket, Transfer } from './operations.api';
 import { unitOptionGroups, unitPath, unitTypeLabel } from './unit-options';
 
+// Phòng Quản trị cơ sở vật chất: nơi tiếp nhận tài sản mua mới trước khi bàn giao xuống đơn vị.
+const CENTRAL_INTAKE_UNIT = 'P_QUANTRI';
+
 @Component({
   selector: 'app-assets-page',
   imports: [
@@ -255,14 +258,16 @@ export class AssetsPage extends OperationPage implements OnInit {
   edit(row: Asset | null) {
     this.selected.set(row);
     this.form.enable();
-    // Người chỉ được tạo tài sản ở một đơn vị thì chọn sẵn đơn vị đó.
+    // Tài sản mới mặc định nhập vào đơn vị quản lý tài sản của trường rồi mới bàn giao xuống;
+    // người chỉ được tạo ở một đơn vị thì chọn sẵn đơn vị đó.
     const creatable = row ? [] : this.createUnitGroups().flatMap(group => group.options);
+    const intakeUnit = creatable.find(unit => unit.id === CENTRAL_INTAKE_UNIT) ?? (creatable.length === 1 ? creatable[0] : null);
     this.form.reset({
       kind: row?.kind ?? 'equipment',
       code: row?.code ?? '',
       name: row?.name ?? '',
       category: row?.category ?? '',
-      unitId: row?.unitId ?? (creatable.length === 1 ? creatable[0].id : ''),
+      unitId: row?.unitId ?? intakeUnit?.id ?? '',
       price: row?.price ?? 0,
       bought: row?.bought ?? '',
       receivedOn: row?.receivedOn ?? '',
