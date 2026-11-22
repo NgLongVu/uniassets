@@ -247,7 +247,7 @@
               step="0.01" /></label
           ><label
             >Kết quả / Lý do<textarea formControlName="result" maxlength="2000"></textarea></label
-          ><button [disabled]="busy() || progress.invalid || !progress.dirty">Lưu xử lý</button>
+          ><button [disabled]="busy() || progress.invalid || (!progress.dirty && progress.controls.status.value === selected()!.status)">Lưu xử lý</button>
         </form>
       }
     }
