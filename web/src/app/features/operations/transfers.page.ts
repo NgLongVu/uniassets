@@ -13,6 +13,21 @@ import { OperationState } from '../../shared/operation-state';
 import { Page } from '../users/users.api';
 import { emptyVersion, OperationPage, OrgUnit, Transfer } from './operations.api';
 
+function ancestorsOf(units: readonly OrgUnit[], id: string) {
+  const parent = new Map(units.map((unit) => [unit.id, unit.parentId]));
+  const result = new Set<string>();
+  for (let next = parent.get(id); next && !result.has(next); next = parent.get(next)) result.add(next);
+  return result;
+}
+/** Giao xuống đúng một cấp, cùng đơn vị, cùng cấp hoặc lên cấp trên; không giao vượt cấp xuống đơn vị nhỏ hơn. */
+export function transferAllowed(units: readonly OrgUnit[], from: string, to: string) {
+  if (from === to) return true;
+  const parent = units.find((unit) => unit.id === to)?.parentId ?? null;
+  if (parent === from) return true;
+  const ancestors = ancestorsOf(units, from);
+  return ancestors.has(to) || (parent !== null && ancestors.has(parent));
+}
+
 @Component({
   selector: 'app-transfers-page',
   imports: [
@@ -53,15 +68,27 @@ export class TransfersPage extends OperationPage implements OnInit {
     this.form.controls.toUnitId.valueChanges.pipe(map((value) => value.trim())),
     { initialValue: '' },
   );
-  // Gợi ý toàn bộ đơn vị của trường cho ô Mã đơn vị nhận (bên giao có thể giao ra ngoài phạm vi của mình).
+  // Gợi ý đơn vị nhận theo cơ cấu: khi đã chọn tài sản, chỉ còn đơn vị được nhận từ đơn vị đang quản lý tài sản
+  // (giao xuống một cấp, cùng cấp hoặc trả lên cấp trên). Máy chủ kiểm tra lại cùng quy tắc.
   readonly destinationUnits = signal<OrgUnit[]>([]);
+  readonly sourceUnit = signal('');
   readonly destinationOptions = computed(() => {
     const all = this.destinationUnits();
+    const from = this.sourceUnit();
     return all
-      .filter((unit) => unit.type !== 'school')
+      .filter((unit) => unit.type !== 'school' && (!from || transferAllowed(all, from, unit.id)))
       .map((unit) => ({ id: unit.id, label: unitPath(all, unit.id) }))
       .sort((a, b) => a.label.localeCompare(b.label, 'vi'));
   });
+  assetChosen(asset: LookupOption | null) {
+    if (this.selected()) return;
+    this.sourceUnit.set(asset?.unitId ?? '');
+    const unit = this.form.controls.toUnitId;
+    if (unit.value && asset && !transferAllowed(this.destinationUnits(), asset.unitId, unit.value.trim())) {
+      unit.setValue('');
+      this.form.controls.toRoomId.setValue('');
+    }
+  }
   destinationName(id: string) {
     return this.destinationOptions().find((unit) => unit.id === id)?.label ?? this.unitName(id);
   }
@@ -118,6 +145,7 @@ export class TransfersPage extends OperationPage implements OnInit {
   }
   edit(row: Transfer | null, correction = false) {
     this.assetStatus.set('good');
+    this.sourceUnit.set(row?.fromUnitId ?? '');
     this.selected.set(row);
     this.correction.set(correction);
     this.correctionReason.reset();

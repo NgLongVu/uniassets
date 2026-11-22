@@ -97,6 +97,7 @@ export class LookupSelect implements OnInit, OnChanges {
   readonly unitId = input('');
   readonly status = input('');
   readonly roomKind = input('');
+  readonly fromUnitId = input('');
   readonly selectedLabel = input('');
   readonly emptyLabel = input('Chọn một giá trị');
   readonly lazy = input(false);
@@ -134,6 +135,7 @@ export class LookupSelect implements OnInit, OnChanges {
           if (this.unitId()) params['unitId'] = this.unitId();
           if (this.status()) params['status'] = this.status();
           if (this.roomKind()) params['roomKind'] = this.roomKind();
+          if (this.fromUnitId()) params['fromUnitId'] = this.fromUnitId();
           return this.api.page(this.kind(), params).pipe(
             tap((data) => {
               this.rows.set(data.items);
@@ -205,7 +207,7 @@ export class LookupSelect implements OnInit, OnChanges {
     if (!this.lazy() && !this.control().disabled) this.activate();
   }
   ngOnChanges(changes: SimpleChanges) {
-    if (this.ready && (changes['unitId'] || changes['status'] || changes['kind'] || changes['roomKind'])) {
+    if (this.ready && (changes['unitId'] || changes['status'] || changes['kind'] || changes['roomKind'] || changes['fromUnitId'])) {
       this.page.set(1);
       this.rows.set([]);
       if (this.active()) this.reload();

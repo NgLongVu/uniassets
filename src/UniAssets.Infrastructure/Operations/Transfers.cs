@@ -36,10 +36,31 @@ public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) 
     // chưa nhập đơn vị nhận thì tìm trong mọi phòng để giao diện tự điền đơn vị theo phòng.
     // Chỉ trả mã/tên phòng để chọn, vị trí chỉ đổi khi bên nhận xác nhận.
     // Bên giao được chọn đơn vị nhận ngoài phạm vi của mình, nên gợi ý toàn bộ danh mục đơn vị (chỉ mã, tên, cấp cha).
-    public async Task<UnitOption[]> DestinationUnits(CurrentAccess a, CancellationToken ct)
+    // Có fromUnitId thì chỉ gợi ý đơn vị được nhận theo cơ cấu (xuống một cấp, cùng cấp hoặc cấp trên).
+    public async Task<UnitOption[]> DestinationUnits(CurrentAccess a, CancellationToken ct, string? fromUnitId = null)
     {
         RequireTransferRole(a);
-        return await db.Units.AsNoTracking().OrderBy(x => x.Id).Select(x => new UnitOption(x.Id, x.Name, x.Type, x.ParentId)).ToArrayAsync(ct);
+        var units = await db.Units.AsNoTracking().OrderBy(x => x.Id).Select(x => new UnitOption(x.Id, x.Name, x.Type, x.ParentId)).ToArrayAsync(ct);
+        if (string.IsNullOrWhiteSpace(fromUnitId)) return units;
+        var tree = units.ToDictionary(x => x.Id, x => x.ParentId, StringComparer.Ordinal);
+        return units.Where(x => TransferHierarchy.Allows(tree, fromUnitId.Trim(), x.Id)).ToArray();
+    }
+
+    private async Task<Dictionary<string, string?>> UnitTree(CancellationToken ct) =>
+        await db.Units.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.ParentId, StringComparer.Ordinal, ct);
+
+    // Đơn vị quản lý chỉ được giao xuống từng cấp. Phòng nhận vẫn có thể là phòng dùng chung của đơn vị khác.
+    private async Task EnsureHierarchy(string from, string to, CancellationToken ct)
+    {
+        var tree = await UnitTree(ct);
+        if (!TransferHierarchy.Allows(tree, from, to))
+        {
+            var names = await db.Units.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.Name, StringComparer.Ordinal, ct);
+            var next = TransferHierarchy.NextStep(tree, from, to);
+            throw new BusinessError(409, next is not null
+                ? $"Bàn giao phải đi từng cấp: giao cho {names[next]} trước, {names[next]} sẽ giao tiếp xuống {names[to]}."
+                : $"Không giao vượt cấp xuống {names[to]}: trả tài sản về đơn vị cấp trên trước để cấp trên giao xuống.");
+        }
     }
 
     private static void RequireTransferRole(CurrentAccess a)
@@ -48,17 +69,28 @@ public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) 
             throw new BusinessError(403, "Không có quyền lập phiếu bàn giao.");
     }
 
-    public async Task<PageResult<LookupOption>> DestinationRooms(CurrentAccess a, string? unitId, string? search, Guid? id, int page, int size, CancellationToken ct, string? roomKind = null)
+    public async Task<PageResult<LookupOption>> DestinationRooms(CurrentAccess a, string? unitId, string? search, Guid? id, int page, int size, CancellationToken ct, string? roomKind = null, string? fromUnitId = null)
     {
         RequireTransferRole(a);
         var query = db.Rooms.AsNoTracking();
         if (id is { } key)
             query = query.Where(x => x.Id == key);
-        else if (!string.IsNullOrWhiteSpace(unitId))
+        else
         {
-            var tree = await db.Units.AsNoTracking().Select(x => new UnitNode(x.Id, x.ParentId)).ToArrayAsync(ct);
-            var units = AccessPolicy.Resolve([new("rooms", unitId.Trim(), ScopeType.Subtree, ["rooms"])], tree).SelectMany(x => x.UnitIds).ToArray();
-            query = query.Where(x => units.Contains(x.UnitId));
+            var tree = await UnitTree(ct);
+            if (!string.IsNullOrWhiteSpace(unitId))
+            {
+                // Phòng của đơn vị nhận và phòng dùng chung của các cấp trên.
+                var units = new List<string>();
+                for (string? unit = unitId.Trim(); unit is not null && !units.Contains(unit); unit = tree.GetValueOrDefault(unit)) units.Add(unit);
+                query = query.Where(x => units.Contains(x.UnitId));
+            }
+            else if (!string.IsNullOrWhiteSpace(fromUnitId))
+            {
+                // Chưa chọn đơn vị nhận: chỉ liệt kê phòng của các đơn vị được nhận theo cơ cấu.
+                var allowed = tree.Keys.Where(x => TransferHierarchy.Allows(tree, fromUnitId.Trim(), x)).ToArray();
+                query = query.Where(x => allowed.Contains(x.UnitId));
+            }
         }
         if (!string.IsNullOrWhiteSpace(roomKind))
             query = query.Where(x => x.Kind == roomKind);
@@ -109,6 +141,7 @@ public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) 
         await UnitExists(input.ToUnitId, ct);
         // A sender may propose a destination outside its scope; only the recipient can confirm it.
         var target = input.ToRoomId is { } roomId ? await RoomExists(roomId, ct) : null;
+        await EnsureHierarchy(asset.UnitId, input.ToUnitId, ct);
         if (!CanMove(asset, target) || await db.RepairTickets.AnyAsync(x => x.AssetId == asset.Id && x.Status != "done" && x.Status != "rejected", ct))
             throw new BusinessError(409, "Tài sản phải hoạt động tốt hoặc đã ngừng sử dụng và chuyển vào kho, đồng thời không còn phiếu sửa chữa mở.");
         if (asset.UnitId == input.ToUnitId && asset.RoomId == input.ToRoomId)
@@ -209,6 +242,7 @@ public sealed class TransferOperations(UniAssetsDbContext db, IReadCache cache) 
         if (asset.UnitId != transfer.ToUnitId || asset.RoomId != transfer.ToRoomId || asset.Status != "good" || await db.Transfers.AnyAsync(x => x.AssetId == asset.Id && x.Id != id && (x.Status == "pending" || x.Status == "confirmed" && x.ProcessedAt >= transfer.ProcessedAt), ct) || await db.RepairTickets.AnyAsync(x => x.AssetId == asset.Id && x.Status != "done" && x.Status != "rejected", ct))
             throw new BusinessError(409, "Tài sản đã thay đổi hoặc có nghiệp vụ tiếp theo. Không được sửa đích của phiếu cũ.");
         await UnitExists(input.ToUnitId, ct);
+        await EnsureHierarchy(transfer.FromUnitId, input.ToUnitId, ct);
         if (input.ToRoomId is { } room)
         {
             var target = await RoomExists(room, ct);

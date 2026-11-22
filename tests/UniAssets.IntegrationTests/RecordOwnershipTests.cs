@@ -40,8 +40,12 @@ public sealed partial class AuthenticationTests
         using var client = await LoginUser(person);
         var transfer = await Created<Transfer>(admin, "transfers", new TransferInput(own.Asset.Id, own.Unit.Id, own.Room.Id, "Người nhận", "Chuyển đơn vị", Guid.Empty));
         var path = $"/api/v1/transfers/{transfer.Id}";
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(path, new TransferInput(transfer.AssetId, transfer.ToUnitId, null, "Người sửa", "Sửa trái phép", transfer.Version))).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync(path + "?version=" + transfer.Version)).StatusCode);
+        // Cấp khoa được bàn giao trong phạm vi khoa; quyền khoa ở đơn vị khác không mở quyền ghi phiếu của đơn vị này.
+        if (!sameUnit)
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(path, new TransferInput(transfer.AssetId, transfer.ToUnitId, null, "Người sửa", "Sửa trái phép", transfer.Version))).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync(path + "?version=" + transfer.Version)).StatusCode);
+        }
         var visible = (await client.GetFromJsonAsync<PageResult<TransferRow>>($"/api/v1/transfers?assetId={own.Asset.Id}"))!;
         Assert.Equal(sameUnit ? 1 : 0, visible.Items.Length);
         var ticket = await Created<RepairTicket>(admin, "tickets", new TicketInput(null, own.Room.Id, "Hỏng điện trong phòng", Guid.Empty));

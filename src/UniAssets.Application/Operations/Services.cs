@@ -52,8 +52,8 @@ public interface ITransferOperations
     Task<Transfer> ProcessTransfer(CurrentAccess actor, Guid id, VersionInput input, bool confirm, CancellationToken ct);
     Task DeleteTransfer(CurrentAccess actor, Guid id, Guid version, CancellationToken ct);
     Task<Transfer> CorrectTransfer(CurrentAccess actor, Guid id, TransferCorrectionInput input, CancellationToken ct);
-    Task<UnitOption[]> DestinationUnits(CurrentAccess actor, CancellationToken ct);
-    Task<PageResult<LookupOption>> DestinationRooms(CurrentAccess actor, string? unitId, string? search, Guid? id, int page, int size, CancellationToken ct, string? roomKind = null);
+    Task<UnitOption[]> DestinationUnits(CurrentAccess actor, CancellationToken ct, string? fromUnitId = null);
+    Task<PageResult<LookupOption>> DestinationRooms(CurrentAccess actor, string? unitId, string? search, Guid? id, int page, int size, CancellationToken ct, string? roomKind = null, string? fromUnitId = null);
 }
 
 public interface IRepairOperations

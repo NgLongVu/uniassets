@@ -151,6 +151,33 @@ public sealed partial class AuthenticationTests
         Assert.Equal(HttpStatusCode.OK, (await staff.PostAsJsonAsync($"/api/v1/tickets/{ticket.Id}/progress", new ProgressInput("rejected", "Báo nhầm phòng", 0, ticket.Version))).StatusCode);
     }
     [Fact]
+    public async Task TransfersGoDownTheStructureOneLevelAtATime()
+    {
+        using var admin = await LoginAs(); var central = await SetupAssets(admin);
+        var faculty = await Created<Unit>(admin, "units", new UnitInput("K" + Guid.NewGuid().ToString("N"), "Khoa kiểm thử", "faculty", "TRUONG", Guid.Empty));
+        var department = await Created<Unit>(admin, "units", new UnitInput("B" + Guid.NewGuid().ToString("N"), "Bộ môn kiểm thử", "department", faculty.Id, Guid.Empty));
+        var room = await Created<Room>(admin, "rooms", new RoomInput("R" + Guid.NewGuid().ToString("N"), "Phòng bộ môn", department.Id, Guid.Empty));
+        // Không giao thẳng từ cấp trường xuống bộ môn.
+        var skip = await admin.PostAsJsonAsync("/api/v1/transfers", new TransferInput(central.Asset.Id, department.Id, room.Id, "Bộ môn", "Giao vượt cấp", Guid.Empty));
+        Assert.Equal(HttpStatusCode.Conflict, skip.StatusCode);
+        Assert.Contains("Khoa kiểm thử", await skip.Content.ReadAsStringAsync());
+        using var dean = await LoginUser(await fixture.CreateUserAsync("faculty", faculty.Id, ScopeType.Subtree));
+        using var staff = await LoginUser(await fixture.CreateUserAsync("department", department.Id, ScopeType.Self));
+        // Trường giao cho khoa, khoa xác nhận.
+        var toFaculty = await Created<Transfer>(admin, "transfers", new TransferInput(central.Asset.Id, faculty.Id, null, "Khoa", "Cấp cho khoa", Guid.Empty));
+        await Posted<Transfer>(dean, $"transfers/{toFaculty.Id}/confirm", new VersionInput(toFaculty.Version));
+        Assert.Contains(await dean.GetFromJsonAsync<UnitOption[]>($"/api/v1/lookups/transfer-units?fromUnitId={faculty.Id}") ?? [], x => x.Id == department.Id);
+        // Khoa giao cho bộ môn vào phòng của bộ môn, bộ môn xác nhận.
+        var toDepartment = await Created<Transfer>(dean, "transfers", new TransferInput(central.Asset.Id, department.Id, room.Id, "Bộ môn", "Khoa cấp cho bộ môn", Guid.Empty));
+        await Posted<Transfer>(staff, $"transfers/{toDepartment.Id}/confirm", new VersionInput(toDepartment.Version));
+        var asset = (await staff.GetFromJsonAsync<PageResult<Asset>>($"/api/v1/assets?search={central.Asset.Code}"))!.Items.Single();
+        Assert.Equal((department.Id, (Guid?)room.Id), (asset.UnitId, asset.RoomId));
+        // Bộ môn được trả lên khoa; gợi ý đơn vị nhận của bộ môn không có bộ môn khoa khác.
+        var other = await Created<Unit>(admin, "units", new UnitInput("O" + Guid.NewGuid().ToString("N"), "Bộ môn khoa khác", "department", central.Unit.Id, Guid.Empty));
+        Assert.DoesNotContain(await staff.GetFromJsonAsync<UnitOption[]>($"/api/v1/lookups/transfer-units?fromUnitId={department.Id}") ?? [], x => x.Id == other.Id);
+        Assert.Equal(HttpStatusCode.Created, (await staff.PostAsJsonAsync("/api/v1/transfers", new TransferInput(asset.Id, faculty.Id, null, "Khoa", "Trả về khoa", Guid.Empty))).StatusCode);
+    }
+    [Fact]
     public async Task SenderCanPickRoomOfDestinationUnitOutsideOwnRoomScope()
     {
         using var admin = await LoginAs(); var (unit, _, asset) = await SetupAssets(admin); var target = await SetupAssets(admin);

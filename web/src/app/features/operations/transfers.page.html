@@ -166,6 +166,7 @@
         label="Tài sản"
         [status]="assetStatus()"
         [selectedLabel]="selected()?.assetName ?? ''"
+        (chosen)="assetChosen($event)"
       /><label
         >Mã đơn vị nhận<input
           aria-label="Mã đơn vị nhận"
@@ -186,6 +187,7 @@
       ><app-lookup-select
         kind="transfer-rooms"
         [unitId]="destinationUnit()"
+        [fromUnitId]="sourceUnit()"
         [control]="form.controls.toRoomId"
         label="Phòng nhận"
         emptyLabel="Chưa bố trí phòng"
@@ -199,8 +201,9 @@
           maxlength="150" /></label
       ><label>Lý do<textarea formControlName="reason" maxlength="2000"></textarea></label>
       <p class="muted">
-        Có thể nhập mã đơn vị nhận ngoài phạm vi của bạn. Bên nhận phải có quyền xác nhận; tài sản
-        mới chuyển đi sau bước đó.
+        Bàn giao đi từng cấp: Phòng Quản trị cơ sở vật chất giao cho khoa hoặc phòng chức năng, khoa giao
+        cho bộ môn hoặc trung tâm trực thuộc, bộ môn xếp thiết bị vào phòng của mình. Không giao vượt cấp xuống
+        đơn vị nhỏ hơn. Bên nhận phải có quyền xác nhận; tài sản chỉ chuyển đi sau bước đó.
       </p>
       @if (correction()) {
         <label
