@@ -28,9 +28,9 @@ Các chức năng mở rộng sau gồm đặt phòng, mượn trả thiết b�
 | Vai trò | Trách nhiệm chính |
 | --- | --- |
 | Quản trị viên | Quản lý tài khoản, vai trò, khóa hoặc mở tài khoản và danh mục dùng chung. |
-| Cán bộ quản lý cơ sở vật chất | Tiếp nhận tài sản mua mới vào hệ thống (mặc định tại Phòng Quản trị cơ sở vật chất), sửa, xóa hồ sơ thiết bị theo điều kiện nghiệp vụ và cập nhật trạng thái; bàn giao tài sản xuống khoa và phòng chức năng; quản lý phòng, bàn giao, điều chuyển; tiếp nhận báo hỏng, phân công sửa chữa; tổ chức kiểm kê và xem báo cáo. |
+| Cán bộ quản lý cơ sở vật chất | Tiếp nhận tài sản mua mới vào hệ thống (mặc định tại Phòng Quản trị cơ sở vật chất), sửa, xóa hồ sơ thiết bị theo điều kiện nghiệp vụ và cập nhật trạng thái; bàn giao tài sản xuống khoa và phòng chức năng; quản lý phòng, bàn giao, điều chuyển; tiếp nhận báo hỏng, phân công sửa chữa, ký biên bản giao thiết bị đi sửa và nhận lại thiết bị kèm biên bản trả sau sửa (ai giao đi sửa thì người đó nhận lại); tổ chức kiểm kê và xem báo cáo. |
 | Trưởng khoa | Xem toàn bộ tài sản do khoa và các bộ môn, trung tâm, đơn vị con trực thuộc quản lý; xác nhận tài sản trường giao cho khoa và lập phiếu giao tiếp xuống bộ môn, trung tâm trực thuộc; lọc theo đơn vị và phòng; xem báo cáo, kết quả kiểm kê. |
-| Cán bộ bộ môn hoặc đơn vị | Nhận tài sản qua phiếu bàn giao, không tự thêm, sửa hồ sơ hoặc xóa tài sản; cập nhật tình trạng, điều chuyển, báo hỏng, nhận lại thiết bị sau sửa và đề nghị thanh lý trong cây đơn vị được cấp quyền; không được thao tác với tài sản của bộ môn khác chỉ vì đặt chung phòng. |
+| Cán bộ bộ môn hoặc đơn vị | Nhận tài sản qua phiếu bàn giao, không tự thêm, sửa hồ sơ hoặc xóa tài sản; cập nhật tình trạng, điều chuyển, báo hỏng và đề nghị thanh lý trong cây đơn vị được cấp quyền; không được thao tác với tài sản của bộ môn khác chỉ vì đặt chung phòng. |
 | Người kiểm kê khoa | Lập đợt kiểm kê theo phòng trong phạm vi khoa, ghi chính xác từng mã thiết bị, vị trí và tình trạng thực tế, lưu minh chứng và lịch sử; chỉ chốt khi đã đối chiếu khớp. |
 | Nhân viên kỹ thuật | Xem công việc được giao, cập nhật tiến độ, kết quả và chi phí sửa chữa. |
 | Giảng viên | Xem thiết bị trong đơn vị được cấp quyền; gửi và theo dõi báo hỏng. Không có quyền lập, sửa, xóa hoặc xem phiếu bàn giao. |

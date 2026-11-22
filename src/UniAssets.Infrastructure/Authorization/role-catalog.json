@@ -139,7 +139,6 @@
       "tickets.create",
       "tickets.update",
       "tickets.delete",
-      "repairs.confirm",
       "reports.read",
       "reports.export",
       "disposals.read",

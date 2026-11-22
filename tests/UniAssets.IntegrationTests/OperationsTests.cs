@@ -146,9 +146,10 @@ public sealed partial class AuthenticationTests
         Assert.Equal(HttpStatusCode.Forbidden, (await staff.PutAsJsonAsync($"/api/v1/assets/{asset.Id}", input with { Code = asset.Code, Version = asset.Version })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await staff.DeleteAsync($"/api/v1/assets/{asset.Id}?version={asset.Version}")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await staff.PostAsJsonAsync($"/api/v1/assets/{asset.Id}/status", new StatusInput("broken", "Bộ môn báo hiện trạng hỏng", asset.Version))).StatusCode);
-        // Đơn vị sử dụng được xác nhận kết thúc phiếu sửa chữa của mình.
+        // Bộ môn báo hỏng được, nhưng kết thúc phiếu và nhận lại thiết bị là việc của người phân công (cán bộ quản lý).
         var ticket = await Created<RepairTicket>(staff, "tickets", new TicketInput(null, department.Room.Id, "Ổ điện trong phòng bị hỏng", Guid.Empty));
-        Assert.Equal(HttpStatusCode.OK, (await staff.PostAsJsonAsync($"/api/v1/tickets/{ticket.Id}/progress", new ProgressInput("rejected", "Báo nhầm phòng", 0, ticket.Version))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync($"/api/v1/tickets/{ticket.Id}/progress", new ProgressInput("rejected", "Báo nhầm phòng", 0, ticket.Version))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsJsonAsync($"/api/v1/tickets/{ticket.Id}/progress", new ProgressInput("rejected", "Báo nhầm phòng", 0, ticket.Version))).StatusCode);
     }
     [Fact]
     public async Task TransfersGoDownTheStructureOneLevelAtATime()
