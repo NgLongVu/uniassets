@@ -1,0 +1,5 @@
+{
+  "authority": "http://127.0.0.1:5180/",
+  "clientId": "uniassets-web",
+  "apiBaseUrl": "/api/v1"
+}
