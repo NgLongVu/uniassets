@@ -1,0 +1,40 @@
+.preview/
+node_modules/
+.env
+.tools/
+.local/
+**/.local/
+**/bin/
+**/obj/
+**/TestResults/
+web/.angular/
+web/dist/
+web/playwright-report/
+web/test-results/
+deploy/.env
+*.pfx
+*.pem
+
+# Local credentials and private keys
+.env.*
+!.env.example
+!**/.env.example
+*.key
+*.p12
+
+# Database snapshots and runtime artifacts
+*.dump
+*.bak
+__pycache__/
+*.py[cod]
+*.log
+.vs/
+coverage/
+
+# Archived runtime data remains private
+*.db
+*.db-*
+*.sqlite*
+*.mdf
+*.ldf
+*.ndf
