@@ -1,0 +1,282 @@
+<div class="workspace-heading">
+  <div>
+    <h1>Quản lý tài khoản</h1>
+    <p>Tài khoản, trạng thái và phạm vi được lưu tại máy chủ.</p>
+  </div>
+  <a routerLink="/workspace">Về tổng quan</a>
+</div>
+@if (error() && !editing() && !roleEditing()) {
+  <p class="error-panel" role="alert">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="success-panel" role="status">{{ notice() }}</p>
+}
+<section class="panel">
+  <form class="toolbar" (submit)="$event.preventDefault(); find()">
+    <label
+      >Tìm tài khoản<input
+        aria-label="Tìm tài khoản"
+        [formControl]="search"
+        type="search"
+        maxlength="150"
+        placeholder="Email hoặc họ tên" /></label
+    ><button [disabled]="loading() || busy()">Tìm kiếm</button>
+    @if (auth.has('users.create')) {
+      <button type="button" (click)="createForm()" [disabled]="busy()">Tạo tài khoản</button>
+    }
+  </form>
+  @if (loading()) {
+    <p role="status">Đang tải tài khoản…</p>
+  } @else {
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Họ tên / Email</th>
+            <th>Vai trò và phạm vi</th>
+            <th>Trạng thái</th>
+            <th>Ngày tạo</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (user of rows(); track user.id) {
+            <tr>
+              <td>
+                <strong>{{ user.fullName }}</strong
+                ><br />{{ user.email }}
+              </td>
+              <td>
+                @for (g of user.grants; track $index) {
+                  <div>
+                    {{ g.roleName }} · {{ unitLabel(g.unitId) }} · {{ scopeLabel(g.scopeType) }}
+                  </div>
+                } @empty {
+                  Chưa cấp quyền
+                }
+              </td>
+              <td>
+                <app-status-badge
+                  [status]="user.isActive ? 'good' : 'retired'"
+                  [label]="user.isActive ? 'Hoạt động' : 'Đã khóa'"
+                />
+              </td>
+              <td>{{ user.createdAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td><button (click)="open(user)" [disabled]="busy()">Xem / quản lý</button></td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5">Không có tài khoản phù hợp.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination
+      [page]="page()"
+      [pageSize]="pageSize()"
+      [total]="total()"
+      [disabled]="busy() || loading() || !!error()"
+      label="tài khoản"
+      (changed)="paginate($event)"
+    />
+  }
+</section>
+@if (editing()) {
+  <app-side-panel
+    #sheet
+    [title]="selected() ? 'Quản lý tài khoản' : 'Tạo tài khoản'"
+    [dirty]="userDirty()"
+    [busy]="busy()"
+    [error]="error()"
+    [wide]="false"
+    (closed)="editing.set(false)"
+    (reloadRequested)="editing.set(false); load()"
+    ><div class="toolbar">
+      <h2>{{ selected() ? 'Quản lý ' + selected()!.email : 'Tạo tài khoản' }}</h2>
+      <button (click)="sheet.requestClose()" [disabled]="busy()">Đóng</button>
+    </div>
+    @if (!selected()) {
+      <form [formGroup]="form" (ngSubmit)="create()" class="form-grid">
+        <label
+          >Họ tên<input
+            aria-label="Họ tên"
+            formControlName="fullName"
+            maxlength="150"
+            autocomplete="name" /></label
+        ><label
+          >Email<input
+            aria-label="Email"
+            formControlName="email"
+            type="email"
+            autocomplete="off"
+            maxlength="256" /></label
+        ><label
+          >Mật khẩu ban đầu<input
+            aria-label="Mật khẩu ban đầu"
+            formControlName="password"
+            type="password"
+            autocomplete="new-password"
+            maxlength="128"
+        /></label>
+        <p class="muted">
+          Ít nhất 12 ký tự, có chữ hoa, chữ thường, số và ký hiệu. Tài khoản mới chưa có quyền truy
+          cập nghiệp vụ.
+        </p>
+        <button [disabled]="busy() || form.invalid || !form.dirty">Tạo tài khoản</button>
+      </form>
+    } @else {
+      <nav class="tabs" aria-label="Quản lý tài khoản">
+        <button [class.active]="accountTab() === 'profile'" (click)="switchTab('profile')">
+          Thông tin
+        </button>
+        @if (admin() && auth.has('users.assign_role')) {
+          <button [class.active]="accountTab() === 'roles'" (click)="switchTab('roles')">
+            Vai trò & phạm vi
+          </button>
+        }
+        <button [class.active]="accountTab() === 'security'" (click)="switchTab('security')">
+          Bảo mật
+        </button>
+      </nav>
+      @if (accountTab() === 'profile') {
+        <p class="muted">{{ selected()!.email }}</p>
+      }
+      @if (accountTab() === 'profile' && auth.has('users.update')) {
+        <form (submit)="$event.preventDefault(); saveProfile()" class="toolbar">
+          <label>Họ tên<input aria-label="Họ tên" [formControl]="profile" maxlength="150" /></label
+          ><button [disabled]="busy() || profile.invalid || !profile.dirty">Lưu họ tên</button>
+        </form>
+      }
+      @if (accountTab() === 'security' && admin() && auth.has('users.update')) {
+        <form (submit)="$event.preventDefault(); savePassword()" class="toolbar">
+          <label
+            >Mật khẩu mới<input
+              aria-label="Mật khẩu mới"
+              [formControl]="password"
+              type="password"
+              autocomplete="new-password"
+              maxlength="128" /></label
+          ><button [disabled]="busy() || password.invalid || !password.dirty">
+            Đặt lại mật khẩu
+          </button>
+        </form>
+      }
+      @if (accountTab() === 'roles' && admin() && auth.has('users.assign_role')) {
+        <h3>Vai trò và phạm vi</h3>
+        <ul class="role-list">
+          @for (g of grants(); track $index) {
+            <li>
+              {{ roleLabel(g.roleCode) }} · {{ unitLabel(g.unitId) }} ·
+              {{ scopeLabel(g.scopeType) }}
+              <button (click)="removeGrant($index)" [disabled]="busy()">
+                Bỏ vai trò {{ g.roleCode }}
+              </button>
+            </li>
+          } @empty {
+            <li>Chưa có vai trò.</li>
+          }
+        </ul>
+        <form [formGroup]="grant" (ngSubmit)="addGrant()" class="toolbar">
+          <label
+            >Vai trò<select aria-label="Vai trò" formControlName="roleCode">
+              @for (role of roles(); track role.code) {
+                <option [value]="role.code">{{ role.name }}</option>
+              }
+            </select></label
+          ><label
+            >Phạm vi<select aria-label="Phạm vi" formControlName="scopeType">
+              <option value="self">Một đơn vị</option>
+              <option value="subtree">Cây đơn vị</option>
+              <option value="all">Toàn trường</option>
+            </select></label
+          ><label
+            >Đơn vị<select aria-label="Đơn vị" formControlName="unitId">
+              <option value="">Chọn đơn vị</option>
+              @for (unit of units(); track unit.id) {
+                <option [value]="unit.id">{{ unit.name }}</option>
+              }
+            </select></label
+          ><button [disabled]="busy()">Thêm vào danh sách</button>
+        </form>
+        <button (click)="saveGrants()" [disabled]="busy() || !grantsDirty()">
+          Lưu danh sách vai trò
+        </button>
+      }
+      <div class="toolbar danger-zone" [hidden]="accountTab() !== 'security'">
+        @if (auth.has('users.disable')) {
+          <button
+            (click)="pending.set('active')"
+            [disabled]="busy() || selected()!.id === auth.actor()?.userId"
+          >
+            {{ selected()!.isActive ? 'Khóa tài khoản' : 'Mở tài khoản' }}
+          </button>
+        }
+        @if (auth.has('users.delete')) {
+          <button
+            (click)="pending.set('delete')"
+            [disabled]="busy() || selected()!.id === auth.actor()?.userId"
+          >
+            Xóa tài khoản
+          </button>
+        }
+      </div>
+      @if (pending()) {
+        <div class="confirmation">
+          <p>
+            {{
+              pending() === 'delete'
+                ? 'Xóa tài khoản chưa có lịch sử? Tài khoản đã có lịch sử chỉ được khóa.'
+                : 'Xác nhận đổi trạng thái? Các phiên hiện tại sẽ bị thu hồi.'
+            }}
+          </p>
+          <button (click)="confirm()" [disabled]="busy()">Xác nhận</button>
+          <button (click)="pending.set(null)" [disabled]="busy()">Hủy</button>
+        </div>
+      }
+    }
+  </app-side-panel>
+}
+@if (admin() && auth.has('roles.manage')) {
+  <section class="panel editor">
+    <h2>Cấu hình quyền theo vai trò</h2>
+    <div class="toolbar">
+      @for (role of roles(); track role.code) {
+        @if (role.code !== 'admin') {
+          <button (click)="openRole(role)" [disabled]="busy()">{{ role.name }}</button>
+        }
+      }
+    </div>
+    @if (roleEditing()) {
+      <app-side-panel
+        #roleSheet
+        [title]="roleEditing()!.name"
+        [dirty]="roleDirty()"
+        [busy]="busy()"
+        [error]="error()"
+        (closed)="roleEditing.set(null)"
+        (reloadRequested)="roleEditing.set(null); load()"
+        ><p class="muted">
+          Chọn các quyền nghiệp vụ được phép thực hiện. Phạm vi đơn vị được cấp riêng cho từng tài
+          khoản.
+        </p>
+        <div class="permission-checks">
+          @for (permission of permissions(); track permission) {
+            <label
+              ><input
+                type="checkbox"
+                [checked]="permissionDraft().includes(permission)"
+                (change)="toggle(permission, $any($event.target).checked)"
+                [disabled]="busy()"
+              />{{ permissionLabel(permission) }}</label
+            >
+          }
+        </div>
+        <button (click)="saveRole()" [disabled]="busy() || !roleDirty()">Lưu quyền vai trò</button>
+        <button (click)="roleSheet.requestClose()" [disabled]="busy()">
+          Hủy cấu hình
+        </button></app-side-panel
+      >
+    }
+  </section>
+}
