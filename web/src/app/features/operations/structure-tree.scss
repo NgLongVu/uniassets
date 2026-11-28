@@ -1,0 +1,98 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.org-tree {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  max-height: 65vh;
+  overflow: auto;
+}
+.org-branch {
+  margin: 5px 0;
+}
+.org-node {
+  display: flex;
+  align-items: flex-start;
+  border-radius: 10px;
+  border: 1px solid transparent;
+}
+.org-node.selected {
+  background: #edf2ff;
+  border-color: #b8c8ff;
+}
+.org-tree button {
+  font: inherit;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  text-align: left;
+}
+.org-tree button:focus-visible {
+  outline: 2px solid #315efb;
+  outline-offset: -2px;
+}
+.org-toggle {
+  min-width: 36px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  font-size: 20px !important;
+  padding: 0 !important;
+}
+.org-toggle:disabled {
+  opacity: 0.3;
+}
+.org-unit-select {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 8px !important;
+  white-space: normal;
+}
+.org-unit-select strong,
+.org-unit-select span,
+.org-unit-select small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.org-unit-select span {
+  font-size: 11px;
+  color: #58657e;
+  margin-top: 4px;
+}
+.org-unit-select small {
+  font-size: 10px;
+  color: #58657e;
+}
+.org-rooms {
+  list-style: none;
+  margin: 0 0 8px 20px;
+  padding: 0 0 0 10px;
+  border-left: 1px solid #d9e0ef;
+}
+.org-rooms li {
+  margin: 4px 0;
+  font-size: 12px;
+}
+.org-rooms button {
+  display: flex;
+  gap: 7px;
+  width: 100%;
+  padding: 8px 6px !important;
+  min-height: 44px;
+  white-space: normal;
+}
+.org-rooms button:hover {
+  background: #f2f5fb;
+}
+.org-rooms strong,
+.org-rooms small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.org-rooms small {
+  font-size: 10px;
+  color: #58657e;
+  margin-top: 4px;
+}

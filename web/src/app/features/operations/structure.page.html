@@ -1,0 +1,386 @@
+<h1>Đơn vị & phòng</h1>
+<p class="page-description">Quản lý cơ cấu đơn vị và danh mục phòng sử dụng tài sản.</p>
+<nav class="tabs" aria-label="Danh mục cơ sở vật chất">
+  <button [class.active]="catalog() === 'rooms'" (click)="catalog.set('rooms')">
+    Đơn vị và phòng
+  </button>
+  <button [class.active]="catalog() === 'buildings'" (click)="catalog.set('buildings')">
+    Tòa nhà
+  </button>
+  <button [class.active]="catalog() === 'staff'" (click)="catalog.set('staff')">
+    Người phụ trách
+  </button>
+</nav>
+<app-operation-state
+  [loadFailed]="failedLoad()"
+  (retry)="load()"
+  [error]="unitOpen() || roomOpen() || campusEdit() ? '' : error()"
+  [notice]="notice()"
+  [loading]="loading()"
+  [busy]="busy()"
+  [confirmation]="confirmation()?.message ?? ''"
+  (confirmed)="confirm()"
+  (cancelled)="confirmation.set(null)"
+/>
+@if (catalog() === 'rooms') {
+  <div class="structure-layout">
+    <section class="panel">
+      <div class="toolbar">
+        <h2>Cơ cấu đơn vị</h2>
+        @if (globalUnitPermission('units.create')) {
+          <button class="primary" (click)="editUnit(null)" [disabled]="busy() || loading()">
+            Thêm đơn vị
+          </button>
+        }
+      </div>
+      <button class="unit-all" (click)="selectUnit('')">Tất cả phòng</button>
+      <div class="unit-create-actions">
+        @if (globalUnitPermission('units.create')) {
+          <button (click)="addUnit('center')" [disabled]="busy() || loading()">Thêm trung tâm</button>
+          <button (click)="addUnit('office')" [disabled]="busy() || loading()">Thêm phòng ban</button>
+        }
+      </div>
+      <p class="room-guidance">Mở dấu + để xem bộ môn, trung tâm và các phòng trực thuộc. Nhấp tên phòng để xem thiết bị và người chịu trách nhiệm.</p>
+      <app-structure-tree [units]="units()" [selectedId]="selectedUnit()" [disabled]="busy() || loading()" (unitSelected)="selectUnit($event)" (roomSelected)="selectRoom($event)" />
+      @if (selectedOrgUnit(); as unit) {
+        <div class="selected-unit-actions">
+          @if (globalUnitPermission('units.update') && !unit.isContext) { <button (click)="editUnit(unit)" [disabled]="busy() || loading()">Sửa đơn vị đang chọn</button> }
+          @if (globalUnitPermission('units.delete') && !unit.isContext) { <button (click)="remove('units',unit)" [disabled]="busy() || loading()">Xóa đơn vị đang chọn</button> }
+        </div>
+      }
+    </section>
+    <section class="panel">
+      <div class="toolbar">
+        <h2>Phòng</h2>
+        @if (auth.has('rooms.create')) {
+          <button class="primary" (click)="editRoom(null)" [disabled]="busy() || loading()">
+            Thêm phòng
+          </button>
+        }
+      </div>
+      <form class="toolbar" [formGroup]="roomFilter" (ngSubmit)="searchRooms()">
+        <label
+          >Tìm phòng<input
+            type="search"
+            aria-label="Tìm phòng"
+            [formControl]="roomSearch"
+            maxlength="150"
+            placeholder="Mã hoặc tên phòng"
+        /></label>
+        <button [disabled]="loading() || busy()">Tìm phòng</button>
+      </form>
+      <p class="muted">
+        {{ selectedUnit() ? unitPath(selectedUnit()) + ' và các đơn vị trực thuộc' : 'Tất cả đơn vị trong phạm vi' }} ·
+        {{ roomTotal() }} phòng
+      </p>
+      <div class="table-scroll" [hidden]="loading() || failedLoad()">
+        <table>
+          <thead>
+            <tr>
+              <th>Phòng</th>
+              <th>Đơn vị phụ trách</th>
+              <th>Người chịu trách nhiệm</th>
+              <th>Thiết bị</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (room of filteredRooms(); track room.id) {
+              <tr>
+                <td>
+                  <strong>{{ room.name }}</strong
+                  ><small>{{ room.code }}</small>
+                </td>
+                <td>
+                  <span class="room-path">{{ unitPath(room.unitId) }}</span><small>{{ buildingName(room.buildingId) }}</small
+                  ><small>{{ roomKind(room.kind) }} · Tối đa {{ room.capacity }} tài sản</small
+                  >
+                </td>
+                <td>
+                  @if (room.responsiblePerson; as person) {
+                    <strong>{{ person.fullName }}</strong><small>{{ person.code }} · {{ person.jobTitle }}</small>
+                    @if (person.email) { <a class="responsible-contact" [href]="'mailto:' + person.email">{{ person.email }}</a> }
+                  } @else { <span class="muted">Chưa phân công</span> }
+                </td>
+                <td>
+                  <span class="room-device-count">{{ room.assetCount ?? '—' }}</span><small>thiết bị được xem</small>
+                </td>
+                <td>
+                  <div class="row-actions">
+                    <button (click)="viewingRoom.set(room)" [disabled]="busy() || loading()">Xem thiết bị / phụ trách</button>
+                    @if (can('rooms.update', room.unitId)) {
+                      <button (click)="editRoom(room)" [disabled]="busy() || loading()">Sửa</button>
+                    }
+                    @if (can('rooms.delete', room.unitId)) {
+                      <button (click)="remove('rooms', room)" [disabled]="busy() || loading()">
+                        Xóa
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty-state">Chưa có phòng trong đơn vị này.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination
+        [page]="roomPage()"
+        [pageSize]="roomPageSize()"
+        [total]="roomTotal()"
+        [disabled]="loading() || busy() || failedLoad()"
+        label="phòng"
+        (changed)="paginateRooms($event)"
+      />
+    </section>
+  </div>
+}
+@if (unitOpen()) {
+  <app-side-panel
+    #sheet
+    [title]="unitEdit() ? 'Sửa đơn vị' : 'Thêm đơn vị'"
+    [dirty]="unitForm.dirty"
+    [busy]="busy()"
+    [error]="error()"
+    [wide]="false"
+    (closed)="unitOpen.set(false)"
+    (reloadRequested)="unitOpen.set(false); load()"
+    ><h2>{{ unitEdit() ? 'Sửa đơn vị' : 'Thêm đơn vị' }}</h2>
+    <form [formGroup]="unitForm" (ngSubmit)="saveUnit()" class="form-grid">
+      <label
+        >Mã<input
+          aria-label="Mã"
+          formControlName="id"
+          [readOnly]="!!unitEdit()"
+          maxlength="80" /></label
+      ><label
+        >Tên đơn vị<input aria-label="Tên đơn vị" formControlName="name" maxlength="200" /></label
+      ><label
+        >Loại<select aria-label="Loại" formControlName="type">
+          <option value="school">Trường</option>
+          <option value="faculty">Khoa</option>
+          <option value="department">Bộ môn</option>
+          <option value="center">Trung tâm trực thuộc khoa</option>
+          <option value="office">Phòng ban</option>
+          <option value="group">Nhóm</option>
+        </select></label
+      ><label
+        >Đơn vị cha<select aria-label="Đơn vị cha" formControlName="parentId">
+          <option value="">Không có</option>
+          @for (unit of units(); track unit.id) {
+            @if (unit.id !== unitEdit()?.id && (unitForm.controls.type.value !== 'center' || unit.type === 'faculty')) {
+              <option [value]="unit.id">{{ unit.name }}</option>
+            }
+          }
+        </select></label
+      >
+      @if (unitForm.controls.type.value === 'center') { <p class="room-guidance">Trung tâm trực thuộc một khoa. Chọn khoa tại Đơn vị cha.</p> }
+      @if (unitForm.controls.type.value === 'office') { <p class="room-guidance">Phòng ban là đơn vị quản lý. Thêm các phòng sử dụng thiết bị bên trong đơn vị này.</p> }
+      <button [disabled]="busy() || unitForm.invalid || !unitForm.dirty || ((unitForm.controls.type.value === 'center' || unitForm.controls.type.value === 'office') && !unitForm.controls.parentId.value)">Lưu đơn vị</button
+      ><button type="button" (click)="sheet.requestClose()" [disabled]="busy() || loading()">
+        Đóng
+      </button>
+    </form></app-side-panel
+  >
+}
+@if (roomOpen()) {
+  <app-side-panel
+    #sheet
+    [title]="roomEdit() ? 'Sửa phòng' : 'Thêm phòng'"
+    [dirty]="roomForm.dirty"
+    [busy]="busy()"
+    [error]="error()"
+    [wide]="false"
+    (closed)="roomOpen.set(false)"
+    (reloadRequested)="roomOpen.set(false); load()"
+    ><h2>{{ roomEdit() ? 'Sửa phòng' : 'Thêm phòng' }}</h2>
+    <form [formGroup]="roomForm" (ngSubmit)="saveRoom()" class="form-grid">
+      <label>Mã phòng<input aria-label="Mã phòng" formControlName="code" maxlength="80" /></label
+      ><label
+        >Tên phòng<input aria-label="Tên phòng" formControlName="name" maxlength="200" /></label
+      ><label
+        >Khoa / khối quản lý<select aria-label="Khoa / khối quản lý" [formControl]="roomFaculty" (change)="selectRoomFaculty()">
+          <option value="">Bước 1: Chọn khoa / phòng ban</option>
+          @for (unit of roomRoots(); track unit.id) {
+              <option [value]="unit.id">{{ unit.name }}</option>
+          }
+        </select></label><label
+        >Đơn vị phụ trách<select aria-label="Đơn vị phụ trách" formControlName="unitId">
+          <option value="">Bước 2: Chọn bộ môn / trung tâm / đơn vị</option>
+          @for (entry of roomUnitOptions(); track entry.unit.id) {
+            <option [value]="entry.unit.id">{{ unitType(entry.unit.type) }} · {{ unitPath(entry.unit.id) }}</option>
+          }
+        </select></label
+      ><label
+        >Tòa nhà<select formControlName="buildingId">
+          <option value="">Chưa chọn</option>
+          @for (row of buildings(); track row.id) {
+            <option [value]="row.id">{{ row.code }} · {{ row.name }}</option>
+          }
+        </select></label
+      >
+      <label
+        >Loại phòng<select formControlName="kind">
+          <option value="classroom">Phòng học</option>
+          <option value="computer_lab">Phòng máy</option>
+          <option value="laboratory">Phòng thí nghiệm</option>
+          <option value="office">Văn phòng</option>
+          <option value="warehouse">Kho</option>
+          <option value="technical">Phòng kỹ thuật</option>
+        </select></label
+      >
+      <label
+        >Sức chứa tài sản<input formControlName="capacity" type="number" min="1" max="2000"
+      /></label>
+      <label
+        >Người phụ trách<select aria-label="Người phụ trách" formControlName="responsibleStaffId">
+          <option value="">Chưa phân công</option>
+          @for (row of staff(); track row.id) {
+            <option [value]="row.id">{{ row.fullName }} · {{ row.code }} · {{ unitName(row.unitId) }} · {{ row.jobTitle }}</option>
+          }
+        </select></label
+      >
+      <p class="room-guidance">Chọn người phụ trách từ danh sách nhân sự trong phạm vi bạn được xem, kể cả người thuộc đơn vị khác. Nếu chưa có người cần chọn, thêm tại tab Người phụ trách. Sau khi tạo phòng, dùng Bàn giao để đưa thiết bị vào phòng.</p>
+      <button [disabled]="busy() || roomForm.invalid || roomFaculty.invalid || !roomForm.dirty">Lưu phòng</button
+      ><button type="button" (click)="sheet.requestClose()" [disabled]="busy() || loading()">
+        Đóng
+      </button>
+    </form></app-side-panel
+  >
+}
+@if (viewingRoom(); as room) {
+  <app-room-contents [roomId]="room.id" [unitPath]="unitPath(room.unitId)" (closed)="viewingRoom.set(null)" />
+}
+
+@if (catalog() === 'buildings') {
+  <section class="panel">
+    <div class="toolbar">
+      <h2>Tòa nhà</h2>
+      @if (auth.has('rooms.create')) {
+        <button (click)="editCampus('building', null)">Thêm tòa nhà</button>
+      }
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Mã / Tên</th>
+            <th>Đơn vị</th>
+            <th>Địa chỉ</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of visibleBuildings(); track row.id) {
+            <tr>
+              <td>{{ row.code }} · {{ row.name }}</td>
+              <td>{{ unitName(row.unitId) }}</td>
+              <td>{{ row.address }}</td>
+              <td>
+                @if (can('rooms.update', row.unitId)) {
+                  <button (click)="editCampus('building', row)">Sửa tòa nhà</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination
+      [page]="buildingPage()"
+      [pageSize]="buildingPageSize()"
+      [total]="buildings().length"
+      [disabled]="loading() || busy() || failedLoad()"
+      label="tòa nhà"
+      (changed)="paginateBuildings($event)"
+    />
+  </section>
+}
+@if (catalog() === 'staff') {
+  <section class="panel">
+    <div class="toolbar">
+      <h2>Người phụ trách</h2>
+      @if (auth.has('rooms.create')) {
+        <button (click)="editCampus('staff', null)">Thêm người phụ trách</button>
+      }
+    </div>
+    <form class="toolbar" [formGroup]="staffFilter" (ngSubmit)="staffPage.set(1)">
+      <label
+        >Tìm người phụ trách<input
+          type="search"
+          formControlName="search"
+          (input)="staffPage.set(1)"
+          placeholder="Mã, họ tên, đơn vị hoặc chức trách"
+      /></label>
+      <button>Tìm người phụ trách</button>
+    </form>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Mã / Họ tên</th>
+            <th>Đơn vị</th>
+            <th>Chức trách</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of visibleStaff(); track row.id) {
+            <tr>
+              <td>{{ row.code }} · {{ row.fullName }}</td>
+              <td>{{ unitName(row.unitId) }}</td>
+              <td>{{ row.jobTitle }}</td>
+              <td>
+                @if (can('rooms.update', row.unitId)) {
+                  <button (click)="editCampus('staff', row)">Sửa người phụ trách</button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4">Không có người phụ trách phù hợp.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination
+      [page]="staffPage()"
+      [pageSize]="staffPageSize()"
+      [total]="filteredStaff().length"
+      [disabled]="loading() || busy() || failedLoad()"
+      label="người phụ trách"
+      (changed)="paginateStaff($event)"
+    />
+  </section>
+}
+@if (campusEdit()) {
+  <app-side-panel
+    #campus
+    title="Danh mục cơ sở vật chất"
+    [dirty]="campusForm.dirty"
+    [busy]="busy()"
+    [error]="error()"
+    [wide]="false"
+    (closed)="campusEdit.set(null)"
+    ><form [formGroup]="campusForm" (ngSubmit)="saveCampus()" class="form-grid">
+      <label>Mã danh mục<input formControlName="code" /></label
+      ><label>Tên danh mục<input formControlName="name" /></label
+      ><label
+        >Đơn vị quản lý<select formControlName="unitId">
+          <option value="">Chọn đơn vị</option>
+          @for (u of units(); track u.id) {
+            <option [value]="u.id">{{ u.name }}</option>
+          }
+        </select></label
+      ><label
+        >{{ campusEdit() === 'building' ? 'Địa chỉ' : 'Chức trách'
+        }}<input formControlName="detail" /></label
+      ><button [disabled]="busy() || campusForm.invalid || !campusForm.dirty">Lưu danh mục</button
+      ><button type="button" (click)="campus.requestClose()">Đóng</button>
+    </form></app-side-panel
+  >
+}
