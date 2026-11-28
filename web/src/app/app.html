@@ -1,0 +1,80 @@
+<a class="skip-link" href="#main-content">Chuyển đến nội dung</a>
+<div [class.app-shell]="!!auth.actor()">
+  @if (auth.actor()) {
+    @if (menuOpen()) {
+      <button class="nav-backdrop" aria-label="Đóng menu điều hướng" (click)="closeMenu()"></button>
+    }
+    <aside
+      class="app-sidebar"
+      [class.is-open]="menuOpen()"
+      [cdkTrapFocus]="menuOpen()"
+      [cdkTrapFocusAutoCapture]="menuOpen()"
+      [attr.inert]="null"
+    >
+      <a class="brand" routerLink="/workspace"
+        ><span class="brand-symbol" aria-hidden="true">U</span
+        ><span>UniAssets<small>QUẢN LÝ TÀI SẢN</small></span></a
+      >
+      <div class="sidebar-context">
+        <span class="context-dot" aria-hidden="true"></span>
+        <div>Không gian làm việc<small>Quản trị cơ sở vật chất</small></div>
+      </div>
+      <app-feature-nav />
+      <div class="sidebar-foot">
+        <span class="avatar">{{ auth.actor()!.fullName.slice(0, 1) }}</span>
+        <div>
+          <strong>{{ auth.actor()!.fullName }}</strong
+          ><small>{{ auth.actor()!.roles[0]?.roleName || 'Chưa cấp vai trò' }}</small>
+        </div>
+      </div>
+    </aside>
+  }
+  <div class="app-content">
+    @if (auth.actor()) {
+      <header class="app-topbar">
+        <button
+          class="icon-button mobile-menu"
+          #menuButton
+          aria-label="Mở menu điều hướng"
+          [attr.aria-expanded]="menuOpen()"
+          (click)="menuOpen.set(!menuOpen())"
+        >
+          <app-icon name="menu" />
+        </button>
+        <nav aria-label="Đường dẫn" class="breadcrumb">
+          <a routerLink="/workspace">Không gian làm việc</a><app-icon name="chevron" /><span>{{
+            title()
+          }}</span>
+        </nav>
+        <div class="topbar-account">
+          <span class="avatar">{{ auth.actor()!.fullName.slice(0, 1) }}</span
+          ><span
+            ><strong>{{ auth.actor()!.fullName }}</strong
+            ><small>{{ auth.actor()!.roles[0]?.roleName || 'Chưa cấp vai trò' }}</small></span
+          >
+        </div>
+        <button class="logout-button" (click)="logout()" [disabled]="leaving()">
+          <app-icon name="logout" />{{ leaving() ? 'Đang đăng xuất…' : 'Đăng xuất' }}
+        </button>
+      </header>
+    } @else {
+      <header class="site-header">
+        <a class="brand" href="/" aria-label="UniAssets — Trang chủ"
+          ><span class="brand-symbol" aria-hidden="true">U</span
+          ><span>UniAssets<small>QUẢN LÝ CƠ SỞ VẬT CHẤT</small></span></a
+        ><span class="header-label">HỆ THỐNG QUẢN TRỊ ĐẠI HỌC</span>
+      </header>
+    }
+    <main id="main-content" tabindex="-1">
+      @if (error()) {
+        <p class="error-panel" role="alert">{{ error() }}</p>
+      }
+      <router-outlet />
+    </main>
+  </div>
+  @if (!auth.actor()) {
+    <footer class="site-footer">
+      <span>UniAssets · Cơ sở vật chất & thiết bị</span><span>Truy cập theo vai trò và đơn vị</span>
+    </footer>
+  }
+</div>

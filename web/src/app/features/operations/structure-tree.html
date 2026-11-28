@@ -1,0 +1,66 @@
+<ul class="org-tree" aria-label="Cây khoa, đơn vị và phòng">
+  @for (entry of visible(); track entry.unit.id) {
+    <li class="org-branch" [style.padding-left.px]="entry.depth * 14">
+      <div class="org-node" [class.selected]="selectedId() === entry.unit.id">
+        <button
+          class="org-toggle"
+          [attr.aria-label]="
+            (expanded().has(entry.unit.id) ? 'Thu gọn ' : 'Mở rộng ') + entry.unit.name
+          "
+          [attr.aria-expanded]="expanded().has(entry.unit.id)"
+          [disabled]="disabled() || !expandable(entry.unit)"
+          (click)="toggle(entry.unit)"
+        >
+          {{ expanded().has(entry.unit.id) ? '−' : '+' }}
+        </button>
+        <button class="org-unit-select" (click)="select(entry.unit)" [disabled]="disabled()">
+          <strong>{{ entry.unit.name }}</strong
+          ><span>{{ label(entry.unit) }} · {{ entry.unit.subtreeRooms ?? 0 }} phòng</span>
+          @if (entry.unit.isContext) {
+            <small>Cấp quản lý · chỉ xem phòng trong phạm vi</small>
+          }
+        </button>
+      </div>
+      @if (expanded().has(entry.unit.id)) {
+        @if (rooms()[entry.unit.id]; as branch) {
+          <ul class="org-rooms" [attr.aria-label]="'Phòng trực thuộc ' + entry.unit.name">
+            @for (row of branch.rows; track row.room.id) {
+              <li>
+                <button (click)="roomSelected.emit(row.room)" [disabled]="disabled()">
+                  <app-icon name="building" /><span
+                    ><strong>{{ row.room.code }} · {{ row.room.name }}</strong>
+                    <small>{{
+                      row.responsiblePerson?.fullName || 'Chưa phân công người phụ trách'
+                    }}</small>
+                    <small>{{
+                      row.assetCount === null
+                        ? 'Chưa có quyền xem thiết bị'
+                        : row.assetCount + ' thiết bị trong phạm vi'
+                    }}</small>
+                  </span>
+                </button>
+              </li>
+            }
+            @if (branch.loading) {
+              <li role="status">Đang tải phòng…</li>
+            }
+            @if (branch.error) {
+              <li role="alert">
+                {{ branch.error }} <button (click)="loadRooms(entry.unit.id)">Thử lại</button>
+              </li>
+            }
+            @if (!branch.loading && !branch.error && branch.rows.length < branch.total) {
+              <li>
+                <button (click)="loadRooms(entry.unit.id, true)">
+                  Xem thêm phòng ({{ branch.rows.length }}/{{ branch.total }})
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      }
+    </li>
+  } @empty {
+    <li>Chưa có đơn vị trong phạm vi được xem.</li>
+  }
+</ul>
