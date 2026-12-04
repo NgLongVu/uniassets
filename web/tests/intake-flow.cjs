@@ -4,7 +4,12 @@ const path = require('node:path');
 module.exports = async (page, images, sourceName) => {
   await expect(page.getByRole('link', { name: 'Hồ sơ công khai', exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Tài sản', exact: true }).click();
-  await page.getByRole('link', { name: 'Đối soát và tiếp nhận', exact: true }).click();
+  // Trang Tài sản không còn liên kết tới tiếp nhận (235f3b5); mở route trong SPA để giữ token trong bộ nhớ.
+  await expect(page.getByRole('link', { name: 'Đối soát và tiếp nhận', exact: true })).toHaveCount(0);
+  await page.evaluate(() => {
+    history.pushState(null, '', '/assets/intake');
+    dispatchEvent(new PopStateEvent('popstate', { state: null }));
+  });
   await expect(page).toHaveURL(/\/assets\/intake(?:\?|$)/);
   await expect(page.getByRole('heading', { name: 'Tiếp nhận tài sản', exact: true })).toBeVisible();
   await page.getByLabel('Tìm hồ sơ nguồn', { exact: true }).fill(sourceName);
