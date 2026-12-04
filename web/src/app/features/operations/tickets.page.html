@@ -70,7 +70,10 @@
                   <button (click)="claim(row)" [disabled]="busy() || loading()">Tiếp nhận sửa chữa</button>
                 }
                 <button (click)="edit(row)" [disabled]="busy() || loading()">Xem / xử lý</button>
-                @if (row.status === 'new' && canRecord('tickets.delete', row.unitId, row.creatorId, row.technicianId)) {
+                @if (
+                  row.status === 'new' &&
+                  canRecord('tickets.delete', row.unitId, row.creatorId, row.technicianId)
+                ) {
                   <button (click)="remove(row)" [disabled]="busy() || loading()">Xóa</button>
                 }
               </div>
@@ -84,13 +87,14 @@
       </tbody>
     </table>
   </div>
-  <div class="toolbar pagination">
-    <button (click)="move(-1)" [disabled]="page() <= 1 || busy() || loading()">Trang trước</button
-    ><span>Trang {{ page() }} · {{ total() }} yêu cầu</span
-    ><button (click)="move(1)" [disabled]="page() * 20 >= total() || busy() || loading()">
-      Trang sau
-    </button>
-  </div>
+  <app-pagination
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [total]="total()"
+    [disabled]="busy() || loading() || failedLoad()"
+    label="yêu cầu sửa chữa"
+    (changed)="paginate($event)"
+  />
 </section>
 @if (editing()) {
   <app-side-panel

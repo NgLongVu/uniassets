@@ -1,3 +1,4 @@
+import { Pagination, PageSelection, loadPage } from '../../shared/pagination';
 import { LookupOption } from '../../shared/lookup.api';
 import { LookupSelect } from '../../shared/lookup-select';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -16,6 +17,7 @@ import { RepairAssetState } from './repair-asset-state';
   selector: 'app-tickets-page',
   imports: [
     RepairAssetState,
+    Pagination,
     LookupSelect,
     FieldFeedback,
     SidePanel,
@@ -46,6 +48,7 @@ export class TicketsPage extends OperationPage implements OnInit {
   readonly rows = signal<Ticket[]>([]);
   readonly total = signal(0);
   readonly page = signal(1);
+  readonly pageSize = signal(20);
   readonly editing = signal(false);
   readonly selected = signal<Ticket | null>(null);
   readonly technicians = signal<{ id: string; fullName: string; email: string }[]>([]);
@@ -89,7 +92,10 @@ export class TicketsPage extends OperationPage implements OnInit {
     this.progress.controls.result.updateValueAndValidity({ emitEvent: false });
   }
   canEdit(row: Ticket) {
-    return row.status === 'new' && this.canRecord('tickets.update', row.unitId, row.creatorId, row.technicianId);
+    return (
+      row.status === 'new' &&
+      this.canRecord('tickets.update', row.unitId, row.creatorId, row.technicianId)
+    );
   }
   async ngOnInit() {
     await this.load();
@@ -97,13 +103,19 @@ export class TicketsPage extends OperationPage implements OnInit {
   async load() {
     await this.fetch(async () => {
       await this.references();
-      const data = await this.api.get<Page<Ticket>>('tickets', { page: this.page(), pageSize: 20 });
+      const data = await loadPage(
+        (page, pageSize) => this.api.get<Page<Ticket>>('tickets', { page, pageSize }),
+        this.page(),
+        this.pageSize(),
+      );
+      this.page.set(data.page);
       this.rows.set(data.items);
       this.total.set(data.total);
     });
   }
-  async move(n: number) {
-    this.page.update((p) => p + n);
+  async paginate(selection: PageSelection) {
+    this.page.set(selection.page);
+    this.pageSize.set(selection.pageSize);
     await this.load();
   }
   async edit(row: Ticket | null) {

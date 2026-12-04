@@ -1,3 +1,4 @@
+import { Pagination, PageSelection, validPageSize, loadPage } from '../../shared/pagination';
 import { LookupSelect } from '../../shared/lookup-select';
 import { FieldFeedback } from '../../shared/field-feedback';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -18,6 +19,7 @@ const CENTRAL_INTAKE_UNIT = 'P_QUANTRI';
 @Component({
   selector: 'app-assets-page',
   imports: [
+    Pagination,
     RouterLink,
     LookupSelect,
     FieldFeedback,
@@ -38,6 +40,7 @@ export class AssetsPage extends OperationPage implements OnInit {
   unitType(id: string) { return unitTypeLabel(this.units().find(unit => unit.id === id)?.type ?? ''); }
   readonly rows = signal<Asset[]>([]);
   readonly page = signal(1);
+  readonly pageSize = signal(20);
   readonly total = signal(0);
   readonly editing = signal(false);
   readonly selected = signal<Asset | null>(null);
@@ -80,6 +83,7 @@ export class AssetsPage extends OperationPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly panels = inject(PanelState);
+  private appliedFilter = { search: '', unitId: '', status: '', roomId: '' };
   private request = 0;
   private relatedRequest = 0;
   readonly tab = signal('info');
@@ -95,6 +99,8 @@ export class AssetsPage extends OperationPage implements OnInit {
         status: params.get('status') ?? '',
         roomId: params.get('roomId') ?? '',
       });
+      this.appliedFilter = this.filter.getRawValue();
+      this.pageSize.set(validPageSize(params.get('pageSize')));
       const page = Number(params.get('page'));
       this.page.set(Number.isSafeInteger(page) && page > 0 ? page : 1);
       void this.load();
@@ -105,14 +111,25 @@ export class AssetsPage extends OperationPage implements OnInit {
     this.loading.set(true);
     this.failedLoad.set(false);
     this.error.set('');
-    const filter = Object.fromEntries(
-      Object.entries(this.filter.getRawValue()).filter(([, v]) => v),
-    );
+    const filter = Object.fromEntries(Object.entries(this.appliedFilter).filter(([, v]) => v));
     const page = this.page();
     try {
       await this.references();
-      const data = await this.api.get<Page<Asset>>('assets', { ...filter, page, pageSize: 20 });
+      const data = await loadPage(
+        (requestedPage, pageSize) =>
+          this.api.get<Page<Asset>>('assets', { ...filter, page: requestedPage, pageSize }),
+        page,
+        this.pageSize(),
+      );
       if (request !== this.request) return;
+      this.page.set(data.page);
+      if (data.page !== page)
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: { page: data.page > 1 ? data.page : null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
       this.rows.set(data.items);
       this.total.set(data.total);
     } catch (e) {
@@ -124,10 +141,11 @@ export class AssetsPage extends OperationPage implements OnInit {
       if (request === this.request) this.loading.set(false);
     }
   }
-  async apply(page = 1) {
+  async apply(page = 1, filter = this.filter.getRawValue()) {
     const queryParams = {
-      ...Object.fromEntries(Object.entries(this.filter.getRawValue()).filter(([, v]) => v)),
+      ...Object.fromEntries(Object.entries(filter).filter(([, v]) => v)),
       page: page > 1 ? page : null,
+      ...(this.pageSize() !== 20 ? { pageSize: this.pageSize() } : {}),
     };
     const changed = await this.router.navigate([], { relativeTo: this.route, queryParams });
     if (!changed) await this.load();
@@ -135,8 +153,9 @@ export class AssetsPage extends OperationPage implements OnInit {
   async find() {
     await this.apply();
   }
-  async move(delta: number) {
-    await this.apply(this.page() + delta);
+  async paginate(selection: PageSelection) {
+    this.pageSize.set(selection.pageSize);
+    await this.apply(selection.page, this.appliedFilter);
   }
   async clearFilters() {
     this.filter.reset({ search: '', unitId: '', roomId: '', status: '' });

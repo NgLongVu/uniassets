@@ -72,11 +72,14 @@
         </tbody>
       </table>
     </div>
-    <div class="toolbar pagination">
-      <button (click)="move(-1)" [disabled]="page() <= 1 || busy()">Trang trước</button
-      ><span>Trang {{ page() }} · {{ total() }} tài khoản</span
-      ><button (click)="move(1)" [disabled]="page() * 20 >= total() || busy()">Trang sau</button>
-    </div>
+    <app-pagination
+      [page]="page()"
+      [pageSize]="pageSize()"
+      [total]="total()"
+      [disabled]="busy() || loading() || !!error()"
+      label="tài khoản"
+      (changed)="paginate($event)"
+    />
   }
 </section>
 @if (editing()) {

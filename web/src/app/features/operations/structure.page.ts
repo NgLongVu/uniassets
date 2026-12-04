@@ -1,3 +1,4 @@
+import { Pagination, PageSelection, loadPage, pageCount } from '../../shared/pagination';
 import { errorMessage, Page } from '../users/users.api';
 import { FieldFeedback } from '../../shared/field-feedback';
 import { SidePanel } from '../../shared/side-panel';
@@ -18,7 +19,7 @@ import {
 
 @Component({
   selector: 'app-structure-page',
-  imports: [FieldFeedback, SidePanel, OperationState, ReactiveFormsModule, RoomContents, StructureTree],
+  imports: [Pagination, FieldFeedback, SidePanel, OperationState, ReactiveFormsModule, RoomContents, StructureTree],
   templateUrl: './structure.page.html',
   styleUrl: './structure.page.scss',
 })
@@ -79,6 +80,9 @@ export class StructurePage extends OperationPage implements OnInit {
   }
   readonly catalog = signal<'rooms' | 'buildings' | 'staff'>('rooms');
   readonly staffPage = signal(1);
+  readonly staffPageSize = signal(20);
+  readonly buildingPage = signal(1);
+  readonly buildingPageSize = signal(20);
   readonly staffSearch = new FormControl('', { nonNullable: true });
   readonly staffFilter = new FormGroup({ search: this.staffSearch });
   filteredStaff() {
@@ -90,7 +94,24 @@ export class StructurePage extends OperationPage implements OnInit {
     );
   }
   visibleStaff() {
-    return this.filteredStaff().slice((this.staffPage() - 1) * 15, this.staffPage() * 15);
+    return this.filteredStaff().slice(
+      (this.staffPage() - 1) * this.staffPageSize(),
+      this.staffPage() * this.staffPageSize(),
+    );
+  }
+  visibleBuildings() {
+    return this.buildings().slice(
+      (this.buildingPage() - 1) * this.buildingPageSize(),
+      this.buildingPage() * this.buildingPageSize(),
+    );
+  }
+  paginateStaff(selection: PageSelection) {
+    this.staffPage.set(selection.page);
+    this.staffPageSize.set(selection.pageSize);
+  }
+  paginateBuildings(selection: PageSelection) {
+    this.buildingPage.set(selection.page);
+    this.buildingPageSize.set(selection.pageSize);
   }
   readonly buildings = signal<Building[]>([]);
   readonly staff = signal<StaffMember[]>([]);
@@ -163,6 +184,8 @@ export class StructurePage extends OperationPage implements OnInit {
   }
   readonly selectedUnit = signal('');
   readonly roomPage = signal(1);
+  readonly roomPageSize = signal(20);
+  private appliedRoomSearch = '';
   readonly roomTotal = signal(0);
   readonly roomSearch = new FormControl('', { nonNullable: true });
   readonly roomFilter = new FormGroup({ search: this.roomSearch });
@@ -178,11 +201,13 @@ export class StructurePage extends OperationPage implements OnInit {
     await this.searchRooms();
   }
   async searchRooms() {
+    this.appliedRoomSearch = this.roomSearch.value;
     this.roomPage.set(1);
     await this.load();
   }
-  async moveRooms(delta: number) {
-    this.roomPage.update((p) => p + delta);
+  async paginateRooms(selection: PageSelection) {
+    this.roomPage.set(selection.page);
+    this.roomPageSize.set(selection.pageSize);
     await this.load();
   }
   unitType(type: string) {
@@ -261,10 +286,10 @@ export class StructurePage extends OperationPage implements OnInit {
     const request = ++this.roomRequest;
     const params = {
       page: this.roomPage(),
-      pageSize: 20,
+      pageSize: this.roomPageSize(),
       unitId: this.selectedUnit(),
       includeDescendants: 'true',
-      search: this.roomSearch.value,
+      search: this.appliedRoomSearch,
     };
     this.loading.set(true);
     this.failedLoad.set(false);
@@ -273,8 +298,19 @@ export class StructurePage extends OperationPage implements OnInit {
       this.units.set(await this.api.get<OrgUnit[]>('structure/tree'));
       this.buildings.set(await this.api.get<Building[]>('buildings'));
       this.staff.set(await this.api.get<StaffMember[]>('staff'));
-      const data = await this.api.get<Page<RoomDirectoryRow>>('structure/rooms', params);
+      const data = await loadPage(
+        (page, pageSize) => this.api.get<Page<RoomDirectoryRow>>('structure/rooms', { ...params, page, pageSize }),
+        this.roomPage(),
+        this.roomPageSize(),
+      );
       if (request !== this.roomRequest) return;
+      this.roomPage.set(data.page);
+      this.staffPage.set(
+        Math.min(this.staffPage(), pageCount(this.filteredStaff().length, this.staffPageSize())),
+      );
+      this.buildingPage.set(
+        Math.min(this.buildingPage(), pageCount(this.buildings().length, this.buildingPageSize())),
+      );
       this.rooms.set(data.items.map(row => ({...row.room,responsiblePerson:row.responsiblePerson,assetCount:row.assetCount})));
       this.roomTotal.set(data.total);
     } catch (e) {

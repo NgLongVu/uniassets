@@ -111,13 +111,14 @@
       </tbody>
     </table>
   </div>
-  <div class="toolbar pagination">
-    <button (click)="move(-1)" [disabled]="page() <= 1 || busy() || loading()">Trang trước</button
-    ><span>Trang {{ page() }} · {{ total() }} phiếu</span
-    ><button (click)="move(1)" [disabled]="page() * 20 >= total() || busy() || loading()">
-      Trang sau
-    </button>
-  </div>
+  <app-pagination
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [total]="total()"
+    [disabled]="busy() || loading() || failedLoad()"
+    label="phiếu bàn giao"
+    (changed)="paginate($event)"
+  />
 </section>
 @if (editing()) {
   <app-side-panel

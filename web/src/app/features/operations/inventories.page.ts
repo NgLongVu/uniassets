@@ -1,3 +1,4 @@
+import { Pagination, PageSelection, loadPage } from '../../shared/pagination';
 import { LookupSelect } from '../../shared/lookup-select';
 import { FieldFeedback } from '../../shared/field-feedback';
 import { SidePanel } from '../../shared/side-panel';
@@ -12,6 +13,7 @@ import { EvidenceImage } from './evidence-image';
 @Component({
   selector: 'app-inventories-page',
   imports: [
+    Pagination,
     LookupSelect,
     FieldFeedback,
     SidePanel,
@@ -25,6 +27,7 @@ import { EvidenceImage } from './evidence-image';
 export class InventoriesPage extends OperationPage implements OnInit {
   readonly rows = signal<Inventory[]>([]);
   readonly page = signal(1);
+  readonly pageSize = signal(20);
   readonly total = signal(0);
   readonly selected = signal<InventoryDetail | null>(null);
   readonly editing = signal(false);
@@ -66,17 +69,20 @@ export class InventoriesPage extends OperationPage implements OnInit {
   async load() {
     await this.fetch(async () => {
       await this.references();
-      const data = await this.api.get<Page<Inventory>>('inventories', {
-        page: this.page(),
-        pageSize: 20,
-      });
+      const data = await loadPage(
+        (page, pageSize) => this.api.get<Page<Inventory>>('inventories', { page, pageSize }),
+        this.page(),
+        this.pageSize(),
+      );
+      this.page.set(data.page);
       this.rows.set(data.items);
       this.total.set(data.total);
       if (this.selected()) await this.detail(this.selected()!.header.id);
     });
   }
-  async move(n: number) {
-    this.page.update((p) => p + n);
+  async paginate(selection: PageSelection) {
+    this.page.set(selection.page);
+    this.pageSize.set(selection.pageSize);
     await this.load();
   }
   edit(row: Inventory | null) {

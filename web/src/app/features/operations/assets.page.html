@@ -133,13 +133,14 @@
       </tbody>
     </table>
   </div>
-  <div class="toolbar pagination">
-    <span>Trang {{ page() }} · {{ total() }} tài sản</span
-    ><button (click)="move(-1)" [disabled]="page() <= 1 || loading() || busy()">Trang trước</button
-    ><button (click)="move(1)" [disabled]="page() * 20 >= total() || loading() || busy()">
-      Trang sau
-    </button>
-  </div>
+  <app-pagination
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [total]="total()"
+    [disabled]="loading() || busy() || failedLoad()"
+    label="tài sản"
+    (changed)="paginate($event)"
+  />
 </section>
 @if (editing()) {
   <app-side-panel

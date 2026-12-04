@@ -1,3 +1,4 @@
+import { Pagination, PageSelection, loadPage } from '../../shared/pagination';
 import { FieldFeedback } from '../../shared/field-feedback';
 import { SidePanel, PanelState } from '../../shared/side-panel';
 import { StatusBadge } from '../../shared/status-badge';
@@ -10,7 +11,15 @@ import { errorMessage, Grant, RoleRow, UnitRow, UserRow, UsersApi } from './user
 
 @Component({
   selector: 'app-users-page',
-  imports: [FieldFeedback, SidePanel, StatusBadge, ReactiveFormsModule, DatePipe, RouterLink],
+  imports: [
+    Pagination,
+    FieldFeedback,
+    SidePanel,
+    StatusBadge,
+    ReactiveFormsModule,
+    DatePipe,
+    RouterLink,
+  ],
   templateUrl: './users.page.html',
 })
 export class UsersPage implements OnInit {
@@ -22,6 +31,9 @@ export class UsersPage implements OnInit {
   readonly units = signal<UnitRow[]>([]);
   readonly total = signal(0);
   readonly page = signal(1);
+  readonly pageSize = signal(20);
+  private appliedSearch = '';
+  private request = 0;
   readonly loading = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
@@ -152,31 +164,41 @@ export class UsersPage implements OnInit {
     await this.load();
   }
   async load() {
+    const request = ++this.request;
     this.loading.set(true);
     this.error.set('');
     try {
       const [data, roles, units] = await Promise.all([
-        this.api.list(this.search.value, this.page()),
+        loadPage(
+          (page, size) => this.api.list(this.appliedSearch, page, size),
+          this.page(),
+          this.pageSize(),
+        ),
         this.api.roles(),
         this.auth.has('units.read') ? this.api.units() : Promise.resolve([]),
       ]);
+      if (request !== this.request) return;
+      this.page.set(data.page);
       this.rows.set(data.items);
       this.total.set(data.total);
       this.roles.set(roles);
       this.units.set(units);
     } catch (e) {
+      if (request !== this.request) return;
       this.rows.set([]);
       this.error.set(errorMessage(e));
     } finally {
-      this.loading.set(false);
+      if (request === this.request) this.loading.set(false);
     }
   }
   async find() {
+    this.appliedSearch = this.search.value;
     this.page.set(1);
     await this.load();
   }
-  async move(delta: number) {
-    this.page.update((x) => x + delta);
+  async paginate(selection: PageSelection) {
+    this.page.set(selection.page);
+    this.pageSize.set(selection.pageSize);
     await this.load();
   }
   open(user: UserRow) {

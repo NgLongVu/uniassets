@@ -127,17 +127,14 @@
           </tbody>
         </table>
       </div>
-      <div class="pagination">
-        <span>{{ roomTotal() }} phòng · Trang {{ roomPage() }}</span
-        ><button (click)="moveRooms(-1)" [disabled]="roomPage() <= 1 || loading() || busy()">
-          Trang trước</button
-        ><button
-          (click)="moveRooms(1)"
-          [disabled]="roomPage() * 20 >= roomTotal() || loading() || busy()"
-        >
-          Trang sau
-        </button>
-      </div>
+      <app-pagination
+        [page]="roomPage()"
+        [pageSize]="roomPageSize()"
+        [total]="roomTotal()"
+        [disabled]="loading() || busy() || failedLoad()"
+        label="phòng"
+        (changed)="paginateRooms($event)"
+      />
     </section>
   </div>
 }
@@ -277,7 +274,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (row of buildings(); track row.id) {
+          @for (row of visibleBuildings(); track row.id) {
             <tr>
               <td>{{ row.code }} · {{ row.name }}</td>
               <td>{{ unitName(row.unitId) }}</td>
@@ -292,6 +289,14 @@
         </tbody>
       </table>
     </div>
+    <app-pagination
+      [page]="buildingPage()"
+      [pageSize]="buildingPageSize()"
+      [total]="buildings().length"
+      [disabled]="loading() || busy() || failedLoad()"
+      label="tòa nhà"
+      (changed)="paginateBuildings($event)"
+    />
   </section>
 }
 @if (catalog() === 'staff') {
@@ -342,18 +347,14 @@
         </tbody>
       </table>
     </div>
-    <div class="pagination">
-      <span>{{ filteredStaff().length }} người phụ trách · Trang {{ staffPage() }}</span>
-      <button [disabled]="staffPage() <= 1" (click)="staffPage.set(staffPage() - 1)">
-        Trang trước
-      </button>
-      <button
-        [disabled]="staffPage() * 15 >= filteredStaff().length"
-        (click)="staffPage.set(staffPage() + 1)"
-      >
-        Trang sau
-      </button>
-    </div>
+    <app-pagination
+      [page]="staffPage()"
+      [pageSize]="staffPageSize()"
+      [total]="filteredStaff().length"
+      [disabled]="loading() || busy() || failedLoad()"
+      label="người phụ trách"
+      (changed)="paginateStaff($event)"
+    />
   </section>
 }
 @if (campusEdit()) {

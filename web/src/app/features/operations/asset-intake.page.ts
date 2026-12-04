@@ -1,3 +1,4 @@
+import { Pagination, PageSelection, validPageSize, loadPage } from '../../shared/pagination';
 import { AuthService } from '../../core/auth/auth.service';
 import { PublicationIntake } from './publication-intake';
 import { Component, inject, signal } from '@angular/core';
@@ -30,7 +31,7 @@ interface IntakeSource {
 
 @Component({
   selector: 'app-asset-intake-page',
-  imports: [PublicationIntake, ReactiveFormsModule, RouterLink, OperationState],
+  imports: [Pagination, PublicationIntake, ReactiveFormsModule, RouterLink, OperationState],
   template: `
     <a routerLink="/assets">← Quản lý tài sản</a>
     <h1>Tiếp nhận tài sản</h1>
@@ -131,13 +132,14 @@ interface IntakeSource {
           </tbody>
         </table>
       </div>
-      <div class="pagination">
-        <button (click)="move(-1)" [disabled]="page() <= 1 || loading()">Trang trước</button
-        ><span>Trang {{ page() }} / {{ pages() }}</span
-        ><button (click)="move(1)" [disabled]="page() * 20 >= total() || loading()">
-          Trang sau
-        </button>
-      </div>
+      <app-pagination
+        [page]="page()"
+        [pageSize]="pageSize()"
+        [total]="total()"
+        [disabled]="loading() || !!error()"
+        label="hồ sơ"
+        (changed)="paginate($event)"
+      />
     </section>
     @if (intake(); as source) {
       <app-publication-intake [source]="source" (closed)="intake.set(null)" />
@@ -192,31 +194,47 @@ export class AssetIntakePage {
   readonly rows = signal<IntakeSource[]>([]);
   readonly total = signal(0);
   readonly page = signal(1);
+  readonly pageSize = signal(20);
+  private appliedSearch = '';
   readonly loading = signal(false);
   readonly error = signal('');
   private request = 0;
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      this.search.setValue(params.get('search') ?? '');
+      this.appliedSearch = params.get('search') ?? '';
+      this.search.setValue(this.appliedSearch);
+      this.pageSize.set(validPageSize(params.get('pageSize')));
       const page = Number(params.get('page'));
       this.page.set(Number.isSafeInteger(page) && page > 0 ? page : 1);
       void this.load();
     });
   }
-  pages() {
-    return Math.max(1, Math.ceil(this.total() / 20));
-  }
+
   async load() {
     const request = ++this.request;
     this.loading.set(true);
     this.error.set('');
     try {
-      const data = await this.api.get<Page<IntakeSource>>('published-assets', {
-        search: this.search.value,
-        page: this.page(),
-        pageSize: 20,
-      });
+      const requestedPage = this.page();
+      const data = await loadPage(
+        (page, pageSize) =>
+          this.api.get<Page<IntakeSource>>('published-assets', {
+            search: this.appliedSearch,
+            page,
+            pageSize,
+          }),
+        requestedPage,
+        this.pageSize(),
+      );
       if (request !== this.request) return;
+      this.page.set(data.page);
+      if (data.page !== requestedPage)
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: { page: data.page > 1 ? data.page : null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
       this.rows.set(data.items);
       this.total.set(data.total);
     } catch (e) {
@@ -229,10 +247,14 @@ export class AssetIntakePage {
       if (request === this.request) this.loading.set(false);
     }
   }
-  async find(page = 1) {
+  async find(page = 1, search = this.search.value) {
     const changed = await this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { search: this.search.value || null, page: page > 1 ? page : null },
+      queryParams: {
+        search: search || null,
+        page: page > 1 ? page : null,
+        ...(this.pageSize() !== 20 ? { pageSize: this.pageSize() } : {}),
+      },
     });
     if (!changed) await this.load();
   }
@@ -240,8 +262,9 @@ export class AssetIntakePage {
     this.search.setValue('');
     await this.find();
   }
-  async move(delta: number) {
-    await this.find(Math.max(1, this.page() + delta));
+  async paginate(selection: PageSelection) {
+    this.pageSize.set(selection.pageSize);
+    await this.find(selection.page, this.appliedSearch);
   }
   sourceHref(row: IntakeSource) {
     try {

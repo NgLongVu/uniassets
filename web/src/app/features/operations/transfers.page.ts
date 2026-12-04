@@ -1,3 +1,4 @@
+import { Pagination, PageSelection, loadPage } from '../../shared/pagination';
 import { LookupSelect } from '../../shared/lookup-select';
 import { LookupOption } from '../../shared/lookup.api';
 import { FieldFeedback } from '../../shared/field-feedback';
@@ -31,6 +32,7 @@ export function transferAllowed(units: readonly OrgUnit[], from: string, to: str
 @Component({
   selector: 'app-transfers-page',
   imports: [
+    Pagination,
     LookupSelect,
     FieldFeedback,
     SidePanel,
@@ -45,6 +47,7 @@ export class TransfersPage extends OperationPage implements OnInit {
   readonly rows = signal<Transfer[]>([]);
   readonly total = signal(0);
   readonly page = signal(1);
+  readonly pageSize = signal(20);
   readonly editing = signal(false);
   readonly selected = signal<Transfer | null>(null);
   readonly incomingOnly = signal(false);
@@ -111,17 +114,19 @@ export class TransfersPage extends OperationPage implements OnInit {
         const incoming = await this.api.get<Page<Transfer>>('transfers', { incoming: 'true', pageSize: 1 });
         this.incomingCount.set(incoming.total);
       }
-      const data = await this.api.get<Page<Transfer>>('transfers', {
-        page: this.page(),
-        pageSize: 20,
-        incoming: String(this.incomingOnly()),
-      });
+      const data = await loadPage(
+        (page, pageSize) => this.api.get<Page<Transfer>>('transfers', { page, pageSize, incoming: String(this.incomingOnly()) }),
+        this.page(),
+        this.pageSize(),
+      );
+      this.page.set(data.page);
       this.rows.set(data.items);
       this.total.set(data.total);
     });
   }
-  async move(n: number) {
-    this.page.update((p) => p + n);
+  async paginate(selection: PageSelection) {
+    this.page.set(selection.page);
+    this.pageSize.set(selection.pageSize);
     await this.load();
   }
   async filterIncoming(incoming: boolean) {
