@@ -1,0 +1,20 @@
+# Repo lưu LF; checkout giữ LF trên mọi máy để không đổi file khi chỉ mở/sao chép.
+* text=auto eol=lf
+
+# Batch Windows cần CRLF để cmd.exe đọc đúng.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Nhị phân: không chuẩn hóa xuống dòng.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.xlsx binary
+*.docx binary
+*.pdf binary
+*.bak binary
+*.woff binary
+*.woff2 binary
