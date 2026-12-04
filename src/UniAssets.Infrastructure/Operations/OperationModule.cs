@@ -71,6 +71,23 @@ public abstract partial class OperationModule(UniAssetsDbContext context, IReadC
         return new(await query.Skip((page - 1) * size).Take(size).ToArrayAsync(ct), await query.CountAsync(ct), page, size);
     }
 
+    // Phân trang trên Id trước rồi mới tải dòng đầy đủ: sắp xếp dòng rộng ở trang sâu đòi memory grant lớn
+    // và có thể chờ RESOURCE_SEMAPHORE tới timeout trên máy ít RAM (LocalDB/Express).
+    protected static async Task<PageResult<TRow>> PageByIds<TEntity, TRow>(IQueryable<TEntity> filtered,
+        Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>> order, Func<IQueryable<TEntity>, IQueryable<TRow>> project,
+        Func<TRow, Guid> rowId, int page, int size, CancellationToken ct) where TEntity : class
+    {
+        page = Math.Clamp(page, 1, 100000);
+        size = Math.Clamp(size, 1, 100);
+        var total = await filtered.CountAsync(ct);
+        var ids = await order(filtered).ThenBy(x => EF.Property<Guid>(x, "Id")).Skip((page - 1) * size).Take(size)
+            .Select(x => EF.Property<Guid>(x, "Id")).ToArrayAsync(ct);
+        if (ids.Length == 0) return new([], total, page, size);
+        var rows = await project(filtered.Where(x => ids.Contains(EF.Property<Guid>(x, "Id")))).ToArrayAsync(ct);
+        var position = ids.Select((id, index) => (id, index)).ToDictionary(x => x.id, x => x.index);
+        return new(rows.OrderBy(x => position[rowId(x)]).ToArray(), total, page, size);
+    }
+
     protected async Task UnitExists(string id, CancellationToken ct)
     {
         if (!await db.Units.AnyAsync(x => x.Id == id, ct))
