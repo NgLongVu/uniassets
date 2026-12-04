@@ -27,6 +27,7 @@ npm.cmd start
 - [Redis](docs/Redis.md)
 - [Tiến độ và giới hạn](docs/Tien_do_dotnet.md)
 - [Phân công nhóm và quy trình nhánh/PR](docs/Phan_cong.md)
+- [Hướng dẫn chi tiết cho thành viên mới](docs/Huong_dan_thanh_vien.md)
 
 ## Kiểm thử
 

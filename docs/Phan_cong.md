@@ -1,5 +1,7 @@
 # Phân công và quy trình làm việc nhóm
 
+Hướng dẫn từng bước (cài máy, PR, xử lý xung đột): [Huong_dan_thanh_vien.md](Huong_dan_thanh_vien.md).
+
 Ba người, chia theo nghiệp vụ. Mỗi người làm trọn nhóm chức năng của mình (backend + giao diện + test), mở Pull Request (PR) để người khác xem trước khi gộp vào `main`.
 
 ## Phân công
