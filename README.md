@@ -26,6 +26,7 @@ npm.cmd start
 - [Nguồn hồ sơ công khai](docs/Nguon_du_lieu_cong_khai.md)
 - [Redis](docs/Redis.md)
 - [Tiến độ và giới hạn](docs/Tien_do_dotnet.md)
+- [Phân công nhóm và quy trình nhánh/PR](docs/Phan_cong.md)
 
 ## Kiểm thử
 
