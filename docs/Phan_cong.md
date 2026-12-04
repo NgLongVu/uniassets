@@ -6,7 +6,7 @@ Ba người, chia theo nghiệp vụ. Mỗi người làm trọn nhóm chức n�
 
 | | Nhóm 1 — Tài sản | Nhóm 2 — Bàn giao & Sửa chữa | Nhóm 3 — Kiểm kê, Báo cáo, Quản trị |
 |---|---|---|---|
-| Người phụ trách | _(điền tên)_ | _(điền tên)_ | _(điền tên)_ |
+| Người phụ trách | Nguyễn Quốc Hiếu | Nguyễn Long Vũ | Vũ Khánh Minh |
 | Nhánh | `nhom1/...` | `nhom2/...` | `nhom3/...` |
 | Chức năng | Tài sản, Tiếp nhận từ hồ sơ nguồn, Thanh lý | Bàn giao nhiều cấp, Sửa chữa, giao/nhận thiết bị sửa | Kiểm kê, Báo cáo/Excel, Thu chi, Đơn vị & phòng, Tài khoản & quyền |
 | Backend (`src/UniAssets.Infrastructure/Operations/`) | `Assets.cs`, `PublishedAssets.cs`, `PublishedIntakes.cs`, `Disposals.cs` | `Transfers.cs`, `Repairs.cs`, `RepairHandover.cs` | `Inventories.cs`, `InventoryImageValidator.cs`, `Reports.cs`, `Cashflow.cs`, `Structure.cs`, `StructureDirectory.cs`, `CampusStructure.cs`, `../Authorization/UserAdministration.cs` |
