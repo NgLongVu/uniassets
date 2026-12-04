@@ -1,0 +1,396 @@
+<h1>Kiểm kê tài sản</h1>
+<p class="page-description">
+  Đối chiếu tài sản thực tế, ghi nhận chênh lệch và lưu ảnh minh chứng.
+</p>
+<app-operation-state
+  [loadFailed]="failedLoad()"
+  (retry)="load()"
+  [error]="selected() || editing() ? '' : error()"
+  [notice]="selected() ? '' : notice()"
+  [loading]="loading()"
+  [busy]="busy()"
+  [confirmation]="selected() ? '' : (confirmation()?.message ?? '')"
+  (confirmed)="confirm()"
+  (cancelled)="confirmation.set(null)"
+/>
+<section class="panel">
+  <div class="toolbar">
+    <h2>Các đợt kiểm kê</h2>
+    @if (auth.has('inventories.create')) {
+      <button (click)="edit(null)" [disabled]="busy() || loading()">Tạo đợt kiểm kê</button>
+    }
+  </div>
+  <div class="table-scroll" [hidden]="loading() || failedLoad()">
+    <table>
+      <thead>
+        <tr>
+          <th>Tên đợt</th>
+          <th>Phòng / Phạm vi</th>
+          <th>Trạng thái</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.id) {
+          <tr>
+            <td>{{ row.name }}</td>
+            <td>{{ row.roomName || roomName(row.roomId) }}<br />{{ unitName(row.unitId) }}</td>
+            <td><app-status-badge [status]="row.status" /></td>
+            <td>
+              <div class="row-actions">
+                <button (click)="open(row)" [disabled]="busy() || loading()">Mở kết quả</button>
+                @if (row.status === 'open') {
+                  @if (can('inventories.update', row.unitId)) {
+                    <button (click)="edit(row)" [disabled]="busy() || loading()">Sửa tên</button>
+                  }
+                  @if (can('inventories.delete', row.unitId)) {
+                    <button (click)="action(row, 'delete')" [disabled]="busy() || loading()">
+                      Xóa đợt
+                    </button>
+                  }
+                }
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="4">Chưa có đợt kiểm kê trong phạm vi.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-pagination
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [total]="total()"
+    [disabled]="busy() || loading() || failedLoad()"
+    label="đợt kiểm kê"
+    (changed)="paginate($event)"
+  />
+</section>
+@if (editing()) {
+  <app-side-panel
+    #sheet
+    [title]="headerEdit() ? 'Sửa tên đợt' : 'Tạo đợt kiểm kê'"
+    [dirty]="form.dirty"
+    [busy]="busy()"
+    [error]="error()"
+    [wide]="false"
+    (closed)="editing.set(false)"
+    (reloadRequested)="editing.set(false); load()"
+    ><h2>{{ headerEdit() ? 'Sửa tên đợt' : 'Tạo đợt kiểm kê' }}</h2>
+    <form class="form-grid" [formGroup]="form" (ngSubmit)="save()">
+      <label>Tên đợt<input aria-label="Tên đợt" formControlName="name" maxlength="200" /></label
+      ><app-lookup-select
+        kind="rooms"
+        [control]="form.controls.roomId"
+        label="Phòng"
+        [selectedLabel]="headerEdit()?.roomName ?? ''"
+      /><label
+        >Đơn vị phạm vi<select aria-label="Đơn vị phạm vi" formControlName="unitId">
+          @for (unit of units(); track unit.id) {
+            <option [value]="unit.id">{{ unit.name }}</option>
+          }
+        </select></label
+      >
+      <p class="muted">
+        Chỉ lấy tài sản thuộc phạm vi kiểm kê của bạn. Quyền một đơn vị không mở rộng xuống đơn vị
+        con.
+      </p>
+      <button [disabled]="busy() || form.invalid || !form.dirty">Lưu đợt kiểm kê</button
+      ><button type="button" (click)="sheet.requestClose()" [disabled]="busy() || loading()">
+        Đóng
+      </button>
+    </form></app-side-panel
+  >
+}
+@if (selected()) {
+  <app-side-panel
+    #sheet
+    [title]="selected()!.header.name"
+    [dirty]="draft.dirty || extraDescription.dirty || resolution.dirty"
+    [busy]="busy()"
+    [error]="error()"
+    [wide]="true"
+    (closed)="selected.set(null)"
+    (reloadRequested)="selected.set(null); load()"
+    ><h2>{{ selected()!.header.name }}</h2>
+    <p>
+      {{ selected()!.roomName || roomName(selected()!.header.roomId) }} ·
+      {{ statusLabel(selected()!.header.status) }}
+    </p>
+    <div class="row-actions">
+      <button type="button" (click)="printInventory()" [disabled]="busy() || draft.dirty"
+        [title]="draft.dirty ? 'Lưu bản nháp trước khi in biên bản' : 'In biên bản kiểm kê'">In biên bản kiểm kê</button>
+    </div>
+    <app-operation-state
+      [notice]="notice()"
+      [loadFailed]="failedLoad()"
+      (retry)="load()"
+      [loading]="loading()"
+      [busy]="busy()"
+      [confirmation]="confirmation()?.message ?? ''"
+      (confirmed)="confirm()"
+      (cancelled)="confirmation.set(null)"
+    />
+    <p class="muted">
+      Lưu bản nháp trước khi thêm/gỡ ảnh hoặc đồng bộ. Các thao tác này tải lại bản đã lưu từ máy
+      chủ.
+    </p>
+    <div class="inventory-stats">
+      <span
+        ><strong>{{ counts().unresolvedExtras }}</strong
+        >Thiết bị thừa chưa xử lý</span
+      >
+      <span
+        ><strong>{{ counts().recorded }} / {{ counts().total }}</strong
+        >Đã ghi nhận</span
+      ><span
+        ><strong>{{ counts().matched }}</strong
+        >Khớp hồ sơ</span
+      ><span
+        ><strong>{{ counts().discrepancy }}</strong
+        >Dòng chênh lệch</span
+      >
+    </div>
+    <div class="toolbar">
+      <label
+        >Lọc kết quả<select
+          aria-label="Lọc kết quả kiểm kê"
+          [value]="rowFilter()"
+          (change)="rowFilter.set($any($event.target).value)"
+        >
+          <option value="all">Tất cả tài sản</option>
+          <option value="unchecked">Chưa kiểm</option>
+          <option value="matched">Khớp hồ sơ</option>
+          <option value="discrepancy">Có chênh lệch</option>
+        </select></label
+      ><span class="muted">Chênh lệch gồm kết quả, tình trạng hoặc phòng khác hồ sơ.</span>
+    </div>
+    <form [formGroup]="draft" (ngSubmit)="record()">
+      <div class="table-scroll" [hidden]="loading() || failedLoad()">
+        <table class="inventory-table">
+          <thead>
+            <tr>
+              <th>Tài sản / Hồ sơ</th>
+              <th>Kết quả</th>
+              <th>Tình trạng thực tế</th>
+              <th>Phòng quan sát</th>
+              <th>Ghi chú</th>
+              <th>Minh chứng</th>
+            </tr>
+          </thead>
+          <tbody formArrayName="items">
+            @for (
+              item of activeItems();
+              track item.id + selected()!.header.version;
+              let i = $index
+            ) {
+              <tr [formGroupName]="i" [hidden]="!matches(i)">
+                <td>
+                  {{ item.name }}<br />{{ statusLabel(item.expectedStatus) }}<br />{{
+                    unitName(item.unitId)
+                  }}
+                </td>
+                <td>
+                  <fieldset
+                    class="inventory-field"
+                    [disabled]="
+                      selected()!.header.status !== 'open' ||
+                      !can('inventories.record', item.unitId)
+                    "
+                  >
+                    <select formControlName="result" [attr.aria-label]="'Kết quả ' + item.name">
+                      <option value="">Chưa ghi nhận</option>
+                      <option value="present">Có mặt</option>
+                      <option value="broken">Hỏng</option>
+                      <option value="missing">Thiếu</option>
+                      <option value="extra">Thừa</option>
+                    </select>
+                  </fieldset>
+                </td>
+                <td>
+                  <fieldset
+                    class="inventory-field"
+                    [disabled]="
+                      selected()!.header.status !== 'open' ||
+                      !can('inventories.record', item.unitId)
+                    "
+                  >
+                    <select
+                      formControlName="actualStatus"
+                      [attr.aria-label]="'Tình trạng ' + item.name"
+                    >
+                      <option value="">Chưa ghi nhận</option>
+                      <option value="good">Hoạt động tốt</option>
+                      <option value="broken">Hỏng</option>
+                      <option value="repair">Đang sửa</option>
+                      <option value="retired">Ngừng sử dụng</option>
+                    </select>
+                  </fieldset>
+                </td>
+                <td>
+                  <fieldset
+                    class="inventory-field"
+                    [disabled]="
+                      selected()!.header.status !== 'open' ||
+                      !can('inventories.record', item.unitId)
+                    "
+                  >
+                    <app-lookup-select
+                      kind="rooms"
+                      [control]="records.at(i).controls.observedRoomId"
+                      [label]="'Phòng quan sát ' + item.name"
+                      [lazy]="true"
+                      [selectedLabel]="item.observedRoomName ?? ''"
+                      emptyLabel="Chưa xác định"
+                    />
+                  </fieldset>
+                </td>
+                <td>
+                  <fieldset
+                    class="inventory-field"
+                    [disabled]="
+                      selected()!.header.status !== 'open' ||
+                      !can('inventories.record', item.unitId)
+                    "
+                  >
+                    <textarea
+                      formControlName="note"
+                      maxlength="2000"
+                      [attr.aria-label]="'Ghi chú ' + item.name"
+                    ></textarea>
+                  </fieldset>
+                </td>
+                <td>
+                  @for (file of item.attachments; track file) {
+                    <app-evidence-image [id]="file" [description]="item.name" />
+                    <div class="row-actions">
+                      <button
+                        type="button"
+                        (click)="download(file)"
+                        [disabled]="busy() || loading()"
+                      >
+                        Tải ảnh
+                      </button>
+                      @if (
+                        selected()!.header.status === 'open' &&
+                        can('inventories.record', item.unitId)
+                      ) {
+                        <button
+                          type="button"
+                          (click)="removeImage(file)"
+                          [disabled]="busy() || loading()"
+                        >
+                          Gỡ ảnh
+                        </button>
+                      }
+                    </div>
+                  }
+                  @if (
+                    selected()!.header.status === 'open' && can('inventories.record', item.unitId)
+                  ) {
+                    <label
+                      >Thêm ảnh<input
+                        aria-label="Thêm ảnh"
+                        type="file"
+                        accept="image/png,image/jpeg"
+                        (change)="upload(item.id, $event)"
+                        [disabled]="busy() || loading()"
+                    /></label>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (selected()!.header.status === 'open') {
+        <div class="toolbar">
+          @if (can('inventories.record', selected()!.header.unitId)) {
+            <button [disabled]="busy() || loading() || !draft.dirty">Lưu bản nháp</button>
+          }
+          @if (can('inventories.update', selected()!.header.unitId)) {
+            <button
+              type="button"
+              (click)="action(selected()!.header, 'sync')"
+              [disabled]="busy() || loading()"
+            >
+              Đồng bộ danh sách
+            </button>
+          }
+          @if (can('inventories.finalize', selected()!.header.unitId)) {
+            <button
+              type="button"
+              (click)="action(selected()!.header, 'finalize')"
+              [disabled]="busy() || loading()"
+            >
+              Chốt kiểm kê
+            </button>
+          }
+        </div>
+      }
+    </form>
+    <h3>Thiết bị thừa</h3>
+    <ul>
+      @for (extra of selected()!.extras; track extra.id) {
+        <li>
+          <p>
+            {{ extra.description }} ·
+            {{ extra.resolved ? 'Đã xử lý: ' + extra.resolution : 'Chưa xử lý' }}
+          </p>
+          @if (
+            !extra.resolved &&
+            selected()!.header.status === 'open' &&
+            can('inventories.record', selected()!.header.unitId)
+          ) {
+            <button (click)="resolving.set(extra.id)" [disabled]="busy() || loading()">
+              Ghi kết quả xử lý
+            </button>
+          }
+        </li>
+      } @empty {
+        <li>Không ghi nhận thiết bị thừa.</li>
+      }
+    </ul>
+    @if (
+      selected()!.header.status === 'open' && can('inventories.record', selected()!.header.unitId)
+    ) {
+      <form class="toolbar" (submit)="$event.preventDefault(); addExtra()">
+        <label
+          >Mô tả thiết bị thừa<textarea
+            [formControl]="extraDescription"
+            maxlength="2000"
+          ></textarea></label
+        ><button [disabled]="busy() || extraDescription.invalid">Ghi nhận thiết bị thừa</button>
+      </form>
+      @if (resolving()) {
+        <form class="toolbar" (submit)="$event.preventDefault(); resolveExtra()">
+          <label
+            >Kết quả xử lý thiết bị thừa<textarea
+              [formControl]="resolution"
+              maxlength="2000"
+            ></textarea></label
+          ><button [disabled]="busy() || resolution.invalid">Lưu kết quả xử lý</button>
+        </form>
+      }
+    }
+    <details>
+      <summary>Dòng đã lưu trữ</summary>
+      <ul>
+        @for (item of selected()!.items; track item.id) {
+          @if (!item.isActive) {
+            <li>
+              {{ item.name }} · {{ item.result ?? 'Chưa ghi nhận' }} · {{ item.note }} ·
+              {{ item.attachments.length }} ảnh
+            </li>
+          }
+        }
+      </ul>
+    </details>
+    <button (click)="sheet.requestClose()" [disabled]="busy() || loading()">
+      Đóng kết quả
+    </button></app-side-panel
+  >
+}
