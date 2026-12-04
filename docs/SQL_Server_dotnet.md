@@ -29,6 +29,14 @@ Kết nối local lưu ở `.local/sqlserver-development.json`, đã ignore. Win
 
 Sao lưu SQL Server và thử phục hồi vào DB riêng bằng `./tools/backup-sqlserver.ps1 -VerifyRestore`; file `.bak` ở `.local/backups`, không commit. Quy trình chạy RESTORE, đối chiếu số bản ghi và DBCC CHECKDB, rồi xóa DB phục hồi riêng.
 
+Backup/restore dùng SQL Server trong `.local/sqlserver-development.json` (mặc định LocalDB). Chuyển dữ liệu sang máy khác:
+
+1. Máy có dữ liệu: `./tools/backup-sqlserver.ps1`, chép file `.bak` in ra (USB/Drive, không commit).
+2. Máy mới: cài SQL Server cùng phiên bản hoặc mới hơn, cấu hình `.local/sqlserver-development.json`, rồi `./tools/restore-sqlserver.ps1 -BackupFile <đường dẫn .bak>`. Nếu DB đã có, script từ chối; thêm `-Replace` để ghi đè.
+3. `npm start` để cập nhật schema theo code hiện tại.
+
+Với SQL Express chạy bằng dịch vụ Windows, đặt file `.bak` ở thư mục dịch vụ đọc/ghi được (ví dụ `C:\SqlBackups`) nếu gặp lỗi quyền truy cập.
+
 Nguồn PostgreSQL đã backup và phục hồi thử thành công; file dump giữ trong `.local/backups`. Theo yêu cầu dọn dẹp, đã gỡ bộ cài PostgreSQL/pgAdmin, cluster DB và cấu hình PostgreSQL local. Không chạy hai API cùng ghi hai nguồn. Sau khi bắt đầu ghi SQL Server, quay về PostgreSQL cần chuyển phần dữ liệu phát sinh và đối chiếu lại, không chỉ đổi connection string.
 
 Công cụ chuyển đổi một lần và provider/migration PostgreSQL cũ đã gỡ khỏi source sau khi đối chiếu và xác minh backup. Hệ thống chỉ hỗ trợ SQL Server; lịch sử công cụ còn trong Git. Muốn khôi phục nguồn cũ cần chuẩn bị môi trường PostgreSQL riêng, không thể đổi connection string của ứng dụng hiện tại sang PostgreSQL.
