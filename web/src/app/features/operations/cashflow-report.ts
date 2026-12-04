@@ -1,3 +1,4 @@
+import { Pagination, PageSelection } from '../../shared/pagination';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -17,7 +18,7 @@ import { unitOptionGroups } from './unit-options';
 
 @Component({
   selector: 'app-cashflow-report',
-  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe, OperationState, SidePanel, LookupSelect],
+  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe, OperationState, SidePanel, LookupSelect, Pagination],
   templateUrl: './cashflow-report.html',
   styleUrl: './cashflow-report.scss',
 })
@@ -29,7 +30,7 @@ export class CashflowReport extends OperationPage implements OnInit {
   readonly report = signal<CashflowData | null>(null);
   readonly applied = signal<Record<string, string>>({});
   readonly currentPage = signal(1);
-  readonly pageSize = new FormControl(20, { nonNullable: true });
+  readonly pageSize = signal(20);
   readonly entryOpen = signal(false);
   readonly cancelling = signal<CashflowRow | null>(null);
   private request = 0;
@@ -96,8 +97,9 @@ export class CashflowReport extends OperationPage implements OnInit {
     }
     await this.read(params, 1);
   }
-  async move(page: number) {
-    await this.read(this.applied(), page);
+  async paginate(selection: PageSelection) {
+    this.pageSize.set(selection.pageSize);
+    await this.read(this.applied(), selection.page);
   }
   private async read(params: Record<string, string>, page: number) {
     const request = ++this.request;
@@ -110,7 +112,7 @@ export class CashflowReport extends OperationPage implements OnInit {
       const result = await this.api.get<CashflowData>('reports/cashflow', {
         ...params,
         page,
-        pageSize: this.pageSize.value,
+        pageSize: this.pageSize(),
       });
       if (request !== this.request) return;
       this.report.set(result);

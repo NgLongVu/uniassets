@@ -7,6 +7,7 @@ import { LookupSelect } from '../../shared/lookup-select';
 import { LookupOption } from '../../shared/lookup.api';
 import { SidePanel } from '../../shared/side-panel';
 import { OperationState } from '../../shared/operation-state';
+import { Pagination, PageSelection, loadPage } from '../../shared/pagination';
 
 interface Disposal {
   id: string;
@@ -30,13 +31,14 @@ interface Disposal {
 }
 @Component({
   selector: 'app-disposals-page',
-  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule, LookupSelect, SidePanel, OperationState],
+  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule, LookupSelect, SidePanel, OperationState, Pagination],
   templateUrl: './disposals.page.html',
 })
 export class DisposalsPage extends OperationPage implements OnInit {
   readonly rows = signal<Disposal[]>([]);
   readonly total = signal(0);
   readonly page = signal(1);
+  readonly pageSize = signal(20);
   readonly creating = signal(false);
   readonly selected = signal<Disposal | null>(null);
   readonly chosen = signal<LookupOption | null>(null);
@@ -65,16 +67,19 @@ export class DisposalsPage extends OperationPage implements OnInit {
   async load() {
     await this.fetch(async () => {
       await this.references();
-      const data = await this.api.get<Page<Disposal>>('disposals', {
-        page: this.page(),
-        pageSize: 20,
-      });
+      const data = await loadPage(
+        (page, pageSize) => this.api.get<Page<Disposal>>('disposals', { page, pageSize }),
+        this.page(),
+        this.pageSize(),
+      );
+      this.page.set(data.page);
       this.rows.set(data.items);
       this.total.set(data.total);
     });
   }
-  async paginate(delta: number) {
-    this.page.update((x) => x + delta);
+  async paginate(selection: PageSelection) {
+    this.page.set(selection.page);
+    this.pageSize.set(selection.pageSize);
     await this.load();
   }
   openCreate() {

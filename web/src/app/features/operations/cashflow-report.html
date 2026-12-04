@@ -208,33 +208,14 @@
           </tbody>
         </table>
       </div>
-      <div class="pagination">
-        <span>{{ data.entries.total }} khoản · Trang {{ data.entries.page }}</span
-        ><label
-          >Số khoản/trang<select
-            aria-label="Số khoản thu chi mỗi trang"
-            [formControl]="pageSize"
-            (change)="move(1)"
-          >
-            <option [ngValue]="10">10</option>
-            <option [ngValue]="20">20</option>
-            <option [ngValue]="50">50</option>
-            <option [ngValue]="100">100</option>
-          </select></label
-        ><button
-          (click)="move(currentPage() - 1)"
-          [disabled]="loading() || busy() || currentPage() <= 1"
-        >
-          Trang thu chi trước</button
-        ><button
-          (click)="move(currentPage() + 1)"
-          [disabled]="
-            loading() || busy() || currentPage() * data.entries.pageSize >= data.entries.total
-          "
-        >
-          Trang thu chi sau
-        </button>
-      </div>
+      <app-pagination
+        [page]="currentPage()"
+        [pageSize]="pageSize()"
+        [total]="data.entries.total"
+        [disabled]="loading() || busy()"
+        label="khoản thu chi"
+        (changed)="paginate($event)"
+      />
     </section>
   }
 </section>

@@ -5,6 +5,7 @@ import { OperationsApi, Asset, Room } from './operations.api';
 import { Page, errorMessage } from '../users/users.api';
 import { SidePanel } from '../../shared/side-panel';
 import { StatusBadge } from '../../shared/status-badge';
+import { Pagination, PageSelection } from '../../shared/pagination';
 
 interface Contents {
   room: Room;
@@ -19,7 +20,7 @@ interface Contents {
 }
 @Component({
   selector: 'app-room-contents',
-  imports: [SidePanel, StatusBadge, RouterLink, CurrencyPipe],
+  imports: [SidePanel, StatusBadge, RouterLink, CurrencyPipe, Pagination],
   template: `<app-side-panel
     title="Phòng và thiết bị"
     [dirty]="false"
@@ -77,16 +78,14 @@ interface Contents {
             </tbody>
           </table>
         </div>
-        <div class="toolbar">
-          <button [disabled]="page() <= 1 || loading()" (click)="changePage(-1)">Trang trước</button
-          ><span>Trang {{ page() }}</span
-          ><button
-            [disabled]="page() * 20 >= view.assets.total || loading()"
-            (click)="changePage(1)"
-          >
-            Trang sau
-          </button>
-        </div>
+        <app-pagination
+          [page]="page()"
+          [pageSize]="pageSize()"
+          [total]="view.assets.total"
+          [disabled]="loading()"
+          label="tài sản"
+          (changed)="changePage($event)"
+        />
         <a routerLink="/assets" [queryParams]="{ roomId: roomId() }"
           >Mở danh sách tài sản của phòng</a
         >
@@ -110,13 +109,15 @@ export class RoomContents implements OnChanges {
   readonly error = signal('');
   readonly loading = signal(false);
   readonly page = signal(1);
+  readonly pageSize = signal(20);
   private request = 0;
   ngOnChanges() {
     this.page.set(1);
     void this.load();
   }
-  async changePage(delta: number) {
-    this.page.update((x) => x + delta);
+  async changePage(selection: PageSelection) {
+    this.page.set(selection.page);
+    this.pageSize.set(selection.pageSize);
     await this.load();
   }
   async load() {
@@ -127,7 +128,7 @@ export class RoomContents implements OnChanges {
     try {
       const data = await this.api.get<Contents>('rooms/' + this.roomId() + '/contents', {
         page: this.page(),
-        pageSize: 20,
+        pageSize: this.pageSize(),
       });
       if (request === this.request) this.data.set(data);
     } catch (error) {

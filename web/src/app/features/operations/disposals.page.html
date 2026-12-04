@@ -85,14 +85,14 @@
       </tbody>
     </table>
   </div>
-  <div class="toolbar">
-    <button [disabled]="page() <= 1 || loading() || busy()" (click)="paginate(-1)">
-      Trang trước</button
-    ><span>Trang {{ page() }} · {{ total() }} hồ sơ</span
-    ><button [disabled]="page() * 20 >= total() || loading() || busy()" (click)="paginate(1)">
-      Trang sau
-    </button>
-  </div>
+  <app-pagination
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [total]="total()"
+    [disabled]="loading() || busy()"
+    label="hồ sơ"
+    (changed)="paginate($event)"
+  />
 </section>
 @if (creating()) {
   <app-side-panel
