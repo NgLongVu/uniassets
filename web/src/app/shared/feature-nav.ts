@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { IsActiveMatchOptions, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
 import { Icon } from './icon';
 @Component({
@@ -12,7 +12,11 @@ import { Icon } from './icon';
     >
     @for (item of business; track item.path) {
       @if (auth.has(item.permission)) {
-        <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page"
+        <a
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="item.path === '/assets' ? exactPath : subset"
+          ariaCurrentWhenActive="page"
           ><app-icon [name]="item.icon" />{{ item.label }}</a
         >
       }
@@ -31,8 +35,12 @@ import { Icon } from './icon';
 })
 export class FeatureNav {
   readonly auth = inject(AuthService);
+  // /assets không sáng khi ở /assets/intake nhưng vẫn sáng với ?page=…
+  readonly exactPath: IsActiveMatchOptions = { paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' };
+  readonly subset: IsActiveMatchOptions = { paths: 'subset', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' };
   readonly business = [
     { path: '/assets', label: 'Tài sản', permission: 'assets.read', icon: 'box' },
+    { path: '/assets/intake', label: 'Tiếp nhận', permission: 'assets.create', icon: 'inbox' },
     { path: '/transfers', label: 'Bàn giao', permission: 'transfers.read', icon: 'transfer' },
     { path: '/tickets', label: 'Sửa chữa', permission: 'tickets.read', icon: 'wrench' },
     { path: '/inventories', label: 'Kiểm kê', permission: 'inventories.read', icon: 'clipboard' },
