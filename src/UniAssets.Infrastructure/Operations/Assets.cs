@@ -20,7 +20,19 @@ public sealed class AssetOperations(UniAssetsDbContext db, IReadCache cache) : O
         return Page(query.OrderBy(x => x.Code).ThenBy(x => x.Id).Select(x => new LookupOption(x.Id.ToString().ToLower(), x.Code + " · " + x.Name, x.UnitId, x.RoomId, x.Status, x.Version)), page, Math.Clamp(size, 1, 50), ct);
     }
 
-    public Task<PageResult<AssetRow>> Assets(CurrentAccess a, ReportFilter filter, int page, int size, CancellationToken ct) => Page(AssetQuery(a, "assets.read", filter).OrderBy(x => x.Code).Select(x => new AssetRow(x.Id, x.Version, x.CreatedAt, x.UpdatedAt, x.Code, x.Name, x.Category, x.UnitId, x.RoomId, x.Status, x.Price, x.Bought, x.Warranty, x.Note, db.Rooms.Where(room => room.Id == x.RoomId).Select(room => room.Code + " · " + room.Name).FirstOrDefault(), x.Kind, x.ReceivedOn, x.SerialNumber, x.ReceiptReference)), page, size, ct);
+    public async Task<PageResult<AssetRow>> Assets(CurrentAccess a, ReportFilter filter, int page, int size, CancellationToken ct)
+    {
+        // Phân trang trên khóa hẹp trước: sắp xếp cả dòng rộng ở trang sâu đòi memory grant lớn
+        // và có thể chờ RESOURCE_SEMAPHORE tới timeout trên máy ít RAM (LocalDB/Express).
+        page = Math.Clamp(page, 1, 100000);
+        size = Math.Clamp(size, 1, 100);
+        var query = AssetQuery(a, "assets.read", filter);
+        var total = await query.CountAsync(ct);
+        var ids = await query.OrderBy(x => x.Code).ThenBy(x => x.Id).Skip((page - 1) * size).Take(size).Select(x => x.Id).ToArrayAsync(ct);
+        var rows = await db.Assets.AsNoTracking().Where(x => ids.Contains(x.Id)).Select(x => new AssetRow(x.Id, x.Version, x.CreatedAt, x.UpdatedAt, x.Code, x.Name, x.Category, x.UnitId, x.RoomId, x.Status, x.Price, x.Bought, x.Warranty, x.Note, db.Rooms.Where(room => room.Id == x.RoomId).Select(room => room.Code + " · " + room.Name).FirstOrDefault(), x.Kind, x.ReceivedOn, x.SerialNumber, x.ReceiptReference)).ToArrayAsync(ct);
+        var order = ids.Select((id, index) => (id, index)).ToDictionary(x => x.id, x => x.index);
+        return new(rows.OrderBy(x => order[x.Id]).ToArray(), total, page, size);
+    }
     public async Task<Asset> SaveAsset(CurrentAccess a, Guid? id, AssetInput input, CancellationToken ct)
     {
         await using var tx = await Begin(ct, () => id is { } key ? AssetLocks(key, ct) : NewAssetLocks(input.Code));

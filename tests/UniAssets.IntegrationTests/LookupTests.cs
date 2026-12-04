@@ -51,6 +51,36 @@ public sealed partial class AuthenticationTests
     }
 
     [Fact]
+    public async Task AssetListDeepPageKeepsCodeOrderTotalAndScope()
+    {
+        using var admin = await LoginAs(); var own = await SetupAssets(admin); var other = await SetupAssets(admin);
+        var prefix = "DEEP" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        await using (var scope = fixture.Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<UniAssetsDbContext>();
+            // Thêm ngược thứ tự mã để kết quả phải được sắp xếp lại theo Code.
+            db.Assets.AddRange(Enumerable.Range(0, 205).Reverse().Select(i => new Asset { UnitId = own.Unit.Id, Code = $"{prefix}{i:D3}", Name = $"Thiết bị sâu {i:D3}", Category = "Kiểm thử", Note = new string('g', 2000) }));
+            db.Assets.Add(new Asset { UnitId = other.Unit.Id, Code = $"{prefix}OUT", Name = "Ngoài phạm vi", Category = "Kiểm thử" });
+            await db.SaveChangesAsync();
+        }
+        var path = $"/api/v1/assets?unitId={own.Unit.Id}&search={prefix}";
+        var last = (await admin.GetFromJsonAsync<PageResult<AssetRow>>(path + "&page=3&pageSize=100"))!;
+        Assert.Equal(205, last.Total); Assert.Equal(3, last.Page);
+        Assert.Equal(Enumerable.Range(200, 5).Select(i => $"{prefix}{i:D3}"), last.Items.Select(x => x.Code));
+        Assert.All(last.Items, x => Assert.Equal(2000, x.Note!.Length));
+        var second = (await admin.GetFromJsonAsync<PageResult<AssetRow>>(path + "&page=2&pageSize=100"))!;
+        Assert.Equal(Enumerable.Range(100, 100).Select(i => $"{prefix}{i:D3}"), second.Items.Select(x => x.Code));
+
+        var user = await fixture.CreateUserAsync("faculty", own.Unit.Id, ScopeType.Self);
+        using var client = fixture.Client();
+        var tokens = await fixture.LoginAsync(client, user.Email, user.Password);
+        OidcFixture.Bearer(client, tokens.GetProperty("access_token").GetString()!);
+        var scoped = (await client.GetFromJsonAsync<PageResult<AssetRow>>($"/api/v1/assets?search={prefix}&page=3&pageSize=100"))!;
+        Assert.Equal(205, scoped.Total);
+        Assert.DoesNotContain(scoped.Items, x => x.Code == $"{prefix}OUT");
+    }
+
+    [Fact]
     public async Task CatalogOver5000RemainsSearchableAndLookupPayloadIsBounded()
     {
         using var admin = await LoginAs(); var own = await SetupAssets(admin);

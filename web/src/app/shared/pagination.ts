@@ -36,9 +36,9 @@ export async function loadPage<T>(
       >
       <label class="size"
         >Số dòng/trang
-        <select [value]="pageSize()" [disabled]="disabled()" (change)="resize($event)">
+        <select [disabled]="disabled()" (change)="resize($event)">
           @for (size of sizes; track size) {
-            <option [value]="size">{{ size }}</option>
+            <option [value]="size" [selected]="size === pageSize()">{{ size }}</option>
           }
         </select>
       </label>

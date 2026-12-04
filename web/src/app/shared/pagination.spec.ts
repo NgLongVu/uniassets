@@ -27,6 +27,16 @@ describe('pagination', () => {
     expect(data.page).toBe(2);
   });
 
+  it('ô số dòng hiển thị đúng cỡ trang hiện tại', () => {
+    const fixture = TestBed.createComponent(Pagination);
+    fixture.componentRef.setInput('pageSize', 20);
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('select') as HTMLSelectElement).value).toBe('20');
+    fixture.componentRef.setInput('pageSize', 50);
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('select') as HTMLSelectElement).value).toBe('50');
+  });
+
   it('hiển thị dấu … khi có nhiều trang', () => {
     const fixture = TestBed.createComponent(Pagination);
     fixture.componentRef.setInput('total', 200);
