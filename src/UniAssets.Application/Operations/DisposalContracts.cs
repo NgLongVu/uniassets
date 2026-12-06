@@ -11,7 +11,7 @@ public sealed record DisposalCompletion(Guid Version, [Required, StringLength(10
 public sealed record DisposalRow(Guid Id, Guid Version, Guid AssetId, string AssetCode, string AssetName, string UnitId,
     string Reason, string Status, string DecisionNumber, decimal Proceeds, string RequestedByName, string? ProcessedByName,
     DateTimeOffset CreatedAt, DateTimeOffset? ProcessedAt, string? ContractNumber, string? InspectionResult,
-    string? InspectedStatus, DateTimeOffset? InspectedAt, string? AssetCategory = null, decimal AssetPrice = 0);
+    string? InspectedStatus, DateTimeOffset? InspectedAt, string? AssetCategory = null, decimal AssetPrice = 0, WorkflowReview? Review = null);
 public interface IDisposalOperations
 {
     Task<PageResult<DisposalRow>> List(CurrentAccess actor, int page, int size, CancellationToken ct);

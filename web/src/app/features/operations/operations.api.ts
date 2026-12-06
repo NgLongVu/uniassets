@@ -4,8 +4,10 @@ import { firstValueFrom } from 'rxjs';
 import { RUNTIME_CONFIG } from '../../core/config/runtime-config';
 import { AuthService, canAccessRecord } from '../../core/auth/auth.service';
 import { errorMessage, Page } from '../users/users.api';
+import type { WorkflowReview } from './workflow-review';
 
 export interface Versioned {
+  review?: WorkflowReview | null;
   id: string;
   version: string;
   createdAt: string;
@@ -96,6 +98,7 @@ export interface Ticket extends Versioned {
   assetCode?: string | null;
   assetPrice?: number | null;
   sentByName?: string | null;
+  sentById?: string | null;
   returnedToName?: string | null;
   repairOutcome?: string | null;
   requiresHandover?: boolean;

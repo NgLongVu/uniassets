@@ -13,7 +13,7 @@ public sealed class InventoryOperations(UniAssetsDbContext db, IReadCache cache)
     public Task<PageResult<InventoryRow>> Inventories(CurrentAccess a, int page, int size, CancellationToken ct)
     {
         var scope = Scope(a, "inventories.read");
-        return Page(db.Inventories.AsNoTracking().Where(x => scope.AllUnits || scope.UnitIds.Contains(x.UnitId)).OrderByDescending(x => x.CreatedAt).Select(x => new InventoryRow(x.Id, x.Version, x.CreatedAt, x.UpdatedAt, x.UnitIds, x.Name, x.RoomId, x.UnitId, x.Status, x.CreatorId, x.FinalizedBy, x.FinalizedAt, db.Rooms.Where(room => room.Id == x.RoomId).Select(room => room.Code + " · " + room.Name).FirstOrDefault())), page, size, ct);
+        return Page(db.Inventories.AsNoTracking().Where(x => scope.AllUnits || scope.UnitIds.Contains(x.UnitId)).OrderByDescending(x => x.CreatedAt).Select(x => new InventoryRow(x.Id, x.Version, x.CreatedAt, x.UpdatedAt, x.UnitIds, x.Name, x.RoomId, x.UnitId, x.Status, x.CreatorId, x.FinalizedBy, x.FinalizedAt, db.Rooms.Where(room => room.Id == x.RoomId).Select(room => room.Code + " · " + room.Name).FirstOrDefault(), x.Review)), page, size, ct);
     }
 
     private async Task<Inventory> InventoryExists(CurrentAccess a, Guid id, string permission, CancellationToken ct)
@@ -25,6 +25,7 @@ public sealed class InventoryOperations(UniAssetsDbContext db, IReadCache cache)
 
     private static void Open(Inventory inv)
     {
+        RequireReview(inv);
         if (inv.Status != "open")
             throw new BusinessError(409, "Đợt kiểm kê đã chốt. Không được sửa kết quả hoặc ảnh.");
     }
@@ -85,6 +86,7 @@ public sealed class InventoryOperations(UniAssetsDbContext db, IReadCache cache)
         if (assets.Length > 1000)
             throw new BusinessError(400, "Đợt kiểm kê vượt 1.000 tài sản. Hãy chia theo đơn vị nhỏ hơn.");
         await NoOverlap(assets.Select(x => x.Id).ToArray(), null, ct);
+        inv.Review = await NewReview(inv.UnitId, ct);
         db.Inventories.Add(inv);
         db.InventoryItems.AddRange(assets.Select(x => Snapshot(inv.Id, x)));
         Audit(a, "Inventory", inv.Id, "create", new { inv.RoomId, inv.UnitId, inv.UnitIds, count = assets.Length });

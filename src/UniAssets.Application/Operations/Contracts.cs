@@ -23,7 +23,7 @@ public sealed record TransferInput(Guid AssetId, [Required] string ToUnitId, Gui
 public sealed record TicketInput(Guid? AssetId, Guid? RoomId, [Required, StringLength(2000, MinimumLength = 5)] string Description, Guid Version);
 public sealed record AssignmentInput([Required] string TechnicianId, Guid Version);
 public sealed record ProgressInput([Required] string Status, [MaxLength(2000)] string Result, [Range(typeof(decimal), "0", "9999999999999999.99")] decimal Cost, Guid Version);
-public sealed record RepairAssetStatusInput([Required] string Status, [Required, StringLength(2000, MinimumLength = 5)] string Reason, Guid TicketVersion, Guid AssetVersion);
+public sealed record RepairAssetStatusInput([Required] string Status, [Required, StringLength(2000, MinimumLength = 5)] string Reason, Guid TicketVersion, Guid AssetVersion, [Range(typeof(decimal), "0", "9999999999999999.99")] decimal? Cost = null);
 public sealed record InventoryInput([Required, StringLength(200, MinimumLength = 2)] string Name, Guid RoomId, [Required] string UnitId, Guid Version);
 public sealed record ItemInput(Guid Id, string? Result, string? ActualStatus, Guid? ObservedRoomId, [MaxLength(2000)] string Note);
 public sealed record InventoryRecordInput(Guid Version, [Required, MaxLength(1000)] ItemInput[] Items);
@@ -39,7 +39,7 @@ public sealed record TicketRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, 
     string Status, decimal Cost, string Result, string? AssetName, string? RoomName, string? UnitName, string? TechnicianName, string? AssetStatus = null, Guid? AssetVersion = null,
     bool RequiresHandover = false, DateTimeOffset? SentAt = null, DateTimeOffset? ReturnedAt = null, string? CreatorName = null,
     DateTimeOffset? VerifiedAt = null, string? SentById = null, string? NextStep = null,
-    string? AssetCode = null, decimal? AssetPrice = null, string? SentByName = null, string? ReturnedToName = null, string? RepairOutcome = null);
+    string? AssetCode = null, decimal? AssetPrice = null, string? SentByName = null, string? ReturnedToName = null, string? RepairOutcome = null, WorkflowReview? Review = null);
 // Đơn vị sử dụng xác nhận hoặc từ chối báo hỏng của giảng viên; từ chối phải ghi lý do.
 public sealed record TicketVerifyInput(bool Approve, [MaxLength(2000)] string? Reason, Guid Version);
 public sealed record TransferRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
@@ -56,7 +56,7 @@ public sealed record AssetRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, D
     string Category, string UnitId, Guid? RoomId, string Status, decimal Price, DateOnly? Bought, DateOnly? Warranty, string Note, string? RoomName, string Kind = "equipment",
     DateOnly? ReceivedOn = null, string? SerialNumber = null, string? ReceiptReference = null);
 public sealed record InventoryRow(Guid Id, Guid Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string[] UnitIds, string Name,
-    Guid RoomId, string UnitId, string Status, string CreatorId, string? FinalizedBy, DateTimeOffset? FinalizedAt, string? RoomName);
+    Guid RoomId, string UnitId, string Status, string CreatorId, string? FinalizedBy, DateTimeOffset? FinalizedAt, string? RoomName, WorkflowReview? Review = null);
 
 public sealed record BuildingInput([Required, MaxLength(80)] string Code, [Required, StringLength(200, MinimumLength = 2)] string Name, [Required] string UnitId, [MaxLength(300)] string Address, Guid Version);
 public sealed record StaffInput([Required, MaxLength(80)] string Code, [Required, StringLength(150, MinimumLength = 2)] string FullName, [Required] string UnitId, [Required, StringLength(150, MinimumLength = 2)] string JobTitle, string? UserId, Guid Version);

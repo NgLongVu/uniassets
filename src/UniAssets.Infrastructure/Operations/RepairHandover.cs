@@ -18,6 +18,7 @@ public sealed partial class RepairOperations
         await using var tx = await Begin(ct, () => TicketLocks(id, null, null, ct));
         var ticket = await TicketExists(actor, id, stage == "dispatch" ? "repairs.assign" : "repairs.confirm", ct);
         Version(ticket, version);
+        RequireReview(ticket);
         if (!ticket.RequiresHandover || ticket.AssetId is not { } assetId)
             throw new BusinessError(409, "Phiếu này không có quy trình giao nhận thiết bị.");
         var asset = await AssetExists(assetId, ct);
@@ -38,6 +39,8 @@ public sealed partial class RepairOperations
         }
         else
         {
+            if (ticket.SentBy != actor.UserId)
+                throw new BusinessError(403, "Chỉ đúng tài khoản đã giao thiết bị đi sửa được xác nhận nhận lại thiết bị.");
             if (ticket.Status != "waiting" || ticket.SentAt is null || ticket.RepairOutcome is not ("good" or "retired"))
                 throw new BusinessError(409, "Chỉ xác nhận trả khi thiết bị đã giao đi và có kết quả sửa chữa.");
             if (asset.RoomId != ticket.RoomId)

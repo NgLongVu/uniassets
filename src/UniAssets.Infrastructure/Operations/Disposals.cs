@@ -21,7 +21,7 @@ public sealed class DisposalOperations(UniAssetsDbContext db, IReadCache cache) 
                 db.Users.Where(u => u.Id == x.ProcessedBy).Select(u => u.FullName).FirstOrDefault(), x.CreatedAt, x.ProcessedAt,
                 x.ContractNumber, x.InspectionResult, x.InspectedStatus, x.InspectedAt,
                 db.Assets.Where(a => a.Id == x.AssetId).Select(a => a.Category).FirstOrDefault(),
-                db.Assets.Where(a => a.Id == x.AssetId).Select(a => a.Price).FirstOrDefault())), page, size, ct);
+                db.Assets.Where(a => a.Id == x.AssetId).Select(a => a.Price).FirstOrDefault(), x.Review)), page, size, ct);
     }
 
     private async Task Eligible(Asset asset, CancellationToken ct)
@@ -47,6 +47,7 @@ public sealed class DisposalOperations(UniAssetsDbContext db, IReadCache cache) 
             Reason = Text(input.Reason, 5, 2000, "Lý do thanh lý"), RequestedBy = actor.UserId,
             InspectionResult = Text(input.InspectionResult ?? "", 5, 2000, "Kết quả kiểm tra"),
             InspectedStatus = asset.Status, InspectedAt = DateTimeOffset.UtcNow };
+        row.Review = await NewReview(row.UnitId, ct);
         db.AssetDisposals.Add(row);
         Audit(actor, "AssetDisposal", row.Id, "create", new { row.AssetId, row.UnitId, row.Reason, row.InspectionResult, row.InspectedStatus, row.InspectedAt });
         return await Finish(tx, row, ct);
@@ -65,6 +66,7 @@ public sealed class DisposalOperations(UniAssetsDbContext db, IReadCache cache) 
         var row = await db.AssetDisposals.SingleAsync(x => x.Id == id, ct);
         Permit(actor, "disposals.confirm", row.UnitId);
         Version(row, input.Version);
+        RequireReview(row);
         if (row.Status != "pending") throw new BusinessError(409, "Hồ sơ đã được xử lý.");
         var asset = await AssetExists(row.AssetId, ct);
         Permit(actor, "disposals.confirm", asset.UnitId);

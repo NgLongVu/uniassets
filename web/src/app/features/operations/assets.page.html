@@ -65,9 +65,7 @@
       </button>
     </div>
   </form>
-  <p class="muted">Đơn vị bao gồm khoa, bộ môn, trung tâm trực thuộc khoa và phòng ban.
-    @if (auth.has('rooms.read')) { <a routerLink="/structure">Quản lý đơn vị, trung tâm và phòng ban</a> }
-  </p>
+  <p class="muted">Đơn vị bao gồm khoa, bộ môn, trung tâm trực thuộc khoa và phòng ban.</p>
   <div class="table-caption">
     <span>
       @if (!loading() && !failedLoad()) {
