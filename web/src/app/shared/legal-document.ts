@@ -1,6 +1,8 @@
 import { InventoryDetail, statusLabel, Ticket, ticketNumber, Transfer } from '../features/operations/operations.api';
+import { WorkflowReview, reviewLabel } from '../features/operations/workflow-review';
 
 export interface DisposalDocumentData {
+  review?: WorkflowReview | null;
   id: string;
   assetCode: string;
   assetName: string;
@@ -154,10 +156,17 @@ function wrapLegalHtml(options: {
   subTitle?: string;
   legalBasis: string[];
   bodyHtml: string;
+  review?: WorkflowReview | null;
   signatures: SignatureColumn[];
   landscape?: boolean;
 }): string {
   const cols = options.signatures.length;
+  const review = options.review;
+  const reviewHtml = review ? `<div class="section-heading">THÔNG TIN XÉT DUYỆT HỒ SƠ</div>
+    <p>Trạng thái xét duyệt: <strong>${escapeHtml(reviewLabel(review))}</strong></p>
+    ${review.facultyName ? `<p>Khoa duyệt chuyển cấp trường: ${escapeHtml(review.facultyName)} — ${escapeHtml(formatDateTimeVi(review.facultyAt))}</p>` : ''}
+    ${review.schoolName ? `<p>Cấp trường phê duyệt: ${escapeHtml(review.schoolName)} — ${escapeHtml(formatDateTimeVi(review.schoolAt))}</p>` : ''}
+    ${review.returnReason ? `<p>Lý do trả lại: ${escapeHtml(review.returnReason)}</p>` : ''}` : '';
   const sigHtml = options.signatures
     .map(
       (s) => `
@@ -319,6 +328,7 @@ function wrapLegalHtml(options: {
   <h1 class="doc-title">${escapeHtml(options.mainTitle)}</h1>
   ${options.subTitle ? `<div class="doc-subtitle">${escapeHtml(options.subTitle)}</div>` : ''}
   ${basisHtml}
+  ${reviewHtml}
   ${options.bodyHtml}
   <div class="sig-grid">${sigHtml}</div>
 </body>
@@ -430,12 +440,16 @@ export function buildRepairDocumentHtml(row: Ticket, stage: 'dispatch' | 'return
         </td>
         <td style="width:50%">
           - Kỹ thuật viên thực hiện: <strong>${escapeHtml(row.technicianName || 'Bộ phận kỹ thuật')}</strong><br/>
-          - Ngày bàn giao đi sửa: ${escapeHtml(formatDateTimeVi(row.sentAt ?? row.createdAt))}<br/>
+          - Ngày bàn giao đi sửa: ${escapeHtml(row.sentAt ? formatDateTimeVi(row.sentAt) : 'Chưa xác nhận giao đi sửa')}<br/>
           - Người giao đi sửa: ${escapeHtml(row.sentByName || 'Cán bộ điều phối')}<br/>
-          - Ngày nghiệm thu / trả lại: ${escapeHtml(formatDateTimeVi(row.returnedAt ?? new Date().toISOString()))}
+          - Ngày nghiệm thu / trả lại: ${escapeHtml(row.returnedAt ? formatDateTimeVi(row.returnedAt) : 'Chưa xác nhận nhận lại')}
         </td>
       </tr>
     </table>
+    <div class="section-heading">THÀNH PHẦN BÀN GIAO TRẢ LẠI THIẾT BỊ</div>
+    <p><strong>Bên giao trả — Kỹ thuật viên:</strong> ${escapeHtml(row.technicianName || 'Bộ phận kỹ thuật')}.</p>
+    <p><strong>Bên nhận lại — Người đã giao thiết bị đi sửa:</strong> ${escapeHtml(row.returnedToName || row.sentByName || 'Theo người giao đi sửa trên phiếu')}.</p>
+    <p>Thiết bị được bàn giao trả lại cho đúng người đã giao đi sửa theo phiếu này.</p>
     <div class="section-heading">II. NỘI DUNG NGHIỆM THU KỸ THUẬT & CHI PHÍ</div>
     <table class="data-table">
       <thead>
@@ -469,7 +483,8 @@ export function buildRepairDocumentHtml(row: Ticket, stage: 'dispatch' | 'return
           - Đơn vị sử dụng: <strong>${escapeHtml(unitLabel)}</strong><br/>
           - Vị trí / Phòng gốc: ${escapeHtml(row.roomName || 'Chưa bố trí phòng')}<br/>
           - Người báo hỏng: ${escapeHtml(row.creatorName || 'Cán bộ/Giảng viên')}<br/>
-          - Người lập giao thiết bị: ${escapeHtml(row.sentByName || 'Cán bộ điều phối sửa chữa')}
+          - Người giao thiết bị đi sửa: <strong>${escapeHtml(row.sentByName || 'Cán bộ điều phối sửa chữa')}</strong><br/>
+          - Ngày giờ giao đi sửa: ${escapeHtml(row.sentAt ? formatDateTimeVi(row.sentAt) : 'Chưa xác nhận — ghi nhận khi tải biên bản đã ký')}
         </td>
         <td style="width:50%">
           <strong>2. Bên tiếp nhận sửa chữa:</strong><br/>
@@ -500,7 +515,7 @@ export function buildRepairDocumentHtml(row: Ticket, stage: 'dispatch' | 'return
         </tr>
       </tbody>
     </table>
-    <p>Bên tiếp nhận sửa chữa có trách nhiệm bảo quản thiết bị, kiểm tra chẩn đoán kỹ thuật và thông báo kết quả/chi phí khắc phục trước khi lập biên bản nghiệm thu bàn giao trả lại cho đơn vị sử dụng.</p>
+    <p>Bên tiếp nhận sửa chữa có trách nhiệm bảo quản thiết bị, kiểm tra chẩn đoán kỹ thuật và thông báo kết quả/chi phí khắc phục. Sau khi sửa xong, kỹ thuật viên lập biên bản trả lại thiết bị cho đúng người đã giao đi sửa: <strong>${escapeHtml(row.sentByName || 'người được ghi nhận khi xác nhận giao đi sửa')}</strong>.</p>
   `;
 
   return wrapLegalHtml({
@@ -515,6 +530,7 @@ export function buildRepairDocumentHtml(row: Ticket, stage: 'dispatch' | 'return
       ? 'BIÊN BẢN NGHIỆM THU VÀ BÀN GIAO LẠI THIẾT BỊ SAU SỬA CHỮA'
       : 'BIÊN BẢN BÀN GIAO THIẾT BỊ ĐI SỬA CHỮA',
     subTitle: `Theo Phiếu yêu cầu sửa chữa số: ${num}`,
+    review: row.review,
     legalBasis: [
       'Căn cứ Quy chế quản lý, sử dụng tài sản công và bảo trì trang thiết bị tại Trường đại học;',
       'Căn cứ Thông tư số 24/2024/TT-BTC của Bộ Tài chính hướng dẫn chế độ kế toán hành chính, sự nghiệp;',
@@ -524,7 +540,7 @@ export function buildRepairDocumentHtml(row: Ticket, stage: 'dispatch' | 'return
     signatures: isReturn
       ? [
           { title: 'KỸ THUẬT VIÊN BÀN GIAO', signer: row.technicianName },
-          { title: 'ĐẠI DIỆN P. QUẢN TRỊ CSVC (NHẬN LẠI)', signer: row.returnedToName ?? row.sentByName },
+          { title: 'NGƯỜI ĐÃ GIAO ĐI SỬA (NHẬN LẠI)', signer: row.returnedToName ?? row.sentByName },
           { title: 'ĐẠI DIỆN ĐƠN VỊ SỬ DỤNG', signer: row.creatorName },
         ]
       : [
@@ -670,6 +686,7 @@ export function buildInventoryDocumentHtml(
 
   return wrapLegalHtml({
     pageTitle: `Biên bản kiểm kê tài sản - ${code}`,
+    review: detail.header.review,
     unitHeader: context.unitName || 'BAN KIỂM KÊ TÀI SẢN',
     documentCode: `${code}/BB-KKTS`,
     formCode: 'Mẫu số: 03-BB/KKTS (Biên bản kiểm kê TSCĐ & trang thiết bị - TT 23/2023 & TT 24/2024/TT-BTC)',
@@ -758,6 +775,7 @@ export function buildDisposalDocumentHtml(row: DisposalDocumentData): string {
 
   return wrapLegalHtml({
     pageTitle: `Biên bản thanh lý tài sản - ${row.assetCode}`,
+    review: row.review,
     unitHeader: 'HỘI ĐỒNG THANH LÝ TÀI SẢN',
     documentCode: `${code}/BB-TLTS`,
     formCode: 'Mẫu số: 04-BB/TLTS (Biên bản thanh lý TSCĐ - NĐ 186/2025/NĐ-CP & TT 24/2024/TT-BTC)',

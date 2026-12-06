@@ -12,11 +12,13 @@ import { OperationState } from '../../shared/operation-state';
 import { Page } from '../users/users.api';
 import { emptyVersion, OperationPage, Ticket } from './operations.api';
 import { RepairAssetState } from './repair-asset-state';
+import { WorkflowReviewPanel, reviewApproved, reviewLabel } from './workflow-review';
 import { buildRepairDocumentHtml, openLegalDocumentPreview } from '../../shared/legal-document';
 
 @Component({
   selector: 'app-tickets-page',
   imports: [
+    WorkflowReviewPanel,
     RepairAssetState,
     Pagination,
     LookupSelect,
@@ -31,8 +33,11 @@ import { buildRepairDocumentHtml, openLegalDocumentPreview } from '../../shared/
   templateUrl: './tickets.page.html',
 })
 export class TicketsPage extends OperationPage implements OnInit {
+  readonly reviewApproved = reviewApproved;
+  readonly reviewLabel = reviewLabel;
   readonly assetStateDirty = signal(false);
   canClaim(row: Ticket) {
+    if (!reviewApproved(row)) return false;
     return row.status === 'new' && !!row.verifiedAt && !row.technicianId && this.can('repairs.update', row.unitId) &&
       (this.can('repairs.assign', row.unitId) || !!this.auth.actor()?.recordScopes?.some(grant =>
         grant.mode === 'assigned' && grant.scope.permission === 'repairs.update' &&
@@ -203,6 +208,7 @@ export class TicketsPage extends OperationPage implements OnInit {
   transitions() {
     const row = this.selected();
     if (!row) return [];
+    if (!reviewApproved(row)) return [];
     const states: string[] = [];
     if (
       this.can('repairs.update', row.unitId) &&
@@ -218,9 +224,17 @@ export class TicketsPage extends OperationPage implements OnInit {
     }
     return states;
   }
+  canReceiveReturn(row: Ticket) {
+    return this.can('repairs.confirm', row.unitId) && !!row.sentById &&
+      row.sentById === this.auth.actor()?.userId;
+  }
   async uploadHandover(stage: 'dispatch' | 'return', file: File | undefined) {
     const row = this.selected();
     if (!row || !file) return;
+    if (stage === 'return' && !this.canReceiveReturn(row)) {
+      this.error.set('Chỉ đúng tài khoản đã giao thiết bị đi sửa được xác nhận nhận lại thiết bị.');
+      return;
+    }
     if (!(await this.panels.mayLeave(this.form.dirty || this.progress.dirty || this.technician.dirty || this.assetStateDirty(),
       'Lưu biên bản sẽ đóng phiếu và bỏ các thay đổi chưa lưu. Tiếp tục?'))) return;
     const input = new FormData();
@@ -232,7 +246,12 @@ export class TicketsPage extends OperationPage implements OnInit {
     }, stage === 'dispatch' ? 'Đã ghi nhận giao thiết bị đi sửa.' : 'Đã xác nhận trả thiết bị.');
   }
   printHandoverTemplate(row: Ticket, stage: 'dispatch' | 'return') {
-    const html = buildRepairDocumentHtml({ ...row, unitName: row.unitName || this.unitName(row.unitId) }, stage);
+    const html = buildRepairDocumentHtml({
+      ...row,
+      unitName: row.unitName || this.unitName(row.unitId),
+      sentByName: row.sentByName || (stage === 'dispatch' && this.can('repairs.assign', row.unitId)
+        ? this.auth.actor()?.fullName : null),
+    }, stage);
     openLegalDocumentPreview(
       html,
       stage === 'dispatch' ? 'Biên bản bàn giao thiết bị đi sửa chữa' : 'Biên bản nghiệm thu, bàn giao lại thiết bị',

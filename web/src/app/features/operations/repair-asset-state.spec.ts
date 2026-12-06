@@ -8,6 +8,7 @@ import { RepairAssetState } from './repair-asset-state';
 
 describe('Assigned technician device state', () => {
   const ticket: Ticket = {
+    review: { stage: 'approved' },
     id: 'ticket',
     version: 'ticket-v',
     createdAt: '',
@@ -75,7 +76,7 @@ describe('Assigned technician device state', () => {
   it('keeps the diagnosis when parent busy changes and an update fails', async () => {
     const fixture = create();
     const component = fixture.componentInstance;
-    component.form.setValue({ status: 'good', reason: 'Đã sửa và kiểm tra hoạt động ổn định' });
+    component.form.setValue({ status: 'good', reason: 'Đã sửa và kiểm tra hoạt động ổn định', cost: 500000 });
     fixture.componentRef.setInput('busy', true);
     fixture.detectChanges();
     expect(component.form.controls.reason.value).toContain('Đã sửa');
@@ -88,6 +89,7 @@ describe('Assigned technician device state', () => {
     expect(post).toHaveBeenCalledWith('tickets/ticket/asset-status', {
       status: 'good',
       reason: 'Đã sửa và kiểm tra hoạt động ổn định',
+      cost: 500000,
       ticketVersion: 'ticket-v',
       assetVersion: 'asset-v',
     });
@@ -97,7 +99,7 @@ describe('Assigned technician device state', () => {
     const component = fixture.componentInstance;
     fixture.componentRef.setInput('otherDirty', true);
     fixture.detectChanges();
-    component.form.setValue({ status: 'retired', reason: 'Thiết bị hư hỏng không còn sử dụng' });
+    component.form.setValue({ status: 'retired', reason: 'Thiết bị hư hỏng không còn sử dụng', cost: 0 });
     mayLeave.mockResolvedValueOnce(false);
     await component.save();
     expect(post).not.toHaveBeenCalled();
@@ -116,13 +118,48 @@ describe('Assigned technician device state', () => {
     fixture.detectChanges();
     const component = fixture.componentInstance;
     expect(component.form.controls.status.value).toBe('good');
-    component.form.setValue({ status: 'repair', reason: 'Phát hiện thêm lỗi cần kiểm tra lại' });
+    component.form.setValue({ status: 'repair', reason: 'Phát hiện thêm lỗi cần kiểm tra lại', cost: 0 });
     await component.save();
     expect(post).toHaveBeenCalledWith('tickets/ticket/asset-status', {
       status: 'repair',
       reason: 'Phát hiện thêm lỗi cần kiểm tra lại',
+      cost: 0,
       ticketVersion: 'ticket-v',
       assetVersion: 'asset-v',
     });
+  });
+  it('explains the handover requirement instead of silently hiding the editor', () => {
+    const fixture = create();
+    fixture.componentRef.setInput('ticket', { ...ticket, status: 'received', requiresHandover: true });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('form')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Chưa bàn giao thiết bị đi sửa');
+  });
+  it('allows an administrator to update an assigned technicians device', () => {
+    const fixture = create();
+    TestBed.inject(AuthService).actor.set({ userId: 'admin', permissions: [
+      { permission: 'repairs.update', allUnits: true, unitIds: [] },
+      { permission: 'repairs.assign', allUnits: true, unitIds: [] },
+    ] } as any);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('form')).not.toBeNull();
+  });
+  it('saves a cost correction without requiring a different physical state', async () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    component.form.setValue({ status: 'repair', reason: 'Bổ sung chi phí kiểm tra nguồn', cost: 150000 });
+    await component.save();
+    expect(post).toHaveBeenCalledWith('tickets/ticket/asset-status', expect.objectContaining({
+      status: 'repair', cost: 150000, reason: 'Bổ sung chi phí kiểm tra nguồn',
+    }));
+  });
+  it('rejects negative costs and amounts with more than two decimal places', async () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    for (const cost of [-1, 12.345]) {
+      component.form.setValue({ status: 'good', reason: 'Đã sửa và kiểm tra nguồn', cost });
+      await component.save();
+    }
+    expect(post).not.toHaveBeenCalled();
   });
 });

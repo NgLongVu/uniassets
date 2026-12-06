@@ -35,11 +35,11 @@
           <tr>
             <td>{{ row.name }}</td>
             <td>{{ row.roomName || roomName(row.roomId) }}<br />{{ unitName(row.unitId) }}</td>
-            <td><app-status-badge [status]="row.status" /></td>
+            <td>@if (row.status === 'open' && !reviewApproved(row)) { {{ reviewLabel(row.review) }} } @else { <app-status-badge [status]="row.status" /> }</td>
             <td>
               <div class="row-actions">
                 <button (click)="open(row)" [disabled]="busy() || loading()">Mở kết quả</button>
-                @if (row.status === 'open') {
+                @if (row.status === 'open' && reviewApproved(row)) {
                   @if (can('inventories.update', row.unitId)) {
                     <button (click)="edit(row)" [disabled]="busy() || loading()">Sửa tên</button>
                   }
@@ -124,6 +124,10 @@
       <button type="button" (click)="printInventory()" [disabled]="busy() || draft.dirty"
         [title]="draft.dirty ? 'Lưu bản nháp trước khi in biên bản' : 'In biên bản kiểm kê'">In biên bản kiểm kê</button>
     </div>
+    @if (selected()!.header.status === 'open') {
+      <app-workflow-review kind="inventories" [row]="selected()!.header" [busy]="busy()"
+        [otherDirty]="draft.dirty || extraDescription.dirty || resolution.dirty" (changed)="load()" />
+    }
     <app-operation-state
       [notice]="notice()"
       [loadFailed]="failedLoad()"
@@ -197,7 +201,7 @@
                   <fieldset
                     class="inventory-field"
                     [disabled]="
-                      selected()!.header.status !== 'open' ||
+                      selected()!.header.status !== 'open' || !reviewApproved(selected()!.header) ||
                       !can('inventories.record', item.unitId)
                     "
                   >
@@ -214,7 +218,7 @@
                   <fieldset
                     class="inventory-field"
                     [disabled]="
-                      selected()!.header.status !== 'open' ||
+                      selected()!.header.status !== 'open' || !reviewApproved(selected()!.header) ||
                       !can('inventories.record', item.unitId)
                     "
                   >
@@ -234,7 +238,7 @@
                   <fieldset
                     class="inventory-field"
                     [disabled]="
-                      selected()!.header.status !== 'open' ||
+                      selected()!.header.status !== 'open' || !reviewApproved(selected()!.header) ||
                       !can('inventories.record', item.unitId)
                     "
                   >
@@ -252,7 +256,7 @@
                   <fieldset
                     class="inventory-field"
                     [disabled]="
-                      selected()!.header.status !== 'open' ||
+                      selected()!.header.status !== 'open' || !reviewApproved(selected()!.header) ||
                       !can('inventories.record', item.unitId)
                     "
                   >
@@ -275,7 +279,7 @@
                         Tải ảnh
                       </button>
                       @if (
-                        selected()!.header.status === 'open' &&
+                        selected()!.header.status === 'open' && reviewApproved(selected()!.header) &&
                         can('inventories.record', item.unitId)
                       ) {
                         <button
@@ -289,7 +293,7 @@
                     </div>
                   }
                   @if (
-                    selected()!.header.status === 'open' && can('inventories.record', item.unitId)
+                    selected()!.header.status === 'open' && reviewApproved(selected()!.header) && can('inventories.record', item.unitId)
                   ) {
                     <label
                       >Thêm ảnh<input
@@ -306,7 +310,7 @@
           </tbody>
         </table>
       </div>
-      @if (selected()!.header.status === 'open') {
+      @if (selected()!.header.status === 'open' && reviewApproved(selected()!.header)) {
         <div class="toolbar">
           @if (can('inventories.record', selected()!.header.unitId)) {
             <button [disabled]="busy() || loading() || !draft.dirty">Lưu bản nháp</button>
@@ -342,7 +346,7 @@
           </p>
           @if (
             !extra.resolved &&
-            selected()!.header.status === 'open' &&
+            selected()!.header.status === 'open' && reviewApproved(selected()!.header) &&
             can('inventories.record', selected()!.header.unitId)
           ) {
             <button (click)="resolving.set(extra.id)" [disabled]="busy() || loading()">
@@ -355,7 +359,7 @@
       }
     </ul>
     @if (
-      selected()!.header.status === 'open' && can('inventories.record', selected()!.header.unitId)
+      selected()!.header.status === 'open' && reviewApproved(selected()!.header) && can('inventories.record', selected()!.header.unitId)
     ) {
       <form class="toolbar" (submit)="$event.preventDefault(); addExtra()">
         <label

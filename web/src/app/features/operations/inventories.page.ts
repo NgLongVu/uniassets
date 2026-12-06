@@ -1,4 +1,5 @@
 import { Pagination, PageSelection, loadPage } from '../../shared/pagination';
+import { WorkflowReviewPanel, reviewApproved, reviewLabel } from './workflow-review';
 import { LookupSelect } from '../../shared/lookup-select';
 import { FieldFeedback } from '../../shared/field-feedback';
 import { SidePanel } from '../../shared/side-panel';
@@ -14,6 +15,7 @@ import { buildInventoryDocumentHtml, openLegalDocumentPreview } from '../../shar
 @Component({
   selector: 'app-inventories-page',
   imports: [
+    WorkflowReviewPanel,
     Pagination,
     LookupSelect,
     FieldFeedback,
@@ -26,6 +28,8 @@ import { buildInventoryDocumentHtml, openLegalDocumentPreview } from '../../shar
   templateUrl: './inventories.page.html',
 })
 export class InventoriesPage extends OperationPage implements OnInit {
+  readonly reviewApproved = reviewApproved;
+  readonly reviewLabel = reviewLabel;
   readonly rows = signal<Inventory[]>([]);
   readonly page = signal(1);
   readonly pageSize = signal(20);
@@ -122,7 +126,7 @@ export class InventoriesPage extends OperationPage implements OnInit {
         observedRoomId: new FormControl(item.observedRoomId ?? '', { nonNullable: true }),
         note: new FormControl(item.note, { nonNullable: true }),
       });
-      if (detail.header.status !== 'open' || !this.can('inventories.record', item.unitId))
+      if (detail.header.status !== 'open' || !reviewApproved(detail.header) || !this.can('inventories.record', item.unitId))
         control.disable();
       this.records.push(control);
     }

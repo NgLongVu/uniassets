@@ -31,6 +31,7 @@ describe('Operation draft and permission regressions', () => {
     note: '',
   };
   const ticket: Ticket = {
+    review: { stage: 'approved' },
     id: 'ticket',
     version: 'v',
     createdAt: '',
@@ -136,6 +137,22 @@ describe('Operation draft and permission regressions', () => {
     const page = create(TicketsPage);
     await page.edit({ ...ticket, status: 'received', technicianId: 'other' });
     expect(page.transitions()).toEqual([]);
+  });
+  it('only lets the original dispatcher confirm the returned equipment', () => {
+    const page = create(TicketsPage);
+    actor.update(a => ({ ...a, permissions: [
+      { permission: 'repairs.confirm', allUnits: true, unitIds: [] },
+    ] }));
+    expect(page.canReceiveReturn({ ...ticket, sentById: 'other' })).toBe(false);
+    expect(page.canReceiveReturn({ ...ticket, sentById: 'me' })).toBe(true);
+    expect(page.canReceiveReturn({ ...ticket, sentById: null })).toBe(false);
+  });
+  it('blocks uploading a return PDF from a different dispatcher account', async () => {
+    const page = create(TicketsPage);
+    page.selected.set({ ...ticket, requiresHandover: true, sentById: 'other' });
+    await page.uploadHandover('return', new File(['%PDF-test'], 'return.pdf', { type: 'application/pdf' }));
+    expect(writes).toBe(0);
+    expect(page.error()).toContain('đúng tài khoản');
   });
   it('initializes a new ticket to rejection only when confirmation is allowed and requires a reason', async () => {
     actor.update((a) => ({

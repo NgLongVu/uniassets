@@ -5,6 +5,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { AuthService } from '../../core/auth/auth.service';
 import { errorMessage } from '../users/users.api';
 import { OperationsApi, Ticket } from './operations.api';
+import { reviewApproved } from './workflow-review';
 
 @Component({
   selector: 'app-repair-asset-state',
@@ -13,7 +14,7 @@ import { OperationsApi, Ticket } from './operations.api';
     @if (canUpdate()) {
       <section class="panel" aria-label="Cập nhật tình trạng thiết bị">
         <h3>Cập nhật tình trạng thiết bị</h3>
-        <p>Đây là tình trạng của thiết bị, được lưu cùng lịch sử phiếu sửa chữa.</p>
+        <p>Cập nhật tình trạng, lý do và chi phí trong cùng một lần lưu. Thông tin được lưu cùng lịch sử phiếu sửa chữa.</p>
         @if (error()) {
           <p class="error-panel" role="alert">{{ error() }}</p>
         }
@@ -34,6 +35,8 @@ import { OperationsApi, Ticket } from './operations.api';
               maxlength="2000"
             ></textarea>
           </label>
+          <label>Chi phí sửa chữa (VND)<input aria-label="Chi phí sửa chữa (VND)"
+            formControlName="cost" type="number" min="0" max="9999999999999999.99" step="0.01" /></label>
           <p>
             {{ ticket().requiresHandover
               ? 'Chọn Hoạt động tốt hoặc Ngừng sử dụng để chuyển phiếu sang Chờ trả.'
@@ -44,12 +47,19 @@ import { OperationsApi, Ticket } from './operations.api';
               busy() ||
               saving() ||
               form.invalid ||
-              form.controls.status.value === currentStatus()
+              !hasChanges()
             "
           >
-            Lưu tình trạng thiết bị
+            Lưu tình trạng, lý do và chi phí
           </button>
         </form>
+      </section>
+    } @else if (awaitingHandover()) {
+      <section class="panel" aria-label="Cập nhật tình trạng thiết bị">
+        <h3>Cập nhật tình trạng thiết bị</h3>
+        <p>Chưa bàn giao thiết bị đi sửa nên chưa thể cập nhật tình trạng, lý do và chi phí.
+          Admin hoặc cán bộ quản lý cần tải biên bản PDF đã ký và bấm Xác nhận giao đi sửa ở mục Biên bản giao nhận sửa chữa bên dưới.
+          Sau đó kỹ thuật viên được phân công hoặc admin có thể cập nhật tại đây.</p>
       </section>
     }
   `,
@@ -76,6 +86,11 @@ export class RepairAssetState implements OnChanges {
         Validators.maxLength(2000),
       ],
     }),
+    cost: new FormControl(0, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(0), Validators.max(9999999999999999.99),
+        (control) => Number.isFinite(control.value) && Math.abs(control.value * 100 - Math.round(control.value * 100)) < 0.000001 ? null : { precision: true }],
+    }),
   });
   constructor() {
     this.form.valueChanges
@@ -90,7 +105,7 @@ export class RepairAssetState implements OnChanges {
   }
   ngOnChanges(changes: SimpleChanges) {
     if (!changes['ticket']) return;
-    this.form.reset({ status: this.currentStatus(), reason: '' });
+    this.form.reset({ status: this.currentStatus(), reason: '', cost: this.ticket().cost });
     this.dirtyChanged.emit(false);
     this.error.set('');
   }
@@ -106,6 +121,7 @@ export class RepairAssetState implements OnChanges {
   canUpdate() {
     const ticket = this.ticket();
     return (
+      reviewApproved(ticket) &&
       !!ticket.assetId &&
       !!ticket.assetVersion &&
       (!ticket.requiresHandover || !!ticket.sentAt) &&
@@ -115,13 +131,24 @@ export class RepairAssetState implements OnChanges {
         this.can('repairs.assign', ticket.unitId))
     );
   }
+  awaitingHandover() {
+    const ticket = this.ticket();
+    return !!ticket.assetId && !!ticket.requiresHandover && !ticket.sentAt && ticket.status === 'received' &&
+      this.can('repairs.update', ticket.unitId) &&
+      (ticket.technicianId === this.auth.actor()?.userId || this.can('repairs.assign', ticket.unitId));
+  }
+  hasChanges() {
+    return this.form.controls.status.value !== this.currentStatus() ||
+      this.form.controls.cost.value !== this.ticket().cost ||
+      (this.form.controls.reason.dirty && this.form.controls.reason.value.trim() !== this.ticket().result);
+  }
   async save() {
     if (
       !this.canUpdate() ||
       this.busy() ||
       this.saving() ||
       this.form.invalid ||
-      this.form.controls.status.value === this.currentStatus()
+      !this.hasChanges()
     )
       return;
     if (

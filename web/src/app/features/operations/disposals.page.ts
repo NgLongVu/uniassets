@@ -1,4 +1,5 @@
 import { Component, OnInit, signal } from '@angular/core';
+import { WorkflowReview, WorkflowReviewPanel, reviewApproved, reviewLabel } from './workflow-review';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { OperationPage } from './operations.api';
@@ -11,6 +12,7 @@ import { Pagination, PageSelection, loadPage } from '../../shared/pagination';
 import { buildDisposalDocumentHtml, openLegalDocumentPreview } from '../../shared/legal-document';
 
 interface Disposal {
+  review?: WorkflowReview | null;
   id: string;
   version: string;
   assetId: string;
@@ -34,10 +36,12 @@ interface Disposal {
 }
 @Component({
   selector: 'app-disposals-page',
-  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule, LookupSelect, SidePanel, OperationState, Pagination],
+  imports: [WorkflowReviewPanel, CurrencyPipe, DatePipe, ReactiveFormsModule, LookupSelect, SidePanel, OperationState, Pagination],
   templateUrl: './disposals.page.html',
 })
 export class DisposalsPage extends OperationPage implements OnInit {
+  readonly reviewApproved = reviewApproved;
+  readonly reviewLabel = reviewLabel;
   readonly rows = signal<Disposal[]>([]);
   readonly total = signal(0);
   readonly page = signal(1);

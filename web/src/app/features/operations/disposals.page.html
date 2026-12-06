@@ -48,7 +48,7 @@
               }
             </td>
             <td>
-              {{ label(row.status) }}
+              {{ row.status === 'pending' ? reviewLabel(row.review) : label(row.status) }}
               @if (row.processedByName) {
                 <small
                   >{{ row.processedByName }} ·
@@ -68,7 +68,7 @@
                   <button type="button" (click)="printDocument(row)" [disabled]="busy()">In biên bản</button>
                 }
                 @if (row.status === 'pending') {
-                  @if (can('disposals.confirm', row.unitId)) {
+                  @if (reviewApproved(row) && can('disposals.confirm', row.unitId)) {
                     <button (click)="openCompletion(row)" [disabled]="busy()">
                       Xác nhận thanh lý
                     </button>
@@ -78,6 +78,9 @@
                   }
                 }
               </div>
+              @if (row.status === 'pending') {
+                <app-workflow-review kind="disposals" [row]="row" [busy]="busy()" (changed)="load()" />
+              }
             </td>
           </tr>
         } @empty {

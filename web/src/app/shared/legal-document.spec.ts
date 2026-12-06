@@ -89,7 +89,10 @@ describe('Đọc số tiền tiếng Việt & Xuất biên bản pháp lý A4', 
     );
     expect(repairHtml).toContain('BIÊN BẢN NGHIỆM THU VÀ BÀN GIAO LẠI THIẾT BỊ SAU SỬA CHỮA');
     expect(repairHtml).toContain('Bốn trăm năm mươi nghìn đồng chẵn.');
-    expect(repairHtml).toContain('ĐẠI DIỆN P. QUẢN TRỊ CSVC (NHẬN LẠI)');
+    expect(repairHtml).toContain('NGƯỜI ĐÃ GIAO ĐI SỬA (NHẬN LẠI)');
+    expect(repairHtml).toContain('Bên nhận lại — Người đã giao thiết bị đi sửa:');
+    expect(repairHtml).toContain('Quản lý C');
+    expect(repairHtml).toContain('Chưa xác nhận nhận lại');
 
     const invHtml = buildInventoryDocumentHtml(
       {

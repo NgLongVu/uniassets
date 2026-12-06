@@ -38,6 +38,7 @@
         @for (row of rows(); track row.id) {
           <tr>
             <td>
+              @if (row.status === 'new') { <strong>{{ row.verifiedAt ? reviewLabel(row.review) : 'Chờ bộ môn xác nhận báo hỏng' }}</strong><br /> }
               {{ row.assetName || assetName(row.assetId) }}<br />{{
                 row.roomName || roomName(row.roomId)
               }}<br />{{ row.unitName || unitName(row.unitId) }}
@@ -163,12 +164,14 @@
         </div>
         @if (selected()!.requiresHandover) {
           <div>
-            <dt>Ngày giao đi sửa</dt>
-            <dd>{{ selected()!.sentAt ? (selected()!.sentAt | date: 'dd/MM/yyyy HH:mm') : 'Chưa giao' }}</dd>
+            <dt>Ngày giờ bàn giao đi sửa</dt>
+            <dd>{{ selected()!.sentAt ? (selected()!.sentAt | date: 'dd/MM/yyyy HH:mm:ss') : 'Chưa giao — cần xác nhận bàn giao bên dưới' }}</dd>
+            @if (selected()!.sentByName) { <dd>Người giao: {{ selected()!.sentByName }}</dd> }
           </div>
           <div>
-            <dt>Ngày trả thiết bị</dt>
-            <dd>{{ selected()!.returnedAt ? (selected()!.returnedAt | date: 'dd/MM/yyyy HH:mm') : 'Chưa trả' }}</dd>
+            <dt>Ngày giờ nhận lại thiết bị</dt>
+            <dd>{{ selected()!.returnedAt ? (selected()!.returnedAt | date: 'dd/MM/yyyy HH:mm:ss') : 'Chưa trả' }}</dd>
+            @if (selected()!.returnedToName) { <dd>Người nhận: {{ selected()!.returnedToName }}</dd> }
           </div>
         }
         <div>
@@ -201,6 +204,11 @@
         </section>
       }
       @if (selected()!.assetStatus) { <p>Tình trạng thiết bị: {{ statusLabel(selected()!.assetStatus!) }}</p> }
+      @if (selected()!.status === 'new') {
+        <app-workflow-review kind="tickets" [row]="selected()!" [busy]="busy()"
+          [otherDirty]="form.dirty || progress.dirty || technician.dirty || assetStateDirty()"
+          (changed)="editing.set(false); load()" />
+      }
       @if (canClaim(selected()!)) {
         <button (click)="claim(selected()!)" [disabled]="busy()">Tiếp nhận sửa chữa</button>
       }
@@ -211,8 +219,10 @@
         Trạng thái: {{ statusLabel(selected()!.status) }} · Kết quả:
         {{ selected()!.result || 'Chưa ghi nhận' }}
       </p>
+      <app-repair-asset-state [ticket]="selected()!" [busy]="busy()" [otherDirty]="form.dirty || progress.dirty || technician.dirty" (busyChanged)="busy.set($event)" (dirtyChanged)="assetStateDirty.set($event)" (saved)="editing.set(false); load()" />
       @if (
         can('repairs.assign', selected()!.unitId) &&
+        reviewApproved(selected()!) &&
         !!selected()!.verifiedAt &&
         !['done', 'rejected', 'waiting'].includes(selected()!.status)
       ) {
@@ -241,6 +251,11 @@
       @if (selected()!.requiresHandover) {
         <section class="panel" aria-label="Biên bản giao nhận sửa chữa">
           <h3>Biên bản giao nhận sửa chữa</h3>
+          <p>Biên bản riêng cho việc giao thiết bị đi sửa và trả lại sau sửa chữa.
+            Sau khi sửa xong, kỹ thuật viên bàn giao trả lại cho đúng người đã giao đi sửa.</p>
+          @if (selected()!.sentByName) {
+            <p><strong>Người nhận lại thiết bị: {{ selected()!.sentByName }} (người đã giao đi sửa).</strong></p>
+          }
           @if (selected()!.technicianId && selected()!.status !== 'rejected') {
             <div class="row-actions">
               <button type="button" [disabled]="busy()" (click)="printHandoverTemplate(selected()!, 'dispatch')">In mẫu biên bản giao đi sửa</button>
@@ -273,9 +288,11 @@
             <button type="button" [disabled]="busy()" (click)="downloadHandover(selected()!, 'return')">Tải biên bản trả thiết bị</button>
           } @else if (selected()!.status === 'waiting') {
             <p>Đã ghi kết quả sửa chữa, đang chờ nhận lại thiết bị.</p>
-            @if (can('repairs.confirm', selected()!.unitId)) {
+            @if (canReceiveReturn(selected()!)) {
               <label>Biên bản trả thiết bị đã ký (PDF)<input #returnPdf type="file" accept="application/pdf,.pdf" /></label>
               <button type="button" [disabled]="busy()" (click)="uploadHandover('return', returnPdf.files?.[0])">Xác nhận đã nhận lại thiết bị</button>
+            } @else {
+              <p class="muted">Chỉ tài khoản đã giao đi sửa — {{ selected()!.sentByName || 'người giao ghi trên phiếu' }} — được tải biên bản trả đã ký và xác nhận nhận lại.</p>
             }
           } @else if (selected()!.sentAt && selected()!.status !== 'rejected') {
             <p class="muted">
@@ -286,7 +303,6 @@
           }
         </section>
       }
-      <app-repair-asset-state [ticket]="selected()!" [busy]="busy()" [otherDirty]="form.dirty || progress.dirty || technician.dirty" (busyChanged)="busy.set($event)" (dirtyChanged)="assetStateDirty.set($event)" (saved)="editing.set(false); load()" />
       @if (transitions().length) {
         <h3>Tiến độ phiếu sửa chữa</h3>
         <form class="form-grid" [formGroup]="progress" (ngSubmit)="saveProgress()">
