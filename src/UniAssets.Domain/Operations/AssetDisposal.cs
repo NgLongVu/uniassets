@@ -1,7 +1,8 @@
 namespace UniAssets.Domain.Operations;
 
-public sealed class AssetDisposal : VersionedEntity
+public sealed class AssetDisposal : VersionedEntity, IReviewedOperation
 {
+    public WorkflowReview Review { get; set; } = new();
     public Guid AssetId { get; set; }
     public string UnitId { get; set; } = "";
     public Guid ExpectedAssetVersion { get; set; }

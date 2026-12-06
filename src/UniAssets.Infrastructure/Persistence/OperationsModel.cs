@@ -8,6 +8,9 @@ internal static class OperationsModel
 {
     public static void Configure(ModelBuilder model)
     {
+        ConfigureReview<AssetDisposal>(model);
+        ConfigureReview<RepairTicket>(model);
+        ConfigureReview<Inventory>(model);
         ConfigureVersion<AssetDisposal>(model);
         model.Entity<AssetDisposal>(b =>
         {
@@ -133,6 +136,20 @@ internal static class OperationsModel
             b.Property(x => x.Description).HasMaxLength(2000).IsRequired();
             b.Property(x => x.Resolution).HasMaxLength(2000).IsRequired();
         });
+    }
+    private static void ConfigureReview<T>(ModelBuilder model) where T : class, IReviewedOperation
+    {
+        model.Entity<T>().OwnsOne(x => x.Review, b => {
+            b.Property(x => x.Stage).HasMaxLength(30).IsRequired();
+            b.Property(x => x.FacultyUnitId).HasMaxLength(80);
+            b.Property(x => x.FacultyBy).HasMaxLength(450);
+            b.Property(x => x.FacultyName).HasMaxLength(150);
+            b.Property(x => x.SchoolBy).HasMaxLength(450);
+            b.Property(x => x.SchoolName).HasMaxLength(150);
+            b.Property(x => x.ReturnedBy).HasMaxLength(450);
+            b.Property(x => x.ReturnReason).HasMaxLength(2000);
+        });
+        model.Entity<T>().Navigation(x => x.Review).IsRequired();
     }
     private static void ConfigureVersion<T>(ModelBuilder model) where T : VersionedEntity
     { model.Entity<T>().HasKey(x => x.Id); model.Entity<T>().Property(x => x.Version).IsConcurrencyToken(); }

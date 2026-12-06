@@ -1351,13 +1351,13 @@ namespace UniAssets.SqlServer.Migrations.Migrations
                         .IsUnique()
                         .HasFilter("\"Status\" = 'pending'");
 
+                    b.HasIndex("CreatedAt");
+
                     b.HasIndex("FromRoomId");
 
                     b.HasIndex("FromUnitId");
 
                     b.HasIndex("ToRoomId");
-
-                    b.HasIndex("CreatedAt");
 
                     b.HasIndex("ToUnitId");
 
@@ -1597,6 +1597,64 @@ namespace UniAssets.SqlServer.Migrations.Migrations
                         .HasForeignKey("UnitId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.OwnsOne("UniAssets.Domain.Operations.WorkflowReview", "Review", b1 =>
+                        {
+                            b1.Property<Guid>("AssetDisposalId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<DateTimeOffset?>("FacultyAt")
+                                .HasColumnType("datetimeoffset");
+
+                            b1.Property<string>("FacultyBy")
+                                .HasMaxLength(450)
+                                .HasColumnType("nvarchar(450)");
+
+                            b1.Property<string>("FacultyName")
+                                .HasMaxLength(150)
+                                .HasColumnType("nvarchar(150)");
+
+                            b1.Property<string>("FacultyUnitId")
+                                .HasMaxLength(80)
+                                .HasColumnType("nvarchar(80)");
+
+                            b1.Property<string>("ReturnReason")
+                                .HasMaxLength(2000)
+                                .HasColumnType("nvarchar(2000)");
+
+                            b1.Property<DateTimeOffset?>("ReturnedAt")
+                                .HasColumnType("datetimeoffset");
+
+                            b1.Property<string>("ReturnedBy")
+                                .HasMaxLength(450)
+                                .HasColumnType("nvarchar(450)");
+
+                            b1.Property<DateTimeOffset?>("SchoolAt")
+                                .HasColumnType("datetimeoffset");
+
+                            b1.Property<string>("SchoolBy")
+                                .HasMaxLength(450)
+                                .HasColumnType("nvarchar(450)");
+
+                            b1.Property<string>("SchoolName")
+                                .HasMaxLength(150)
+                                .HasColumnType("nvarchar(150)");
+
+                            b1.Property<string>("Stage")
+                                .IsRequired()
+                                .HasMaxLength(30)
+                                .HasColumnType("nvarchar(30)");
+
+                            b1.HasKey("AssetDisposalId");
+
+                            b1.ToTable("AssetDisposals");
+
+                            b1.WithOwner()
+                                .HasForeignKey("AssetDisposalId");
+                        });
+
+                    b.Navigation("Review")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("UniAssets.Domain.Operations.Building", b =>
@@ -1620,6 +1678,64 @@ namespace UniAssets.SqlServer.Migrations.Migrations
                         .WithMany()
                         .HasForeignKey("UnitId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("UniAssets.Domain.Operations.WorkflowReview", "Review", b1 =>
+                        {
+                            b1.Property<Guid>("InventoryId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<DateTimeOffset?>("FacultyAt")
+                                .HasColumnType("datetimeoffset");
+
+                            b1.Property<string>("FacultyBy")
+                                .HasMaxLength(450)
+                                .HasColumnType("nvarchar(450)");
+
+                            b1.Property<string>("FacultyName")
+                                .HasMaxLength(150)
+                                .HasColumnType("nvarchar(150)");
+
+                            b1.Property<string>("FacultyUnitId")
+                                .HasMaxLength(80)
+                                .HasColumnType("nvarchar(80)");
+
+                            b1.Property<string>("ReturnReason")
+                                .HasMaxLength(2000)
+                                .HasColumnType("nvarchar(2000)");
+
+                            b1.Property<DateTimeOffset?>("ReturnedAt")
+                                .HasColumnType("datetimeoffset");
+
+                            b1.Property<string>("ReturnedBy")
+                                .HasMaxLength(450)
+                                .HasColumnType("nvarchar(450)");
+
+                            b1.Property<DateTimeOffset?>("SchoolAt")
+                                .HasColumnType("datetimeoffset");
+
+                            b1.Property<string>("SchoolBy")
+                                .HasMaxLength(450)
+                                .HasColumnType("nvarchar(450)");
+
+                            b1.Property<string>("SchoolName")
+                                .HasMaxLength(150)
+                                .HasColumnType("nvarchar(150)");
+
+                            b1.Property<string>("Stage")
+                                .IsRequired()
+                                .HasMaxLength(30)
+                                .HasColumnType("nvarchar(30)");
+
+                            b1.HasKey("InventoryId");
+
+                            b1.ToTable("Inventories");
+
+                            b1.WithOwner()
+                                .HasForeignKey("InventoryId");
+                        });
+
+                    b.Navigation("Review")
                         .IsRequired();
                 });
 
@@ -1716,6 +1832,64 @@ namespace UniAssets.SqlServer.Migrations.Migrations
                         .WithMany()
                         .HasForeignKey("UnitId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("UniAssets.Domain.Operations.WorkflowReview", "Review", b1 =>
+                        {
+                            b1.Property<Guid>("RepairTicketId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<DateTimeOffset?>("FacultyAt")
+                                .HasColumnType("datetimeoffset");
+
+                            b1.Property<string>("FacultyBy")
+                                .HasMaxLength(450)
+                                .HasColumnType("nvarchar(450)");
+
+                            b1.Property<string>("FacultyName")
+                                .HasMaxLength(150)
+                                .HasColumnType("nvarchar(150)");
+
+                            b1.Property<string>("FacultyUnitId")
+                                .HasMaxLength(80)
+                                .HasColumnType("nvarchar(80)");
+
+                            b1.Property<string>("ReturnReason")
+                                .HasMaxLength(2000)
+                                .HasColumnType("nvarchar(2000)");
+
+                            b1.Property<DateTimeOffset?>("ReturnedAt")
+                                .HasColumnType("datetimeoffset");
+
+                            b1.Property<string>("ReturnedBy")
+                                .HasMaxLength(450)
+                                .HasColumnType("nvarchar(450)");
+
+                            b1.Property<DateTimeOffset?>("SchoolAt")
+                                .HasColumnType("datetimeoffset");
+
+                            b1.Property<string>("SchoolBy")
+                                .HasMaxLength(450)
+                                .HasColumnType("nvarchar(450)");
+
+                            b1.Property<string>("SchoolName")
+                                .HasMaxLength(150)
+                                .HasColumnType("nvarchar(150)");
+
+                            b1.Property<string>("Stage")
+                                .IsRequired()
+                                .HasMaxLength(30)
+                                .HasColumnType("nvarchar(30)");
+
+                            b1.HasKey("RepairTicketId");
+
+                            b1.ToTable("RepairTickets");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RepairTicketId");
+                        });
+
+                    b.Navigation("Review")
                         .IsRequired();
                 });
 

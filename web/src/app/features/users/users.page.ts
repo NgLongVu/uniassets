@@ -116,6 +116,8 @@ export class UsersPage implements OnInit {
           assign_role: 'Cấp vai trò',
           update_status: 'Đổi tình trạng',
           confirm: 'Xác nhận',
+          reviewfaculty: 'Khoa duyệt chuyển cấp trường',
+          reviewschool: 'Cấp trường phê duyệt thực hiện',
           cancel: 'Hủy',
           assign: 'Phân công',
           record: 'Ghi kết quả',

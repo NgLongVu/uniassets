@@ -119,7 +119,7 @@ public sealed class UniAssetsDbContext(DbContextOptions<UniAssetsDbContext> opti
         model.UseCollation("Latin1_General_100_BIN2");
         model.Entity<CacheGeneration>().Property(x => x.Id).ValueGeneratedNever();
         foreach (var table in new[] { "Assets", "Rooms", "Transfers", "RepairTickets", "Inventories", "InventoryItems", "InventoryAttachments", "InventoryExtras", "Units", "PublishedAssets", "AssetDisposals" })
-            foreach (var entity in model.Model.GetEntityTypes().Where(e => e.GetTableName() == table))
+            foreach (var entity in model.Model.GetEntityTypes().Where(e => !e.IsOwned() && e.GetTableName() == table))
                 model.Entity(entity.ClrType).ToTable(table, t => t.UseSqlOutputClause(false));
     }
 }

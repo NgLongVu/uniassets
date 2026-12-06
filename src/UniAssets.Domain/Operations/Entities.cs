@@ -64,8 +64,9 @@ public sealed class Transfer : VersionedEntity
     public string? ProcessedBy { get; set; }
     public DateTimeOffset? ProcessedAt { get; set; }
 }
-public sealed class RepairTicket : VersionedEntity
+public sealed class RepairTicket : VersionedEntity, IReviewedOperation
 {
+    public WorkflowReview Review { get; set; } = new();
     public string UnitId { get; set; } = "";
     public Guid? AssetId { get; set; }
     public Guid? RoomId { get; set; }
@@ -91,8 +92,9 @@ public sealed class RepairDocument
     public string Stage { get; set; } = "";
     public byte[] Content { get; set; } = [];
 }
-public sealed class Inventory : VersionedEntity
+public sealed class Inventory : VersionedEntity, IReviewedOperation
 {
+    public WorkflowReview Review { get; set; } = new();
     public string[] UnitIds { get; set; } = [];
     public string Name { get; set; } = "";
     public Guid RoomId { get; set; }
